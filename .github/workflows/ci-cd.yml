@@ -1,85 +1,329 @@
-name: CI/CD Pipeline
+name: CI/CD
+
+# Pipeline: five independent checks and the Docker image build run in parallel.
+# Only when all of them pass on master is that exact image (tagged with the
+# commit SHA in GHCR) deployed, so production always runs the tested artifact.
+#
+#   pint ──────┐
+#   phpstan ───┤
+#   pest ──────┤
+#   pest-mysql ┼──> deploy (master only) ──> retag :latest ──> smoke test /up
+#   frontend ──┤
+#   docker ────┘  (build, smoke-test, push ghcr.io/<repo>:<sha>)
+#
+# Shared steps are written once as YAML anchors (&name) and reused with aliases
+# (*name), so every action is pinned to its commit SHA in exactly one place.
 
 on:
   push:
-    branches:
-      - master
-      - main
+    branches: [master]
   pull_request:
-    branches:
-      - master
-      - main
+    branches: [master]
   workflow_dispatch:
     inputs:
       deploy:
-        description: 'Deploy to cloud server if checks pass'
+        description: 'Deploy to the production server if all checks pass'
         required: true
         type: boolean
         default: true
 
+# A newer push to the same PR or branch cancels the run it replaces. Runs on master
+# are never cancelled: each one may end in a deploy.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
 
 jobs:
-  ci:
-    name: "Tests & Quality Checks"
+  pint:
+    name: Code style (Pint)
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - &setup-php
+        name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.5'
+          php-version-file: .php-version
+          extensions: intl, gd, pdo_sqlite, pdo_mysql
           tools: composer:v2
           coverage: none
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - &composer-cache-dir
+        name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-dir)" >> "$GITHUB_OUTPUT"
+
+      - &composer-cache
+        name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version: '26'
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
 
-      - name: Setup Application
-        run: composer setup
+      - &composer-install
+        name: Install Composer dependencies
+        run: composer install --no-progress --prefer-dist --no-interaction
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Check code style
+        run: vendor/bin/pint --test
 
-      - name: Verify Docker Build
-        run: docker compose build
+  phpstan:
+    name: Static analysis (PHPStan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-php
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer-install
+
+      - &prepare-env
+        name: Prepare the application environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress --error-format=github
+
+  pest:
+    name: Tests (Pest, SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-php
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer-install
+      - *prepare-env
+
+      # Pages render @vite(...), which needs public/build/manifest.json.
+      - &setup-node
+        name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - &npm-ci
+        name: Install npm dependencies
+        run: npm ci
+
+      - &build-assets
+        name: Build frontend assets
+        run: npm run build
+
+      - name: Run the test suite
+        run: vendor/bin/pest --parallel
+
+  pest-mysql:
+    name: Tests (Pest, MySQL 8.4 checkout)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # SQLite has no row locks, so lockForUpdate() is a no-op there. The checkout and
+    # Stripe webhook tests run again against the production database engine.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - *checkout
+      - *setup-php
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer-install
+      - *prepare-env
+      - *setup-node
+      - *npm-ci
+      - *build-assets
+
+      # phpunit.xml only sets DB_* when they are not already in the environment.
+      - name: Run the checkout tests against MySQL
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: testing
+          DB_USERNAME: root
+          DB_PASSWORD: password
+        run: vendor/bin/pest tests/Feature/Checkout
+
+  frontend:
+    name: Frontend (lint, format, types)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      # The Wayfinder Vite plugin runs `php artisan wayfinder:generate` during the build,
+      # and the generated route helpers are what vue-tsc type-checks against.
+      - *setup-php
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer-install
+      - *prepare-env
+      - *setup-node
+      - *npm-ci
+      - *build-assets
+
+      - name: Lint and format check
+        run: npm run check
+
+      - name: Type check
+        run: npm run types:check
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Push only from master; pull requests (including forks) build and smoke-test.
+      PUSH: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+    outputs:
+      image: ${{ steps.image.outputs.name }}
+    steps:
+      - *checkout
+
+      - name: Image name
+        id: image
+        # GHCR requires lowercase repository names.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: production
+          build-args: VITE_APP_NAME=${{ vars.APP_NAME || 'Green Veil' }}
+          load: true
+          tags: green-veil:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test the image
+        run: |
+          docker run --rm --entrypoint sh green-veil:ci -c \
+            '! command -v composer && ! command -v mysql && ! command -v redis-cli && ! command -v sqlite3' \
+            || { echo '::error::The runtime image ships build or debugging tools'; exit 1; }
+
+          # Boots the real image the way production does (migrations on start) against SQLite.
+          docker run -d --name smoke -p 8080:8080 \
+            -e APP_KEY="base64:$(openssl rand -base64 32)" \
+            -e APP_ENV=production -e APP_URL=http://localhost:8080 \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=/var/www/html/storage/database/database.sqlite \
+            -e CACHE_STORE=array -e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync \
+            -e LOG_CHANNEL=stderr \
+            -e AUTORUN_ENABLED=true -e AUTORUN_LARAVEL_MIGRATION=true \
+            green-veil:ci
+
+          status=starting
+          for _ in $(seq 1 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' smoke)
+            [ "$status" = starting ] || break
+            sleep 2
+          done
+          docker logs smoke
+          [ "$status" = healthy ] || { echo "::error::Container health is '$status', expected 'healthy'"; exit 1; }
+          curl -fsS -o /dev/null http://127.0.0.1:8080/up
+          docker rm -f smoke
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same inputs as the build above, so every layer comes from the builder cache.
+      # Only the SHA tag is pushed here: :latest moves after a successful deploy.
+      - name: Push image
+        if: env.PUSH == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: production
+          build-args: VITE_APP_NAME=${{ vars.APP_NAME || 'Green Veil' }}
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
 
   deploy:
-    name: "Deploy to Cloud Server"
-    needs: ci
+    name: Deploy to production
+    needs: [pint, phpstan, pest, pest-mysql, frontend, docker]
     if: |
-      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') &&
+      github.ref == 'refs/heads/master' &&
       github.event_name != 'pull_request' &&
       (github.event_name != 'workflow_dispatch' || inputs.deploy == true)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     # Secrets live in the `production` environment, which can also require reviewers.
-    environment: production
-    # Deploys queue one after another. The workflow-level group cancels in-progress
-    # runs, and cancelling a deploy halfway through would be worse than waiting.
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_APP_URL }}
+    # Deploys queue one after another. Cancelling a deploy halfway through would be
+    # worse than waiting for it.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
-
+    env:
+      IMAGE: ${{ needs.docker.outputs.image }}
     steps:
+      # The server checks out the tip of master and pulls the image tagged with that
+      # commit. If master has moved on, the newer run deploys its own tested image.
+      - name: Check this commit is still the tip of master
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::master moved on to $tip; skipping this deploy, the newer run deploys its own image."
+          fi
+
       - name: Checkout
+        if: steps.tip.outputs.current == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install SSH credentials
+        if: steps.tip.outputs.current == 'true'
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
@@ -89,7 +333,9 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh/id_deploy"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
 
+      # Backup -> pull ${APP_IMAGE}:<sha> -> migrate (on app start) -> health check.
       - name: Deploy
+        if: steps.tip.outputs.current == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.SSH_HOST }}
           DEPLOY_USER: ${{ secrets.SSH_USER }}
@@ -105,3 +351,29 @@ jobs:
       - name: Remove SSH credentials
         if: always()
         run: rm -rf "$RUNNER_TEMP/ssh"
+
+      - name: Log in to GHCR
+        if: steps.tip.outputs.current == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # :latest always points at the image production runs (a manifest copy, no rebuild).
+      - name: Tag the deployed image as latest
+        if: steps.tip.outputs.current == 'true'
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+
+      - name: Smoke test the public URL
+        if: steps.tip.outputs.current == 'true'
+        env:
+          DEPLOY_APP_URL: ${{ vars.DEPLOY_APP_URL }}
+        run: |
+          if [ -z "$DEPLOY_APP_URL" ]; then
+            echo '::warning::vars.DEPLOY_APP_URL is not set, skipping the external smoke test'
+            exit 0
+          fi
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
+            -o /dev/null "${DEPLOY_APP_URL%/}/up"
+          echo "Public health check passed: ${DEPLOY_APP_URL%/}/up"
