@@ -86,6 +86,20 @@ describe('Customer Authentication', function () {
             $errors = session('errors')->get('email');
             expect($errors[0])->toContain('Too many login attempts');
         });
+
+        it('caps login attempts per IP address across different emails', function () {
+            foreach (range(1, 20) as $attempt) {
+                $this->post('/login', [
+                    'email' => "spray{$attempt}@greenveil.test",
+                    'password' => 'wrong-password',
+                ])->assertSessionHasErrors('email');
+            }
+
+            $this->post('/login', [
+                'email' => 'spray21@greenveil.test',
+                'password' => 'wrong-password',
+            ])->assertTooManyRequests();
+        });
     });
 
     describe('Registration', function () {

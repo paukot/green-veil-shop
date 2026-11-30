@@ -16,9 +16,9 @@ const props = defineProps<CatalogIndexProps>();
 
 const pageTitle = computed(() => {
     if (props.filters.q) {
-        return `Search: "${props.filters.q}" | Green Veil`;
+        return `Search: "${props.filters.q}"`;
     }
-    return 'All Products | Green Veil';
+    return 'All Products';
 });
 </script>
 

@@ -72,7 +72,7 @@ class ProductResource extends JsonResource
             'series' => $this->series,
 
             // Relationships
-            'images' => ProductImageResource::collection($this->images),
+            'images' => ProductImageResource::collection($this->whenLoaded('images')),
             'category' => SimpleCategoryResource::make($this->whenLoaded('category')),
             'promotions' => PromotionResource::collection($this->whenLoaded('promotions')),
             'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),

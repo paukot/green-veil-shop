@@ -39,15 +39,22 @@ class PlaceOrder
                 ]);
             }
 
-            foreach ($rawCart as $key => $entry) {
-                $rawId = is_array($entry) ? (int) ($entry['product_id'] ?? $entry['id'] ?? $key) : (int) $key;
-                $productCheck = Product::find($rawId);
+            $rawProductIds = collect($rawCart)
+                ->map(fn (mixed $entry, int|string $key): int => is_array($entry)
+                    ? (int) ($entry['product_id'] ?? $entry['id'] ?? $key)
+                    : (int) $key)
+                ->unique()
+                ->values();
 
-                if (! $productCheck || ! $productCheck->is_active) {
-                    throw ValidationException::withMessages([
-                        'cart' => ['One or more products in your shopping bag are no longer available.'],
-                    ]);
-                }
+            $availableCount = Product::query()
+                ->whereKey($rawProductIds)
+                ->where('is_active', true)
+                ->count();
+
+            if ($availableCount !== $rawProductIds->count()) {
+                throw ValidationException::withMessages([
+                    'cart' => ['One or more products in your shopping bag are no longer available.'],
+                ]);
             }
 
             $cartItems = $this->cartService->getItems($request);
@@ -85,16 +92,22 @@ class PlaceOrder
             $subtotal = 0.00;
             $orderItemsData = [];
 
-            // Verify each product is active, lock for inventory check, and reserve stock
+            // Lock every product in one query, in ID order. Releasing stock locks in the same
+            // order, so two checkouts with overlapping bags queue up instead of deadlocking.
+            $lockedProducts = Product::query()
+                ->whereKey($cartItems->pluck('product_id')->map(fn (mixed $id): int => (int) $id)->unique()->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // Verify each product is active and in stock, then reserve it
             foreach ($cartItems as $cartItem) {
                 $productId = (int) $cartItem->product_id;
                 $quantity = (int) $cartItem->quantity;
 
                 /** @var Product|null $product */
-                $product = Product::query()
-                    ->where('id', $productId)
-                    ->lockForUpdate()
-                    ->first();
+                $product = $lockedProducts->get($productId);
 
                 if (! $product || ! $product->is_active) {
                     throw ValidationException::withMessages([
@@ -139,7 +152,19 @@ class PlaceOrder
             $discountAmount = 0.00;
             $promotionId = null;
 
-            $resolvedPromotion = $this->cartService->resolvePromotion($request, $cartItems, $subtotal);
+            // Any change to the discount stops the order, so nobody is charged more than they saw.
+            $promotionWarnings = [];
+            $resolvedPromotion = $this->cartService->resolvePromotion(
+                $request,
+                $cartItems,
+                $subtotal,
+                $promotionWarnings,
+                $data->customerEmail,
+            );
+
+            if ($promotionWarnings !== []) {
+                throw ValidationException::withMessages(['promotion' => $promotionWarnings]);
+            }
 
             if ($resolvedPromotion !== null) {
                 // Re-read under lock so concurrent orders cannot push usage past the limit.
@@ -149,11 +174,19 @@ class PlaceOrder
                     ->lockForUpdate()
                     ->first();
 
-                if ($lockedPromotion && $lockedPromotion->canBeUsedByUser($data->user)) {
-                    $discountAmount = $resolvedPromotion['discount'];
-                    $promotionId = $lockedPromotion->id;
-                    $lockedPromotion->increment('times_used');
+                if (! $lockedPromotion || ! $lockedPromotion->canBeUsedByUser($data->user, $data->customerEmail)) {
+                    if ($request->hasSession()) {
+                        $request->session()->forget('applied_promotion_id');
+                    }
+
+                    throw ValidationException::withMessages([
+                        'promotion' => ['Promotion "'.$resolvedPromotion['promotion']->name.'" has just reached its usage limit and was removed. Please review your new total.'],
+                    ]);
                 }
+
+                $discountAmount = $resolvedPromotion['discount'];
+                $promotionId = $lockedPromotion->id;
+                $lockedPromotion->increment('times_used');
             }
 
             // Compute delivery amount

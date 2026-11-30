@@ -192,7 +192,7 @@ async function shareProduct() {
     if (typeof navigator !== 'undefined' && navigator.share) {
         try {
             await navigator.share({
-                title: `${props.product.name} | Green Veil`,
+                title: `${props.product.name} · Green Veil`,
                 text:
                     props.product.short_description ||
                     `Discover ${props.product.name} at Green Veil.`,
@@ -248,7 +248,7 @@ onUnmounted(() => {
                 'Beauty essentials by Green Veil.'
             "
         />
-        <meta property="og:title" :content="`${product.name} | Green Veil`" />
+        <meta property="og:title" :content="`${product.name} · Green Veil`" />
         <meta
             property="og:description"
             :content="
@@ -269,7 +269,7 @@ onUnmounted(() => {
             :content="allImages[activeImageIndex].path"
         />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="`${product.name} | Green Veil`" />
+        <meta name="twitter:title" :content="`${product.name} · Green Veil`" />
         <meta
             name="twitter:description"
             :content="

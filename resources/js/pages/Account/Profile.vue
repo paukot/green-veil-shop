@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
 import AccountLayout from '@/layouts/AccountLayout.vue';
@@ -25,7 +26,14 @@ const props = defineProps<ProfileProps>();
 const profileForm = useForm({
     name: props.profile.name,
     email: props.profile.email,
+    current_password: '',
 });
+
+const isChangingEmail = computed(
+    () =>
+        profileForm.email.trim().toLowerCase() !==
+        props.profile.email.toLowerCase(),
+);
 
 const passwordForm = useForm({
     current_password: '',
@@ -36,6 +44,10 @@ const passwordForm = useForm({
 const updateProfile = () => {
     profileForm.patch(updateProfileRoute.url(), {
         preserveScroll: true,
+        onSuccess: () => {
+            profileForm.reset('current_password');
+            profileForm.defaults();
+        },
     });
 };
 
@@ -98,6 +110,19 @@ const updatePassword = () => {
                     autocomplete="email"
                     required
                     :error="profileForm.errors.email"
+                />
+
+                <TextField
+                    v-if="isChangingEmail"
+                    id="profile_current_password"
+                    v-model="profileForm.current_password"
+                    type="password"
+                    label="Current Password"
+                    variant="uppercase"
+                    autocomplete="current-password"
+                    hint="Required to change the email you sign in with."
+                    required
+                    :error="profileForm.errors.current_password"
                 />
 
                 <div class="flex items-center gap-4 pt-2">

@@ -25,7 +25,7 @@ defineProps<CategoryPageProps>();
                 `Shop our curated ${category.name} collection of skincare and cosmetics.`
             "
         />
-        <meta property="og:title" :content="`${category.name} | Green Veil`" />
+        <meta property="og:title" :content="`${category.name} · Green Veil`" />
         <meta
             property="og:description"
             :content="

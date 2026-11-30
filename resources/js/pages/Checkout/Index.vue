@@ -237,7 +237,14 @@ async function handleRemovePromo() {
     isApplyingPromo.value = false;
 }
 
-const removeLocationListener = router.on('location', () => {
+// A `location` visit after submitting is the hand-off to the payment provider, so the bag
+// is emptied locally. A new asset version also arrives as a `location` visit (a full
+// reload of this page), and must leave the bag alone.
+const removeLocationListener = router.on('location', (event) => {
+    if (event.detail.versionChange) {
+        return;
+    }
+
     cart.clearCart();
 });
 
@@ -353,7 +360,11 @@ function submit() {
                 </Card>
 
                 <div
-                    v-if="generalErrors.payment || generalErrors.cart"
+                    v-if="
+                        generalErrors.payment ||
+                        generalErrors.cart ||
+                        generalErrors.promotion
+                    "
                     class="flex items-start gap-3 rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-700"
                     role="alert"
                 >
@@ -367,6 +378,9 @@ function submit() {
                         </p>
                         <p v-if="generalErrors.cart">
                             {{ generalErrors.cart }}
+                        </p>
+                        <p v-if="generalErrors.promotion">
+                            {{ generalErrors.promotion }}
                         </p>
                     </div>
                 </div>

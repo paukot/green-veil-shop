@@ -93,7 +93,7 @@ class CheckoutRequest extends FormRequest
 
         return new CheckoutData(
             customerName: (string) $this->validated('customer_name'),
-            customerEmail: (string) $this->validated('customer_email'),
+            customerEmail: strtolower(trim((string) $this->validated('customer_email'))),
             customerPhone: $this->validated('customer_phone'),
             deliveryOptionId: (int) $this->validated('delivery_option_id'),
             paymentOptionId: (int) $this->validated('payment_option_id'),

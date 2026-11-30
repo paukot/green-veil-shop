@@ -6,7 +6,6 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -82,17 +81,6 @@ class MarkOrderPaid
                 ? $rawId
                 : ($sessionData['latest_charge'] ?? $sessionData['charge'] ?? $lockedOrder->stripe_charge_id);
 
-            // Connect a guest order to the account registered with its email
-            $userId = $lockedOrder->user_id;
-            if ($userId === null && ! empty($lockedOrder->customer_email)) {
-                $existingUser = User::query()
-                    ->where('email', $lockedOrder->customer_email)
-                    ->first();
-                if ($existingUser) {
-                    $userId = $existingUser->id;
-                }
-            }
-
             // Enrich customer contact details from Stripe customer_details if missing
             $customerDetails = is_array($sessionData['customer_details'] ?? null)
                 ? $sessionData['customer_details']
@@ -122,10 +110,6 @@ class MarkOrderPaid
                 'customer_name' => $customerName,
                 'customer_phone' => $customerPhone,
             ];
-
-            if ($userId !== null) {
-                $orderUpdates['user_id'] = $userId;
-            }
 
             if (! empty($chargeId)) {
                 $orderUpdates['stripe_charge_id'] = $chargeId;

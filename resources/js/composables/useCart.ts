@@ -1,10 +1,11 @@
-import { computed, ref } from 'vue';
+import { computed, readonly, ref } from 'vue';
 import {
     applyPromotion as cartApplyPromotion,
     removePromotion as cartRemovePromotion,
     sync as cartSync,
 } from '@/actions/App/Http/Controllers/CartController';
 import { deleteJson, postJson } from '@/lib/api';
+import { createDebouncedSync } from '@/lib/debouncedSync';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -68,14 +69,13 @@ const items = ref<LocalCartItem[]>(loadFromStorage());
 const savedItems = ref<LocalCartItem[]>(loadSavedFromStorage());
 const appliedPromotion = ref<AppliedPromotionData | null>(null);
 const availablePromotions = ref<AvailablePromotionData[]>([]);
-const isSyncing = ref(false);
+const isUpdatingPromotion = ref(false);
 const syncError = ref<string | null>(null);
 const syncWarnings = ref<string[]>([]);
 const isInitialized = ref(false);
 const isDrawerOpen = ref(false);
-
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-let activeSyncPromise: Promise<CartSyncResponse | null> | null = null;
+/** Set once the shopper edits the bag in this browser; from then on the local bag is the truth. */
+const hasLocalChanges = ref(false);
 
 function loadFromStorage(): LocalCartItem[] {
     if (typeof window === 'undefined' || !window.localStorage) {
@@ -136,24 +136,22 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Execute network sync to backend via Wayfinder cartSync endpoint
+ * Pushes the local bag to the server (debounced) and applies the server's verdict on prices,
+ * stock and promotions, unless the shopper changed the bag again while the request was out.
  */
-async function executeSync(): Promise<CartSyncResponse | null> {
-    if (typeof window === 'undefined') return null;
+const cartSyncer = createDebouncedSync<CartSyncResponse>({
+    delayMs: DEBOUNCE_DELAY_MS,
+    send: () => {
+        syncError.value = null;
 
-    isSyncing.value = true;
-    syncError.value = null;
-
-    const payload = {
-        items: items.value.map((i) => ({
-            product_id: i.product_id,
-            quantity: i.quantity,
-        })),
-    };
-
-    try {
-        const data = await postJson<CartSyncResponse>(cartSync.url(), payload);
-
+        return postJson<CartSyncResponse>(cartSync.url(), {
+            items: items.value.map((i) => ({
+                product_id: i.product_id,
+                quantity: i.quantity,
+            })),
+        });
+    },
+    apply: (data) => {
         if (data.warnings && data.warnings.length > 0) {
             syncWarnings.value = data.warnings;
         }
@@ -166,25 +164,22 @@ async function executeSync(): Promise<CartSyncResponse | null> {
         }
 
         reconcileWithServerItems(data.items);
-        return data;
-    } catch (err: unknown) {
+    },
+    onError: (err) => {
         syncError.value =
             err instanceof Error ? err.message : 'Cart sync failed';
-        return null;
-    } finally {
-        isSyncing.value = false;
-        activeSyncPromise = null;
-    }
-}
+    },
+});
 
-function scheduleSync() {
-    if (debounceTimer) {
-        clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-        debounceTimer = null;
-        activeSyncPromise = executeSync();
-    }, DEBOUNCE_DELAY_MS);
+const isSyncing = computed(
+    () => cartSyncer.isSyncing.value || isUpdatingPromotion.value,
+);
+
+/** Persist a shopper's change locally and queue it for the server. */
+function commitLocalChange() {
+    hasLocalChanges.value = true;
+    saveToStorage(items.value);
+    cartSyncer.markChanged();
 }
 
 function reconcileWithServerItems(serverItems: CartItemData[]) {
@@ -227,6 +222,18 @@ export function useCart() {
     });
 
     const isEmpty = computed(() => items.value.length === 0);
+
+    /**
+     * Item count for badges. Until this browser changes the bag, an empty local bag may just
+     * mean the account's items live on another device, so the server's count is shown instead.
+     */
+    function badgeCount(serverCount: number | null | undefined): number {
+        if (count.value > 0 || hasLocalChanges.value) {
+            return count.value;
+        }
+
+        return serverCount ?? 0;
+    }
 
     function qualifiesForFreeShipping(threshold: number): boolean {
         return subtotal.value >= threshold;
@@ -304,8 +311,7 @@ export function useCart() {
             items.value.push(newItem);
         }
 
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
 
         if (openDrawer) {
             isDrawerOpen.value = true;
@@ -327,8 +333,7 @@ export function useCart() {
         const maxStock = item.track_inventory ? item.stock_quantity : 99;
         item.quantity = Math.min(newQuantity, maxStock);
 
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
     }
 
     /**
@@ -339,8 +344,7 @@ export function useCart() {
         if (idx === -1) return;
 
         items.value.splice(idx, 1);
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
     }
 
     /**
@@ -349,22 +353,14 @@ export function useCart() {
     function clearCart() {
         items.value = [];
         appliedPromotion.value = null;
-        saveToStorage([]);
-        scheduleSync();
+        commitLocalChange();
     }
 
     /**
      * Immediately flush any pending debounced sync
      */
-    async function flushSync(): Promise<CartSyncResponse | null> {
-        if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
-        }
-        if (activeSyncPromise) {
-            return await activeSyncPromise;
-        }
-        return await executeSync();
+    function flushSync(): Promise<CartSyncResponse | null> {
+        return cartSyncer.flush();
     }
 
     const discountAmount = computed(() => {
@@ -387,7 +383,7 @@ export function useCart() {
         code?: string;
         promotion_id?: number;
     }): Promise<{ success: boolean; message?: string; error?: string }> {
-        isSyncing.value = true;
+        isUpdatingPromotion.value = true;
         syncError.value = null;
         try {
             const data = await postJson<{
@@ -408,7 +404,7 @@ export function useCart() {
                     : 'Network error while applying promotion';
             return { success: false, error: message };
         } finally {
-            isSyncing.value = false;
+            isUpdatingPromotion.value = false;
         }
     }
 
@@ -419,7 +415,7 @@ export function useCart() {
         success: boolean;
         message?: string;
     }> {
-        isSyncing.value = true;
+        isUpdatingPromotion.value = true;
         try {
             const data = await deleteJson<{
                 available_promotions?: AvailablePromotionData[];
@@ -434,7 +430,7 @@ export function useCart() {
         } catch {
             return { success: false };
         } finally {
-            isSyncing.value = false;
+            isUpdatingPromotion.value = false;
         }
     }
 
@@ -477,7 +473,7 @@ export function useCart() {
             items.value = mapped;
             saveToStorage(mapped);
         } else if (items.value.length > 0 && !isInitialized.value) {
-            scheduleSync();
+            cartSyncer.schedule();
         }
 
         isInitialized.value = true;
@@ -539,6 +535,8 @@ export function useCart() {
         availablePromotions,
         isEmpty,
         isInitialized,
+        hasLocalChanges: readonly(hasLocalChanges),
+        badgeCount,
         isSyncing,
         syncError,
         syncWarnings,

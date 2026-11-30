@@ -44,15 +44,14 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $cartSummary = app(CartService::class)->getSummary($request);
-        $cartCount = $cartSummary['count'];
-        $cartSubtotal = $cartSummary['subtotal'];
 
-        $storageImageService = app(StorageImageService::class);
-
-        $navigation = AppCache::remember(
+        // Closures: Inertia resolves shared props only for Inertia responses, and skips them on
+        // partial reloads, so JSON endpoints and `only: [...]` visits don't pay for these queries.
+        $navigation = fn (): array => AppCache::remember(
             CacheKey::StorefrontNavigation,
-            function () use ($storageImageService) {
+            function (): array {
+                $storageImageService = app(StorageImageService::class);
+
                 try {
                     return Category::query()
                         ->where('is_active', true)
@@ -99,13 +98,18 @@ class HandleInertiaRequests extends Middleware
                     'created_at' => $user->created_at?->toISOString(),
                 ] : null,
             ],
-            'cart' => [
-                'count' => (int) $cartCount,
-                'subtotal' => round((float) $cartSubtotal, 2),
-            ],
-            'favourites' => app(FavouriteService::class)->getFavouriteProductIds($request),
+            'cart' => function () use ($request): array {
+                $cartSummary = app(CartService::class)->getSummary($request);
+
+                return [
+                    'count' => (int) $cartSummary['count'],
+                    'subtotal' => round((float) $cartSummary['subtotal'], 2),
+                ];
+            },
+            'favourites' => fn (): array => app(FavouriteService::class)->getFavouriteProductIds($request),
             'flash' => [
                 'success' => $request->session()->get('success'),
+                'info' => $request->session()->get('info'),
                 'error' => $request->session()->get('error'),
             ],
         ];

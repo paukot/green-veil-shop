@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\AdminUser;
+use App\Models\Order;
 use App\Models\User;
+use App\Services\GuestOrderSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -46,4 +48,14 @@ function actingAsAdmin(?AdminUser $admin = null): TestCase
     $admin ??= AdminUser::factory()->superAdmin()->create();
 
     return test()->actingAs($admin, 'admin');
+}
+
+/**
+ * Session data marking the given guest orders as placed by the current browser session.
+ *
+ * @return array<string, list<string>>
+ */
+function guestOrderSession(Order ...$orders): array
+{
+    return [GuestOrderSession::SESSION_KEY => array_values(array_map(fn (Order $order): string => $order->public_id, $orders))];
 }

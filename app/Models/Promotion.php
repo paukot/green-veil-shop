@@ -87,18 +87,33 @@ class Promotion extends Model
         return true;
     }
 
-    /** Check if a specific user is permitted to use this promotion. */
-    public function canBeUsedByUser(?Authenticatable $user): bool
+    /**
+     * Check if a customer is permitted to use this promotion.
+     *
+     * The per-customer limit counts orders by account and by email, so a guest cannot dodge
+     * the limit by checking out signed out. A guest's email is only known at checkout.
+     */
+    public function canBeUsedByUser(?Authenticatable $user, ?string $customerEmail = null): bool
     {
         if (! $this->isCurrentlyActive()) {
             return false;
         }
 
-        if ($user && $this->usage_limit_per_user !== null) {
+        $customerEmail = $customerEmail !== null ? strtolower(trim($customerEmail)) : null;
+
+        if ($this->usage_limit_per_user !== null && ($user !== null || ! empty($customerEmail))) {
             $userUsage = Order::query()
-                ->where('user_id', $user->getAuthIdentifier())
                 ->where('promotion_id', $this->id)
                 ->where('status', '!=', OrderStatus::Cancelled)
+                ->where(function (Builder $query) use ($user, $customerEmail): void {
+                    if ($user !== null) {
+                        $query->orWhere('user_id', $user->getAuthIdentifier());
+                    }
+
+                    if (! empty($customerEmail)) {
+                        $query->orWhere('customer_email', $customerEmail);
+                    }
+                })
                 ->count();
 
             if ($userUsage >= $this->usage_limit_per_user) {

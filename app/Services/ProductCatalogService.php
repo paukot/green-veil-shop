@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Claim;
 use App\Models\Country;
 use App\Models\Effect;
@@ -56,12 +57,7 @@ class ProductCatalogService
         // Search term
         if (! empty($filters['q'])) {
             $term = trim((string) $filters['q']);
-            $query->where(function (Builder $q) use ($term) {
-                $q->where('name', 'like', "%{$term}%")
-                    ->orWhere('short_description', 'like', "%{$term}%")
-                    ->orWhere('description', 'like', "%{$term}%")
-                    ->orWhere('sku', 'like', "%{$term}%");
-            });
+            $this->whereContains($query, ['name', 'short_description', 'description', 'sku'], $term);
         }
 
         // Category filter (slug or comma-separated string or array)
@@ -293,5 +289,39 @@ class ProductCatalogService
         $items = is_array($value) ? $value : explode(',', (string) $value);
 
         return array_values(array_filter(array_map('trim', $items)));
+    }
+
+    /**
+     * Active categories whose name contains the term, for the live search panel.
+     *
+     * @return Collection<int, Category>
+     */
+    public function searchCategories(string $term, int $limit = 3): Collection
+    {
+        $query = Category::query()->where('is_active', true);
+        $this->whereContains($query, ['name'], $term);
+
+        return $query->orderBy('sort_order')->limit($limit)->get(['id', 'slug', 'name']);
+    }
+
+    /**
+     * Match rows where any of the columns contains the term. `%` and `_` typed by the shopper
+     * are matched literally. `!` is the escape character because, unlike a backslash, it
+     * means the same thing to MySQL and SQLite.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<literal-string>  $columns  Column names written in code, never user input.
+     */
+    private function whereContains(Builder $query, array $columns, string $term): void
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+
+        $query->where(function (Builder $nested) use ($columns, $pattern): void {
+            foreach ($columns as $column) {
+                $nested->orWhereRaw($column." like ? escape '!'", [$pattern]);
+            }
+        });
     }
 }

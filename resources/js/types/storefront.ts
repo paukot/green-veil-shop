@@ -17,6 +17,7 @@ export type CartSummary = {
 
 export type FlashMessages = {
     success?: string | null;
+    info?: string | null;
     error?: string | null;
 };
 

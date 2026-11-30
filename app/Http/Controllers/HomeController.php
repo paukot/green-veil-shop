@@ -53,7 +53,7 @@ class HomeController extends Controller
             'heroSlides' => $heroSlides,
             'promotions' => $promotions,
             'featuredCategories' => $featuredCategories,
-            'featuredProducts' => Inertia::defer(fn () => AppCache::remember(
+            'featuredProducts' => Inertia::optional(fn () => AppCache::remember(
                 CacheKey::HomeFeaturedProducts,
                 fn () => SimpleProductResource::collection(
                     Product::query()

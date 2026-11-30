@@ -459,17 +459,17 @@ class CartService
      * @param  array<int, string>  &$warnings
      * @return array{promotion: Promotion, discount: float}|null
      */
-    public function resolvePromotion(Request $request, Collection $cartItems, float $subtotal, array &$warnings = []): ?array
+    public function resolvePromotion(Request $request, Collection $cartItems, float $subtotal, array &$warnings = [], ?string $customerEmail = null): ?array
     {
         if ($cartItems->isEmpty()) {
             return null;
         }
 
         if ($request->hasSession() && $request->session()->has('applied_promotion_id')) {
-            return $this->resolveChosenPromotion($request, $cartItems, $subtotal, $warnings);
+            return $this->resolveChosenPromotion($request, $cartItems, $subtotal, $warnings, $customerEmail);
         }
 
-        return $this->resolveAutomaticPromotion($request, $cartItems, $subtotal);
+        return $this->resolveAutomaticPromotion($request, $cartItems, $subtotal, $customerEmail);
     }
 
     /**
@@ -479,7 +479,7 @@ class CartService
      * @param  array<int, string>  &$warnings
      * @return array{promotion: Promotion, discount: float}|null
      */
-    private function resolveChosenPromotion(Request $request, Collection $cartItems, float $subtotal, array &$warnings): ?array
+    private function resolveChosenPromotion(Request $request, Collection $cartItems, float $subtotal, array &$warnings, ?string $customerEmail = null): ?array
     {
         $promotion = Promotion::query()
             ->with('products:id')
@@ -493,7 +493,7 @@ class CartService
             return null;
         }
 
-        if (! $promotion->canBeUsedByUser($request->user())) {
+        if (! $promotion->canBeUsedByUser($request->user(), $customerEmail)) {
             $request->session()->forget('applied_promotion_id');
             $warnings[] = 'You have reached the usage limit for promotion '.($promotion->code ?? $promotion->name).'.';
 
@@ -525,7 +525,7 @@ class CartService
      * @param  Collection<int, CartItem>|Collection<int, array<string, mixed>>  $cartItems
      * @return array{promotion: Promotion, discount: float}|null
      */
-    private function resolveAutomaticPromotion(Request $request, Collection $cartItems, float $subtotal): ?array
+    private function resolveAutomaticPromotion(Request $request, Collection $cartItems, float $subtotal, ?string $customerEmail = null): ?array
     {
         $user = $request->user();
 
@@ -539,7 +539,7 @@ class CartService
         $best = null;
 
         foreach ($promotions as $promotion) {
-            if (! $promotion->canBeUsedByUser($user)) {
+            if (! $promotion->canBeUsedByUser($user, $customerEmail)) {
                 continue;
             }
 

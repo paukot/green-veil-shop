@@ -31,16 +31,13 @@ onMounted(() => {
 
 const user = computed(() => page.props.auth?.user);
 const navigation = computed(() => page.props.navigation || []);
-const cartCount = computed(() => {
-    return cart.count.value > 0
-        ? cart.count.value
-        : (page.props.cart?.count ?? 0);
-});
-const favouritesCount = computed(() => {
-    return favourites.productIds.value.length > 0
+const cartCount = computed(() => cart.badgeCount(page.props.cart?.count));
+// Server props only until the favourites store has loaded them; afterwards it is the truth.
+const favouritesCount = computed(() =>
+    favourites.isInitialized.value
         ? favourites.count.value
-        : (page.props.favourites?.length ?? 0);
-});
+        : (page.props.favourites?.length ?? 0),
+);
 </script>
 
 <template>

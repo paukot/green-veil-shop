@@ -30,7 +30,7 @@ describe('CheckoutResultController', function () {
                 'instructions' => 'IBAN: IE89BOTANICAL0001234567',
             ]);
 
-            $order = Order::factory()->create([
+            $order = Order::factory()->guest()->create([
                 'delivery_option_id' => $delivery->id,
                 'payment_option_id' => $paymentOption->id,
                 'customer_name' => 'Fiona MacLeod',
@@ -40,7 +40,7 @@ describe('CheckoutResultController', function () {
 
             OrderItem::factory()->count(2)->create(['order_id' => $order->id]);
 
-            $response = $this->withSession(['cart' => [1 => ['quantity' => 1]]])
+            $response = $this->withSession(['cart' => [1 => ['quantity' => 1]], ...guestOrderSession($order)])
                 ->get(route('checkout.success', ['order' => $order->public_id]));
 
             $response->assertOk();
@@ -65,6 +65,27 @@ describe('CheckoutResultController', function () {
             $response = actingAsCustomer($stranger)->get(route('checkout.success', ['order' => $order->public_id]));
 
             $response->assertForbidden();
+        });
+
+        it('forbids a signed-out visitor from viewing an account order', function () {
+            $order = Order::factory()->forUser(User::factory()->create())->create();
+
+            $this->get(route('checkout.success', ['order' => $order->public_id]))->assertForbidden();
+        });
+
+        it('forbids viewing a guest order placed in another session', function () {
+            $order = Order::factory()->guest()->create();
+
+            $this->get(route('checkout.success', ['order' => $order->public_id]))->assertForbidden();
+        });
+
+        it('lets the owner view their order success page', function () {
+            $owner = User::factory()->create();
+            $order = Order::factory()->forUser($owner)->create();
+
+            actingAsCustomer($owner)
+                ->get(route('checkout.success', ['order' => $order->public_id]))
+                ->assertOk();
         });
 
         it('reconciles unpaid Stripe order directly with Stripe API on success page', function () {
@@ -101,7 +122,8 @@ describe('CheckoutResultController', function () {
 
             $this->app->instance(StripeClient::class, $mockClient);
 
-            $response = $this->get(route('checkout.success', ['order' => $order->public_id]));
+            $response = $this->withSession(guestOrderSession($order))
+                ->get(route('checkout.success', ['order' => $order->public_id]));
 
             $response->assertOk();
             $response->assertInertia(fn (Assert $page) => $page
@@ -133,10 +155,11 @@ describe('CheckoutResultController', function () {
 
         it('renders checkout cancel page and releases reserved stock if order is cancelled', function () {
             $product = Product::factory()->inStock(5)->create();
-            $order = Order::factory()->pending()->create(['total' => 75.00]);
+            $order = Order::factory()->guest()->pending()->create(['total' => 75.00]);
             OrderItem::factory()->forProduct($product, 2)->create(['order_id' => $order->id]);
 
-            $response = $this->get(route('checkout.cancel', ['order' => $order->public_id]));
+            $response = $this->withSession(guestOrderSession($order))
+                ->get(route('checkout.cancel', ['order' => $order->public_id]));
 
             $response->assertOk();
             $response->assertInertia(fn (Assert $page) => $page
@@ -160,12 +183,13 @@ describe('CheckoutResultController', function () {
         });
 
         it('refuses to retry an order whose stock was already released', function () {
-            $order = Order::factory()->pendingPayment()->reservationsReleased()->create([
+            $order = Order::factory()->guest()->pendingPayment()->reservationsReleased()->create([
                 'payment_option_id' => PaymentOption::factory()->stripe()->create()->id,
                 'payment_status' => PaymentStatus::Failed,
             ]);
 
-            $response = $this->post(route('checkout.retry', ['order' => $order->public_id]));
+            $response = $this->withSession(guestOrderSession($order))
+                ->post(route('checkout.retry', ['order' => $order->public_id]));
 
             $response->assertRedirect(route('checkout.show'));
             $response->assertSessionHasErrors(['payment' => 'This order is not eligible for payment retry.']);
@@ -173,7 +197,7 @@ describe('CheckoutResultController', function () {
 
         it('initiates retry payment flow for unpaid order and returns redirect', function () {
             $paymentOption = PaymentOption::factory()->stripe()->create();
-            $order = Order::factory()->create([
+            $order = Order::factory()->guest()->create([
                 'payment_option_id' => $paymentOption->id,
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
@@ -191,7 +215,8 @@ describe('CheckoutResultController', function () {
 
             $this->instance(StripeGateway::class, $mockGateway);
 
-            $response = $this->withHeaders(['X-Inertia' => 'true'])
+            $response = $this->withSession(guestOrderSession($order))
+                ->withHeaders(['X-Inertia' => 'true'])
                 ->post(route('checkout.retry', ['order' => $order->public_id]));
 
             $response->assertStatus(409);

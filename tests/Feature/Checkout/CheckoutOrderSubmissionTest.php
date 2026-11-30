@@ -12,6 +12,7 @@ use App\Models\Promotion;
 use App\Models\User;
 use App\Payments\DTOs\CheckoutResult;
 use App\Payments\Stripe\StripeGateway;
+use App\Services\GuestOrderSession;
 
 /**
  * A complete checkout form for the given delivery and payment options.
@@ -152,6 +153,7 @@ describe('Checkout Order Submission', function () {
         expect($product->fresh()->stock_quantity)->toBe(3);
 
         $response->assertRedirect(route('checkout.success', ['order' => $order->public_id]));
+        expect(session(GuestOrderSession::SESSION_KEY))->toBe([$order->public_id]);
     });
 
     it('initiates Stripe checkout session and redirects to Stripe URL', function () {
@@ -288,13 +290,13 @@ describe('Checkout Order Submission', function () {
     });
 
     describe('Order Confirmation Access Control', function () {
-        it('allows guest to access guest-placed order confirmation page', function () {
-            $order = Order::factory()->create([
-                'user_id' => null,
+        it('allows the guest session that placed the order to access its confirmation page', function () {
+            $order = Order::factory()->guest()->create([
                 'customer_name' => 'Guest Shopper',
             ]);
 
-            $response = $this->get(route('checkout.success', ['order' => $order->public_id]));
+            $response = $this->withSession(guestOrderSession($order))
+                ->get(route('checkout.success', ['order' => $order->public_id]));
             $response->assertOk();
         });
 

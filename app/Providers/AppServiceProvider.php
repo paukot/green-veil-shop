@@ -102,6 +102,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('favourites', fn (Request $request): Limit => Limit::perMinute(60)->by($byUserOrIp($request)));
 
         RateLimiter::for('register', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
+
+        // LoginRequest already limits attempts per email; this caps one IP spraying many emails.
+        RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(20)->by((string) $request->ip()));
         RateLimiter::for('checkout-retry', fn (Request $request): Limit => Limit::perMinute(10)->by($byUserOrIp($request)));
     }
 

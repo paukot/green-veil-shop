@@ -285,4 +285,49 @@ describe('PlaceOrder Action & Schema', function () {
 
         expect($order->promotion_id)->toBeNull();
     });
+
+    it('counts a guest\'s earlier orders by email towards the per-customer promotion limit', function () {
+        $delivery = DeliveryOption::factory()->create(['price' => 0.00]);
+        $payment = PaymentOption::factory()->stripe()->create();
+        $product = Product::factory()->create(['price' => 100.00, 'track_inventory' => false]);
+        $promotion = Promotion::factory()->automatic()->percentage(10)->create([
+            'applies_to_all_products' => true,
+            'usage_limit_per_user' => 1,
+        ]);
+        Order::factory()->guest()->create([
+            'customer_email' => 'margot@greenveil.test',
+            'promotion_id' => $promotion->id,
+            'status' => OrderStatus::Processing,
+        ]);
+
+        $order = app(PlaceOrder::class)->execute(guestCheckoutRequest($product), makeCheckoutData($delivery, $payment));
+
+        expect($order->promotion_id)->toBeNull()
+            ->and((float) $order->total)->toBe(100.00);
+    });
+
+    it('refuses the order instead of silently dropping a chosen promotion that stopped applying', function () {
+        $delivery = DeliveryOption::factory()->create(['price' => 0.00]);
+        $payment = PaymentOption::factory()->stripe()->create();
+        $product = Product::factory()->create(['price' => 100.00, 'track_inventory' => true, 'stock_quantity' => 5]);
+        $promotion = Promotion::factory()->percentage(20)->create([
+            'applies_to_all_products' => true,
+            'usage_limit_per_user' => 1,
+        ]);
+        Order::factory()->guest()->create([
+            'customer_email' => 'margot@greenveil.test',
+            'promotion_id' => $promotion->id,
+            'status' => OrderStatus::Processing,
+        ]);
+
+        $request = guestCheckoutRequest($product, 2);
+        $request->session()->put('applied_promotion_id', $promotion->id);
+
+        expect(fn () => app(PlaceOrder::class)->execute($request, makeCheckoutData($delivery, $payment)))
+            ->toThrow(ValidationException::class);
+
+        expect($product->fresh()->stock_quantity)->toBe(5)
+            ->and($request->session()->has('applied_promotion_id'))->toBeFalse()
+            ->and(Order::query()->whereNull('promotion_id')->exists())->toBeFalse();
+    });
 });

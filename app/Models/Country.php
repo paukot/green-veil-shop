@@ -99,14 +99,16 @@ class Country extends Model
      */
     public static function getOptionList(): array
     {
+        // once(): a product listing looks up a country name per product, and a cache store
+        // without tag support (local `database`) would otherwise query on every call.
         /** @var array<string, string> */
-        return AppCache::remember(CacheKey::CountriesOptions, function (): array {
+        return once(fn (): array => AppCache::remember(CacheKey::CountriesOptions, function (): array {
             return static::query()
                 ->active()
                 ->ordered()
                 ->pluck('name', 'code')
                 ->all();
-        }, [CacheTag::Catalog]);
+        }, [CacheTag::Catalog]));
     }
 
     /**

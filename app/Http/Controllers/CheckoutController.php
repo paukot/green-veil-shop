@@ -16,6 +16,7 @@ use App\Models\PaymentOption;
 use App\Models\User;
 use App\Payments\PaymentManager;
 use App\Services\CartService;
+use App\Services\GuestOrderSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -65,9 +66,11 @@ class CheckoutController extends Controller
         PaymentManager $paymentManager,
         ReleaseOrderReservations $releaseOrderReservations,
         RecordPaymentSession $recordPaymentSession,
+        GuestOrderSession $guestOrderSession,
     ): SymfonyResponse {
         $checkoutData = $request->toCheckoutData();
         $order = $placeOrder->execute($request, $checkoutData);
+        $guestOrderSession->remember($order);
 
         $driver = $order->paymentOption->driver ?? 'stripe';
         $gateway = $paymentManager->gateway($driver);

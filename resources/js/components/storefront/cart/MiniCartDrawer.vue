@@ -43,7 +43,7 @@ const isLoading = computed(
 
 /** Items saved to the account on another device that this browser has not loaded yet. */
 const serverOnlyCount = computed(() =>
-    cart.isEmpty.value ? (page.props.cart?.count ?? 0) : 0,
+    cart.isEmpty.value ? cart.badgeCount(page.props.cart?.count) : 0,
 );
 
 function visit(url: string) {

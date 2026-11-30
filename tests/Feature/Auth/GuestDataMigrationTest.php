@@ -7,6 +7,7 @@ use App\Models\Favourite;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\GuestOrderSession;
 use Illuminate\Support\Facades\Hash;
 
 describe('Guest Data Migration', function () {
@@ -119,66 +120,68 @@ describe('Guest Data Migration', function () {
     });
 
     describe('Guest Order Claiming', function () {
-        it('claims guest orders matching the email when a new account registers', function () {
-            $guestOrder1 = Order::factory()->create([
-                'user_id' => null,
+        it('claims the guest orders placed in this session when a new account registers', function () {
+            $placedHere = Order::factory()->guest()->create([
                 'customer_email' => 'newuser@example.com',
                 'status' => OrderStatus::Processing,
                 'payment_status' => PaymentStatus::Paid,
             ]);
 
-            $guestOrder2 = Order::factory()->create([
-                'user_id' => null,
-                'customer_email' => 'newuser@example.com',
+            $alsoPlacedHere = Order::factory()->guest()->create([
+                'customer_email' => 'typo@example.com',
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
             ]);
 
-            $otherGuestOrder = Order::factory()->create([
-                'user_id' => null,
-                'customer_email' => 'someoneelse@example.com',
-            ]);
-
-            $response = $this->post('/register', [
+            $this->withSession(guestOrderSession($placedHere, $alsoPlacedHere))->post('/register', [
                 'name' => 'New Customer',
                 'email' => 'newuser@example.com',
                 'password' => 'SecurePass123!',
                 'password_confirmation' => 'SecurePass123!',
-            ]);
+            ])->assertRedirect(route('home'));
 
-            $response->assertRedirect(route('home'));
+            $user = User::where('email', 'newuser@example.com')->firstOrFail();
 
-            $user = User::where('email', 'newuser@example.com')->first();
-            expect($user)->not->toBeNull();
-            $guestOrder1->refresh();
-            $guestOrder2->refresh();
-            $otherGuestOrder->refresh();
-
-            expect($guestOrder1->user_id)->toBe($user->id);
-            expect($guestOrder2->user_id)->toBe($user->id);
-            expect($otherGuestOrder->user_id)->toBeNull();
+            expect($placedHere->fresh()->user_id)->toBe($user->id)
+                ->and($alsoPlacedHere->fresh()->user_id)->toBe($user->id)
+                ->and(session(GuestOrderSession::SESSION_KEY))->toBeNull();
         });
 
-        it('claims existing guest orders matching customer email on login', function () {
+        it('claims the guest orders placed in this session on login', function () {
             $user = User::factory()->create([
                 'email' => 'returning@example.com',
                 'password' => Hash::make('SecretPass123!'),
             ]);
 
-            $guestOrder = Order::factory()->create([
-                'user_id' => null,
+            $guestOrder = Order::factory()->guest()->create([
                 'customer_email' => 'returning@example.com',
                 'status' => OrderStatus::Processing,
                 'payment_status' => PaymentStatus::Paid,
             ]);
 
-            $this->post('/login', [
+            $this->withSession(guestOrderSession($guestOrder))->post('/login', [
                 'email' => 'returning@example.com',
                 'password' => 'SecretPass123!',
             ]);
 
-            $guestOrder->refresh();
-            expect($guestOrder->user_id)->toBe($user->id);
+            expect($guestOrder->fresh()->user_id)->toBe($user->id);
+        });
+
+        it('does not hand over guest orders from another session that share the email', function () {
+            $victimOrder = Order::factory()->guest()->create([
+                'customer_email' => 'victim@example.com',
+                'status' => OrderStatus::Processing,
+                'payment_status' => PaymentStatus::Paid,
+            ]);
+
+            $this->post('/register', [
+                'name' => 'Not The Owner',
+                'email' => 'victim@example.com',
+                'password' => 'SecurePass123!',
+                'password_confirmation' => 'SecurePass123!',
+            ])->assertRedirect(route('home'));
+
+            expect($victimOrder->fresh()->user_id)->toBeNull();
         });
     });
 });

@@ -293,7 +293,7 @@ describe('Stripe Webhook', function () {
             expect($order->customer_phone)->toBe('+353871234567');
         });
 
-        it('associates guest order with existing user if email matches a registered customer account', function () {
+        it('does not attach a paid guest order to an account just because the email matches', function () {
             $secret = 'whsec_test_secret_for_suite';
 
             $user = User::factory()->create(['email' => 'registered@greenveil.test']);
@@ -330,7 +330,7 @@ describe('Stripe Webhook', function () {
             ], $payload)->assertOk();
 
             $order->refresh();
-            expect($order->user_id)->toBe($user->id);
+            expect($order->user_id)->toBeNull();
             expect($order->payment_status)->toBe(PaymentStatus::Paid);
         });
     });
@@ -486,7 +486,7 @@ describe('Stripe Webhook', function () {
             expect($order->fresh()->payment_status)->toBe(PaymentStatus::Unpaid);
         });
 
-        it('attaches a guest order to the account registered with the email', function () {
+        it('keeps a paid guest order unattached when an account shares its email', function () {
             $user = User::factory()->create(['email' => 'claimant@example.com']);
             $order = Order::factory()->guest()->pendingPayment()->create([
                 'customer_email' => 'claimant@example.com',
@@ -503,7 +503,8 @@ describe('Stripe Webhook', function () {
                 'metadata' => ['order_id' => (string) $order->id],
             ])->assertOk();
 
-            expect($order->fresh()->user_id)->toBe($user->id);
+            expect($order->fresh()->user_id)->toBeNull()
+                ->and($user->orders()->count())->toBe(0);
         });
     });
 });

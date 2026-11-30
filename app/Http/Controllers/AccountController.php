@@ -38,7 +38,7 @@ class AccountController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $user->fill($request->validated());
+        $user->fill($request->safe()->only(['name', 'email']));
 
         $user->save();
 

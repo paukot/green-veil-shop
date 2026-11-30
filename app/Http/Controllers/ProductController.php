@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use App\Http\Requests\CatalogFilterRequest;
+use App\Http\Requests\SearchProductsRequest;
 use App\Http\Resources\ProductResource;
 use App\Http\Resources\SimpleCategoryResource;
 use App\Http\Resources\SimpleProductResource;
@@ -14,7 +15,6 @@ use App\Services\BreadcrumbService;
 use App\Services\Cache\AppCache;
 use App\Services\ProductCatalogService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -81,7 +81,7 @@ class ProductController extends Controller
 
         return Inertia::render('Catalog/Product', [
             'product' => ProductResource::make($product)->resolve(),
-            'relatedProducts' => Inertia::defer(fn (): array => SimpleProductResource::collection(
+            'relatedProducts' => Inertia::optional(fn (): array => SimpleProductResource::collection(
                 Product::query()
                     ->where('is_active', true)
                     ->where('id', '!=', $product->id)
@@ -96,9 +96,9 @@ class ProductController extends Controller
         ]);
     }
 
-    public function search(Request $request): JsonResponse
+    public function search(SearchProductsRequest $request): JsonResponse
     {
-        $term = trim((string) $request->input('q', ''));
+        $term = $request->term();
 
         if (mb_strlen($term) < 2) {
             return response()->json([
@@ -117,12 +117,7 @@ class ProductController extends Controller
             ->limit(5)
             ->get();
 
-        $categories = Category::query()
-            ->where('is_active', true)
-            ->where('name', 'like', "%{$term}%")
-            ->orderBy('sort_order')
-            ->limit(3)
-            ->get(['id', 'slug', 'name']);
+        $categories = $this->catalogService->searchCategories($term);
 
         return response()->json([
             'products' => SimpleProductResource::collection($products)->resolve(),

@@ -10,6 +10,7 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Payments\PaymentManager;
 use App\Services\CartService;
+use App\Services\GuestOrderSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,6 +23,7 @@ class CheckoutResultController extends Controller
         protected CartService $cartService,
         protected ReconcileStripeCheckoutSession $reconcileStripeSession,
         protected RecordPaymentSession $recordPaymentSession,
+        protected GuestOrderSession $guestOrderSession,
     ) {}
 
     public function success(Request $request): Response|RedirectResponse
@@ -40,7 +42,7 @@ class CheckoutResultController extends Controller
             return to_route('home');
         }
 
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
 
         $this->reconcileStripeSession->execute($order);
         $this->cartService->clearCart($request);
@@ -62,7 +64,7 @@ class CheckoutResultController extends Controller
             return to_route('cart.index');
         }
 
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
 
         return Inertia::render('Checkout/Cancel', [
             'order' => [
@@ -79,7 +81,7 @@ class CheckoutResultController extends Controller
         Order $order,
         PaymentManager $paymentManager
     ): SymfonyResponse {
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
 
         // An order whose stock was already given back cannot be paid for again.
         $isRetryable = $order->status === OrderStatus::PendingPayment
