@@ -17,7 +17,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -52,14 +51,10 @@ class ProductsTable
                     ->label('Category')
                     ->badge()
                     ->placeholder('—'),
-                TextColumn::make('sku')
-                    ->label('SKU')
-                    ->searchable()
+                TextColumn::make('min_price_cents')
+                    ->label('From')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->placeholder('—')
-                    ->toggleable(),
-                TextColumn::make('price')
-                    ->label('Price')
-                    ->money('EUR')
                     ->sortable(),
                 TextColumn::make('variants_count')
                     ->counts('variants')
@@ -67,10 +62,10 @@ class ProductsTable
                     ->badge()
                     ->color('gray')
                     ->sortable(),
-                TextInputColumn::make('stock_quantity')
+                TextColumn::make('variants_sum_stock_quantity')
+                    ->sum('variants', 'stock_quantity')
                     ->label('Stock')
-                    ->type('number')
-                    ->rules(['required', 'integer', 'min:0'])
+                    ->numeric()
                     ->sortable(),
                 IconColumn::make('is_active')
                     ->label('Active')
@@ -117,18 +112,20 @@ class ProductsTable
                     ->modalHeading('Duplicate Product')
                     ->modalDescription('Duplicate this product? The duplicate will be created as an inactive draft.')
                     ->action(function (Product $record): void {
-                        $replica = $record->replicate([
-                            'sales_count',
-                            'views_count',
-                            'rating_average',
-                            'rating_count',
-                            'variants_count',
-                        ]);
+                        $replica = $record->replicate(['variants_count', 'variants_sum_stock_quantity']);
                         $replica->name = $record->name.' (Copy)';
                         $replica->slug = Str::slug($replica->name).'-'.strtolower(Str::random(5));
                         $replica->is_active = false;
-                        $replica->sku = $record->sku ? $record->sku.'-COPY' : null;
                         $replica->save();
+
+                        // Variants are copied with fresh SKUs and no stock: a draft sells nothing.
+                        foreach ($record->variants as $variant) {
+                            $variantReplica = $variant->replicate();
+                            $variantReplica->product_id = $replica->id;
+                            $variantReplica->sku = $variant->sku.'-COPY';
+                            $variantReplica->stock_quantity = 0;
+                            $variantReplica->save();
+                        }
 
                         if ($record->skinTypes()->exists()) {
                             $replica->skinTypes()->sync($record->skinTypes->pluck('id'));

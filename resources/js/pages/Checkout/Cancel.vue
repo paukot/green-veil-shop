@@ -4,7 +4,6 @@ import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
-import { formatCurrency } from '@/lib/utils';
 import type { CheckoutCancelPageProps } from '@/types/storefront';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
 import { index as cartIndex } from '@/routes/cart';
@@ -43,7 +42,7 @@ defineProps<CheckoutCancelPageProps>();
                     <span class="font-mono font-semibold text-ink">{{
                         order.number
                     }}</span>
-                    (<span>{{ formatCurrency(order.total) }}</span
+                    (<span>{{ order.total.formatted }}</span
                     >). Your items are still reserved if you'd like to try again
                     or choose another way to pay.
                 </p>

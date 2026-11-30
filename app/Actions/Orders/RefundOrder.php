@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\DTOs\RefundResult;
 use App\Payments\PaymentManager;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 class RefundOrder
@@ -24,7 +25,7 @@ class RefundOrder
      * The order row stays locked for the gateway call, so a double-submitted refund waits and
      * then sees the reduced balance instead of refunding twice.
      */
-    public function execute(Order $order, float $amount, string $reason = 'requested_by_customer', bool $restock = false): RefundResult
+    public function execute(Order $order, Money $amount, string $reason = 'requested_by_customer', bool $restock = false): RefundResult
     {
         return DB::transaction(function () use ($order, $amount, $reason, $restock): RefundResult {
             /** @var Order|null $lockedOrder */
@@ -34,26 +35,25 @@ class RefundOrder
                 return RefundResult::failed('The order no longer exists.');
             }
 
-            $amount = round($amount, 2);
             $refundable = $lockedOrder->refundableAmount();
 
-            if ($amount <= 0 || $amount > $refundable) {
-                return RefundResult::failed('The refund amount must be between €0.01 and the remaining €'.number_format($refundable, 2).'.');
+            if (! $amount->isPositive() || $amount->greaterThan($refundable)) {
+                return RefundResult::failed('The refund amount must be between '.Money::ofCents(1, $refundable->currency)->format().' and the remaining '.$refundable->format().'.');
             }
 
             $driver = $lockedOrder->paymentOption->driver ?? ($lockedOrder->stripe_payment_intent_id ? 'stripe' : 'offline');
-            $result = $this->paymentManager->gateway($driver)->refund($lockedOrder, (int) round($amount * 100), $reason);
+            $result = $this->paymentManager->gateway($driver)->refund($lockedOrder, $amount->toStripeAmount(), $reason);
 
             if (! $result->successful) {
                 return $result;
             }
 
-            $refundedAmount = round((float) $lockedOrder->refunded_amount + $amount, 2);
-            $isFullRefund = $refundedAmount >= (float) $lockedOrder->total;
+            $refunded = $lockedOrder->refunded->add($amount);
+            $isFullRefund = $refunded->greaterThanOrEqual($lockedOrder->total);
             $paymentStatus = $isFullRefund ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded;
 
             $lockedOrder->update([
-                'refunded_amount' => $refundedAmount,
+                'refunded_cents' => $refunded->cents,
                 'payment_status' => $paymentStatus,
                 'status' => $isFullRefund ? OrderStatus::Refunded : $lockedOrder->status,
             ]);

@@ -12,8 +12,8 @@ class DeliveryOptionSeeder extends Seeder
         $options = [
             [
                 'code' => 'standard',
-                'price' => 4.99,
-                'free_threshold' => 50.00,
+                'price_cents' => 499,
+                'free_threshold_cents' => 5000,
                 'estimated_days_min' => 3,
                 'estimated_days_max' => 5,
                 'is_active' => true,
@@ -23,8 +23,8 @@ class DeliveryOptionSeeder extends Seeder
             ],
             [
                 'code' => 'express',
-                'price' => 9.99,
-                'free_threshold' => 100.00,
+                'price_cents' => 999,
+                'free_threshold_cents' => 10000,
                 'estimated_days_min' => 1,
                 'estimated_days_max' => 2,
                 'is_active' => true,
@@ -34,8 +34,8 @@ class DeliveryOptionSeeder extends Seeder
             ],
             [
                 'code' => 'pickup',
-                'price' => 0.00,
-                'free_threshold' => null,
+                'price_cents' => 0,
+                'free_threshold_cents' => null,
                 'estimated_days_min' => null,
                 'estimated_days_max' => null,
                 'is_active' => true,

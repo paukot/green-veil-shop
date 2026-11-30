@@ -33,12 +33,7 @@ test('search by product name returns matching active products', function () {
 test('search by short description or SKU finds matching products', function () {
     $category = Category::factory()->create();
 
-    $skuMatch = Product::factory()->create([
-        'category_id' => $category->id,
-        'name' => 'Hydrating Toner',
-        'sku' => 'GV-SKU-999',
-        'is_active' => true,
-    ]);
+    $skuMatch = Product::factory()->withDefaultVariant(['sku' => 'GV-SKU-999'])->create(['category_id' => $category->id, 'name' => 'Hydrating Toner', 'is_active' => true]);
 
     $descMatch = Product::factory()->create([
         'category_id' => $category->id,

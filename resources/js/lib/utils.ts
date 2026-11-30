@@ -6,29 +6,6 @@ export function cn(...inputs: ClassValue[]): string {
     return twMerge(clsx(inputs));
 }
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-/**
- * Format a number into currency (defaults to EUR with Irish/European formatting).
- * Caches Intl.NumberFormat instances to avoid expensive instantiation in reactive loops.
- */
-export function formatCurrency(
-    amount: number,
-    locale = 'en-IE',
-    currency = 'EUR',
-): string {
-    const key = `${locale}:${currency}`;
-    let formatter = currencyFormatters.get(key);
-    if (!formatter) {
-        formatter = new Intl.NumberFormat(locale, {
-            style: 'currency',
-            currency,
-        });
-        currencyFormatters.set(key, formatter);
-    }
-    return formatter.format(amount);
-}
-
 /**
  * Formats an ISO date or timestamp string into localized readable date.
  */

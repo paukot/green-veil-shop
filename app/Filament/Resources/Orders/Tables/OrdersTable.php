@@ -44,9 +44,9 @@ class OrdersTable
                     ->label('Payment')
                     ->badge()
                     ->color(fn (PaymentStatus $state) => $state->color()),
-                TextColumn::make('total')
+                TextColumn::make('total_cents')
                     ->label('Total')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->sortable(),
                 TextColumn::make('deliveryOption.code')
                     ->label('Delivery')

@@ -9,8 +9,12 @@ import MiniCartDrawer from '@/components/storefront/cart/MiniCartDrawer.vue';
 import type { SharedProps } from '@/types/storefront';
 import { useCart } from '@/composables/useCart';
 import { useFavourites } from '@/composables/useFavourites';
+import { configureMoney } from '@/lib/money';
 
 const page = usePage<SharedProps>();
+
+// Before anything renders, so amounts computed in the browser match the server's formatting.
+configureMoney(page.props.shop ?? {});
 const mobileMenuOpen = ref(false);
 const isHydrated = ref(false);
 const cart = useCart();

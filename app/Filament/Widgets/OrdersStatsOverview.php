@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Money;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -36,12 +37,12 @@ class OrdersStatsOverview extends BaseWidget
         $currentRevenue = (float) Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->where('created_at', '>=', $thirtyDaysAgo)
-            ->sum('total');
+            ->sum('total_cents') / 100;
 
         $priorRevenue = (float) Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->whereBetween('created_at', [$sixtyDaysAgo, $thirtyDaysAgo])
-            ->sum('total');
+            ->sum('total_cents') / 100;
 
         $paidOrdersCount = Order::query()
             ->where('payment_status', PaymentStatus::Paid)
@@ -63,7 +64,7 @@ class OrdersStatsOverview extends BaseWidget
         $sparklineMap = Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->where('created_at', '>=', $now->copy()->subDays(6)->startOfDay())
-            ->selectRaw('DATE(created_at) as date_key, SUM(total) as daily_total')
+            ->selectRaw('DATE(created_at) as date_key, SUM(total_cents) / 100.0 as daily_total')
             ->groupBy('date_key')
             ->pluck('daily_total', 'date_key')
             ->all();
@@ -79,20 +80,20 @@ class OrdersStatsOverview extends BaseWidget
         $todayOrders = Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->where('created_at', '>=', $todayStart);
-        $todayRevenue = (float) (clone $todayOrders)->sum('total');
+        $todayRevenue = (float) (clone $todayOrders)->sum('total_cents') / 100;
         $todayCount = (clone $todayOrders)->count();
 
         $yesterdayStart = $now->copy()->subDay()->startOfDay();
         $yesterdayRevenue = (float) Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->whereBetween('created_at', [$yesterdayStart, $todayStart])
-            ->sum('total');
+            ->sum('total_cents') / 100;
 
         $todayDescription = $todayCount > 0
             ? "{$todayCount} ".($todayCount === 1 ? 'order' : 'orders').' today'
             : 'No orders yet today';
         if ($yesterdayRevenue > 0) {
-            $todayDescription .= ' (€'.number_format($yesterdayRevenue, 0).' yday)';
+            $todayDescription .= ' ('.Money::fromDecimal($yesterdayRevenue)->format().' yday)';
         }
 
         // 3. Average Order Value
@@ -136,7 +137,7 @@ class OrdersStatsOverview extends BaseWidget
         $promoSavings = (float) Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->where('created_at', '>=', $thirtyDaysAgo)
-            ->sum('discount_amount');
+            ->sum('discount_cents') / 100;
         $ordersWithPromo = Order::query()
             ->where('payment_status', PaymentStatus::Paid)
             ->where('created_at', '>=', $thirtyDaysAgo)
@@ -144,18 +145,18 @@ class OrdersStatsOverview extends BaseWidget
             ->count();
 
         return [
-            Stat::make('Monthly Revenue', '€'.number_format($currentRevenue, 2))
+            Stat::make('Monthly Revenue', Money::fromDecimal($currentRevenue)->format())
                 ->description($revDescription)
                 ->descriptionIcon($revIcon)
                 ->chart($sparkline)
                 ->color($revColor),
 
-            Stat::make("Today's Sales", '€'.number_format($todayRevenue, 2))
+            Stat::make("Today's Sales", Money::fromDecimal($todayRevenue)->format())
                 ->description($todayDescription)
                 ->descriptionIcon('heroicon-m-calendar-days')
                 ->color($todayRevenue > 0 ? 'success' : 'gray'),
 
-            Stat::make('Average Order Value', '€'.number_format($aov, 2))
+            Stat::make('Average Order Value', Money::fromDecimal($aov)->format())
                 ->description("{$paidOrdersCount} paid orders (30d)")
                 ->descriptionIcon('heroicon-m-shopping-bag')
                 ->color('info'),
@@ -172,7 +173,7 @@ class OrdersStatsOverview extends BaseWidget
                 ->color($custColor)
                 ->url(route('filament.admin.resources.users.index')),
 
-            Stat::make('Promotions Savings', '€'.number_format($promoSavings, 2))
+            Stat::make('Promotions Savings', Money::fromDecimal($promoSavings)->format())
                 ->description("{$ordersWithPromo} orders applied savings (30d)")
                 ->descriptionIcon('heroicon-m-tag')
                 ->color($promoSavings > 0 ? 'success' : 'gray')

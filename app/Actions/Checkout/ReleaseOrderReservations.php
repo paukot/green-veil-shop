@@ -3,7 +3,7 @@
 namespace App\Actions\Checkout;
 
 use App\Models\Order;
-use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Promotion;
 use Illuminate\Support\Facades\DB;
 
@@ -45,27 +45,28 @@ class ReleaseOrderReservations
 
     private function restock(Order $order): void
     {
-        /** @var array<int, int> $quantitiesByProduct */
-        $quantitiesByProduct = $order->items()
-            ->whereNotNull('product_id')
-            ->get(['product_id', 'quantity'])
-            ->groupBy('product_id')
+        /** @var array<int, int> $quantitiesByVariant */
+        $quantitiesByVariant = $order->items()
+            ->whereNotNull('product_variant_id')
+            ->get(['product_variant_id', 'quantity'])
+            ->groupBy('product_variant_id')
             ->map(fn ($items): int => (int) $items->sum('quantity'))
             ->all();
 
-        if ($quantitiesByProduct === []) {
+        if ($quantitiesByVariant === []) {
             return;
         }
 
-        $products = Product::query()
-            ->whereKey(array_keys($quantitiesByProduct))
+        // Same ID order as PlaceOrder, so a release and a checkout never deadlock.
+        $variants = ProductVariant::withTrashed()
+            ->whereKey(array_keys($quantitiesByVariant))
             ->where('track_inventory', true)
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
-        foreach ($products as $product) {
-            $product->increment('stock_quantity', $quantitiesByProduct[$product->id]);
+        foreach ($variants as $variant) {
+            $variant->increment('stock_quantity', $quantitiesByVariant[$variant->id]);
         }
     }
 }

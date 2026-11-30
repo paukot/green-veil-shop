@@ -17,6 +17,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentOption;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\SkinType;
 use App\Models\SliderItem;
@@ -26,6 +27,7 @@ use App\Observers\CategoryObserver;
 use App\Observers\DeliveryOptionObserver;
 use App\Observers\PaymentOptionObserver;
 use App\Observers\ProductObserver;
+use App\Observers\ProductVariantObserver;
 use App\Observers\PromotionObserver;
 use App\Observers\SliderItemObserver;
 use App\Observers\TaxonomyObserver;
@@ -114,6 +116,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configureModelObservers(): void
     {
         Product::observe(ProductObserver::class);
+        ProductVariant::observe(ProductVariantObserver::class);
         Category::observe(CategoryObserver::class);
         DeliveryOption::observe(DeliveryOptionObserver::class);
         PaymentOption::observe(PaymentOptionObserver::class);

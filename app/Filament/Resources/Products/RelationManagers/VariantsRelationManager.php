@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\RelationManagers;
 
+use App\Filament\Forms\MoneyInput;
 use App\Models\ProductVariant;
 use App\Services\StorageImageService;
 use Filament\Actions\BulkActionGroup;
@@ -66,20 +67,15 @@ class VariantsRelationManager extends RelationManager
                         TextInput::make('sku')
                             ->label('Variant SKU')
                             ->unique(ProductVariant::class, 'sku', ignoreRecord: true)
-                            ->nullable(),
+                            ->required(),
                         TextInput::make('barcode')
                             ->label('Variant Barcode / GTIN')
                             ->nullable(),
-                        TextInput::make('price')
+                        MoneyInput::make('price_cents')
                             ->label('Price')
-                            ->numeric()
-                            ->prefix('€')
-                            ->required()
-                            ->minValue(0),
-                        TextInput::make('compare_at_price')
+                            ->required(),
+                        MoneyInput::make('compare_at_price_cents')
                             ->label('Compare at Price')
-                            ->numeric()
-                            ->prefix('€')
                             ->nullable(),
                         TextInput::make('stock_quantity')
                             ->label('Stock Quantity')
@@ -149,9 +145,9 @@ class VariantsRelationManager extends RelationManager
                     ->label('SKU')
                     ->searchable()
                     ->placeholder('—'),
-                TextColumn::make('price')
+                TextColumn::make('price_cents')
                     ->label('Price')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->sortable(),
                 TextColumn::make('stock_quantity')
                     ->label('Stock')

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Database\Factories\CartItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,17 +11,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * A line in a signed-in customer's saved bag. Guest bags never reach this table.
+ *
  * @property int $id
- * @property int|null $user_id
- * @property string|null $session_id
- * @property int $product_id
+ * @property int $user_id
+ * @property int $product_variant_id
  * @property int $quantity
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property Product|null $product
- * @property User|null $user
+ * @property-read ProductVariant|null $variant
+ * @property-read User|null $user
  */
-#[Fillable(['user_id', 'session_id', 'product_id', 'quantity'])]
+#[Fillable(['user_id', 'product_variant_id', 'quantity'])]
 class CartItem extends Model
 {
     /** @use HasFactory<CartItemFactory> */
@@ -39,21 +41,15 @@ class CartItem extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** @return BelongsTo<Product, $this> */
-    public function product(): BelongsTo
+    /** @return BelongsTo<ProductVariant, $this> */
+    public function variant(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
 
-    /**
-     * Compute subtotal for this cart item based on current product price.
-     */
-    public function subtotal(): float
+    /** The line total at the variant's current price. */
+    public function lineTotal(): Money
     {
-        if (! $this->product) {
-            return 0.0;
-        }
-
-        return $this->quantity * (float) $this->product->price;
+        return $this->variant === null ? Money::zero() : $this->variant->price->multiply($this->quantity);
     }
 }

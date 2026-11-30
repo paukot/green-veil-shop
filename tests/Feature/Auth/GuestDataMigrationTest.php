@@ -13,19 +13,9 @@ use Illuminate\Support\Facades\Hash;
 describe('Guest Data Migration', function () {
     describe('Session Cart & Favourites Migration', function () {
         it('merges guest cart items and favourites into customer account on login', function () {
-            $productA = Product::factory()->create([
-                'price' => 25.00,
-                'stock_quantity' => 10,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $productA = Product::factory()->withDefaultVariant(['price_cents' => 2500, 'stock_quantity' => 10, 'track_inventory' => true])->create(['is_active' => true]);
 
-            $productB = Product::factory()->create([
-                'price' => 45.00,
-                'stock_quantity' => 5,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $productB = Product::factory()->withDefaultVariant(['price_cents' => 4500, 'stock_quantity' => 5, 'track_inventory' => true])->create(['is_active' => true]);
 
             $user = User::factory()->create([
                 'email' => 'merge-customer@greenveil.test',
@@ -34,11 +24,7 @@ describe('Guest Data Migration', function () {
 
             $this->withSession([
                 'cart' => [
-                    $productA->id => [
-                        'id' => $productA->id,
-                        'product_id' => $productA->id,
-                        'quantity' => 2,
-                    ],
+                    defaultVariant($productA)->id => 2,
                 ],
                 'favourites' => [$productB->id],
             ]);
@@ -51,7 +37,7 @@ describe('Guest Data Migration', function () {
             $this->assertAuthenticated();
             $response->assertRedirect(route('home'));
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $productA->id)->value('quantity'))->toBe(2);
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($productA)->id)->value('quantity'))->toBe(2);
             expect(Favourite::where('user_id', $user->id)->where('product_id', $productB->id)->exists())->toBeTrue();
 
             expect(session()->has('cart'))->toBeFalse();
@@ -59,11 +45,7 @@ describe('Guest Data Migration', function () {
         });
 
         it('increments existing database cart item quantity when merging duplicate guest item', function () {
-            $product = Product::factory()->create([
-                'stock_quantity' => 10,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 10, 'track_inventory' => true])->create(['is_active' => true]);
 
             $user = User::factory()->create([
                 'email' => 'merge-existing@greenveil.test',
@@ -72,17 +54,13 @@ describe('Guest Data Migration', function () {
 
             CartItem::create([
                 'user_id' => $user->id,
-                'product_id' => $product->id,
+                'product_variant_id' => defaultVariant($product)->id,
                 'quantity' => 3,
             ]);
 
             $this->withSession([
                 'cart' => [
-                    $product->id => [
-                        'id' => $product->id,
-                        'product_id' => $product->id,
-                        'quantity' => 2,
-                    ],
+                    defaultVariant($product)->id => 2,
                 ],
             ]);
 
@@ -91,15 +69,15 @@ describe('Guest Data Migration', function () {
                 'password' => 'password123',
             ]);
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $product->id)->value('quantity'))->toBe(5);
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($product)->id)->value('quantity'))->toBe(5);
         });
 
         it('merges guest cart and favourites on new customer registration', function () {
-            $product = Product::factory()->create(['stock_quantity' => 10, 'is_active' => true]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 10])->create(['is_active' => true]);
 
             $this->withSession([
                 'cart' => [
-                    $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 1],
+                    defaultVariant($product)->id => 1,
                 ],
                 'favourites' => [$product->id],
             ]);
@@ -114,7 +92,7 @@ describe('Guest Data Migration', function () {
             $user = User::where('email', 'registered-merge@greenveil.test')->first();
             expect($user)->not->toBeNull();
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $product->id)->exists())->toBeTrue();
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($product)->id)->exists())->toBeTrue();
             expect(Favourite::where('user_id', $user->id)->where('product_id', $product->id)->exists())->toBeTrue();
         });
     });

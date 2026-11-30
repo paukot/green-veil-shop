@@ -8,7 +8,6 @@ use App\Actions\Checkout\ReleaseOrderReservations;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Requests\Checkout\CheckoutRequest;
-use App\Http\Resources\CartItemResource;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
 use App\Models\Country;
@@ -31,9 +30,9 @@ class CheckoutController extends Controller
 
     public function show(Request $request): Response|RedirectResponse
     {
-        $overview = $this->cartService->getCartOverview($request);
+        $overview = $this->cartService->overview($request);
 
-        if ($overview['items']->isEmpty()) {
+        if ($overview['items'] === []) {
             return redirect()->route('cart.index')->with('info', 'Your shopping bag is empty.');
         }
 
@@ -42,7 +41,7 @@ class CheckoutController extends Controller
         $user = $request->user();
 
         return Inertia::render('Checkout/Index', [
-            'items' => CartItemResource::collection($overview['items']),
+            'items' => $overview['items'],
             'summary' => $overview['summary'],
             'appliedPromotion' => $overview['applied_promotion'],
             'availablePromotions' => $overview['available_promotions'],
@@ -85,7 +84,7 @@ class CheckoutController extends Controller
             $releaseOrderReservations->execute($order);
 
             if ($order->promotion_id !== null) {
-                $request->session()->put('applied_promotion_id', $order->promotion_id);
+                $request->session()->put(CartService::PROMOTION_SESSION_KEY, $order->promotion_id);
             }
 
             return back()->withErrors([
@@ -93,7 +92,7 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $this->cartService->clearCart($request);
+        $this->cartService->clear($request);
 
         if ($driver === 'stripe' && $result->redirectUrl) {
             $recordPaymentSession->execute($order, 'stripe', $result->sessionId);

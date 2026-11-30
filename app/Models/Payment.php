@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Enums\PaymentStatus;
+use App\Support\Money;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,7 +20,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $stripe_payment_intent_id
  * @property string|null $stripe_charge_id
  * @property PaymentStatus $status
- * @property float $amount
+ * @property int $amount_cents
+ * @property-read Money $amount
  * @property string $currency
  * @property string|null $failure_reason
  * @property Carbon|null $paid_at
@@ -27,7 +30,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'order_id', 'driver', 'stripe_session_id', 'stripe_payment_intent_id', 'stripe_charge_id',
-    'status', 'amount', 'currency', 'failure_reason', 'paid_at',
+    'status', 'amount_cents', 'currency', 'failure_reason', 'paid_at',
 ])]
 class Payment extends Model
 {
@@ -38,7 +41,8 @@ class Payment extends Model
     {
         return [
             'status' => PaymentStatus::class,
-            'amount' => 'decimal:2',
+            'amount_cents' => 'integer',
+            'amount' => MoneyCast::class.':amount_cents',
             'paid_at' => 'datetime',
         ];
     }

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Services\Images\Contracts\ImageVariantOwner;
+use App\Support\Money;
 use App\Traits\HasImageVariants;
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,10 +21,12 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $variant_type
  * @property string|null $color_hex
- * @property string|null $sku
+ * @property string $sku
  * @property string|null $barcode
- * @property float $price
- * @property float|null $compare_at_price
+ * @property int $price_cents
+ * @property int|null $compare_at_price_cents
+ * @property-read Money $price
+ * @property-read Money|null $compare_at_price
  * @property int $stock_quantity
  * @property bool $track_inventory
  * @property bool $is_active
@@ -41,8 +45,8 @@ use Illuminate\Support\Carbon;
     'color_hex',
     'sku',
     'barcode',
-    'price',
-    'compare_at_price',
+    'price_cents',
+    'compare_at_price_cents',
     'stock_quantity',
     'track_inventory',
     'is_active',
@@ -64,8 +68,10 @@ class ProductVariant extends Model implements ImageVariantOwner
     protected function casts(): array
     {
         return [
-            'price' => 'decimal:2',
-            'compare_at_price' => 'decimal:2',
+            'price_cents' => 'integer',
+            'compare_at_price_cents' => 'integer',
+            'price' => MoneyCast::class.':price_cents',
+            'compare_at_price' => MoneyCast::class.':compare_at_price_cents',
             'stock_quantity' => 'integer',
             'track_inventory' => 'boolean',
             'is_active' => 'boolean',
@@ -88,7 +94,7 @@ class ProductVariant extends Model implements ImageVariantOwner
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('is_active', true)->orderBy('sort_order');
+        return $query->where('is_active', true);
     }
 
     /**
@@ -101,5 +107,27 @@ class ProductVariant extends Model implements ImageVariantOwner
         }
 
         return $this->stock_quantity > 0;
+    }
+
+    /** How many units can be sold, or null when stock is not tracked. */
+    public function availableQuantity(): ?int
+    {
+        return $this->track_inventory ? max(0, $this->stock_quantity) : null;
+    }
+
+    /** Whether the product and this variant are both on sale. */
+    public function isPurchasable(): bool
+    {
+        return $this->is_active && $this->product !== null && $this->product->is_active;
+    }
+
+    /** The saving against the compare-at price, in whole percent, if any. */
+    public function discountPercentage(): ?int
+    {
+        if ($this->compare_at_price_cents === null || $this->compare_at_price_cents <= $this->price_cents) {
+            return null;
+        }
+
+        return (int) round((1 - $this->price_cents / $this->compare_at_price_cents) * 100);
     }
 }

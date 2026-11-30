@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Head, Link, WhenVisible } from '@inertiajs/vue3';
+import { Head, Link, usePage, WhenVisible } from '@inertiajs/vue3';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import { QuantityInput } from '@/components/form';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
@@ -11,10 +11,10 @@ import ProductGallery from '@/components/storefront/product/ProductGallery.vue';
 import ProductVariantSelector from '@/components/storefront/product/ProductVariantSelector.vue';
 import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
-import { useCart } from '@/composables/useCart';
+import { toCartLine, useCart } from '@/composables/useCart';
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import { formatDiscount } from '@/lib/formatters';
-import { formatCurrency } from '@/lib/utils';
+import { formatShort } from '@/lib/money';
 import { index as productsIndex } from '@/routes/products';
 import type {
     ProductDetailPageProps,
@@ -41,49 +41,60 @@ defineOptions({
     layout: StorefrontLayout,
 });
 
-const promises = [
+const page = usePage();
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
+
+const promises = computed(() => [
     { icon: SparklesIcon, label: 'Skin-first formulas' },
     { icon: RabbitIcon, label: 'Cruelty-free & vegan' },
     { icon: RecycleIcon, label: 'Recyclable packaging' },
-    { icon: TruckIcon, label: 'Free delivery over €50' },
-];
+    {
+        icon: TruckIcon,
+        label: freeShippingThreshold.value
+            ? `Free delivery over ${formatShort(freeShippingThreshold.value)}`
+            : 'Tracked delivery',
+    },
+]);
 
 const props = defineProps<ProductDetailPageProps>();
 
-// Variant selection state
+// What the shopper buys: the default variant until they pick another.
 const selectedVariant = ref<ProductVariantItem | null>(
-    props.product.variants?.find((v) => v.is_default) ||
-        props.product.variants?.[0] ||
+    props.product.variants?.find(
+        (v) => v.id === props.product.default_variant_id,
+    ) ??
+        props.product.variants?.[0] ??
         null,
 );
 
 const activeImageIndex = ref(0);
 
-// Current effective price & stock
-const currentPrice = computed(() => {
-    return selectedVariant.value?.price ?? props.product.price;
-});
+const currentPrice = computed(
+    () => selectedVariant.value?.price ?? props.product.price,
+);
 
-const currentComparePrice = computed(() => {
-    return (
-        selectedVariant.value?.compare_at_price ??
-        props.product.compare_at_price
-    );
-});
+const currentComparePrice = computed(() =>
+    selectedVariant.value
+        ? (selectedVariant.value.compare_at_price ?? null)
+        : props.product.compare_at_price,
+);
 
-const isInStock = computed(() => {
-    if (selectedVariant.value) {
-        return selectedVariant.value.is_in_stock;
-    }
-    return props.product.is_in_stock;
-});
+const isInStock = computed(
+    () => selectedVariant.value?.is_in_stock ?? props.product.is_in_stock,
+);
 
-const stockQuantity = computed(() => {
-    if (selectedVariant.value) {
-        return selectedVariant.value.stock_quantity;
-    }
-    return props.product.stock_quantity;
-});
+/** Units the selected variant can still sell, or null when stock is not tracked. */
+const availableQuantity = computed(
+    () => selectedVariant.value?.available_quantity ?? null,
+);
+
+const unitPriceLabel = computed(
+    () =>
+        selectedVariant.value?.formatted_unit_price ??
+        props.product.formatted_unit_price,
+);
 
 // Gallery images compilation
 const allImages = computed(() => {
@@ -141,44 +152,20 @@ function selectVariant(variant: ProductVariantItem) {
 
 // Quantity & Cart state
 const quantity = ref(1);
-const maxQuantity = computed(() => {
-    const track = selectedVariant.value
-        ? selectedVariant.value.track_inventory
-        : props.product.track_inventory;
-    if (!track) return 99;
-    return Math.max(1, stockQuantity.value);
-});
+const maxQuantity = computed(() =>
+    availableQuantity.value === null
+        ? 99
+        : Math.max(1, availableQuantity.value),
+);
 
 const cart = useCart();
 const addedToCartNotice = ref(false);
 
 function addToCart() {
-    if (!isInStock.value) return;
+    const variant = selectedVariant.value;
+    if (!variant || !variant.is_in_stock) return;
 
-    cart.addItem(
-        {
-            id: props.product.id,
-            name: props.product.name,
-            slug: props.product.slug,
-            sku: selectedVariant.value?.sku || props.product.sku,
-            price: currentPrice.value,
-            compare_at_price: currentComparePrice.value,
-            discount_percentage: props.product.discount_percentage,
-            main_image: props.product.main_image,
-            volume: props.product.volume,
-            unit: props.product.unit,
-            formatted_unit_price: props.product.formatted_unit_price,
-            track_inventory: selectedVariant.value
-                ? selectedVariant.value.track_inventory
-                : props.product.track_inventory,
-            stock_quantity: stockQuantity.value,
-            is_in_stock: isInStock.value,
-            brand: props.product.brand,
-            category: props.product.category,
-        },
-        quantity.value,
-        true,
-    );
+    cart.addItem(toCartLine(props.product, variant), quantity.value, true);
 
     addedToCartNotice.value = true;
     setTimeout(() => {
@@ -258,11 +245,16 @@ onUnmounted(() => {
             "
         />
         <meta property="og:type" content="product" />
-        <meta
-            property="og:price:amount"
-            :content="Number(currentPrice).toFixed(2)"
-        />
-        <meta property="og:price:currency" content="EUR" />
+        <template v-if="currentPrice">
+            <meta
+                property="og:price:amount"
+                :content="(currentPrice.cents / 100).toFixed(2)"
+            />
+            <meta
+                property="og:price:currency"
+                :content="currentPrice.currency"
+            />
+        </template>
         <meta
             v-if="allImages[activeImageIndex]"
             property="og:image"
@@ -334,32 +326,26 @@ onUnmounted(() => {
 
                     <div class="flex flex-col gap-1">
                         <Price
+                            v-if="currentPrice"
                             :amount="currentPrice"
                             :compare-at="currentComparePrice"
                             size="lg"
                         />
                         <p
-                            v-if="
-                                product.formatted_unit_price || product.volume
-                            "
+                            v-if="unitPriceLabel || product.volume"
                             class="text-xs text-ink-subtle"
                         >
                             <span v-if="product.volume">
                                 {{ product.volume }} {{ product.unit || 'ml' }}
                             </span>
-                            <span
-                                v-if="
-                                    product.volume &&
-                                    product.formatted_unit_price
-                                "
-                            >
+                            <span v-if="product.volume && unitPriceLabel">
                                 ·
                             </span>
-                            <span v-if="product.formatted_unit_price">
-                                {{ product.formatted_unit_price }}
+                            <span v-if="unitPriceLabel">
+                                {{ unitPriceLabel }}
                             </span>
-                            <span v-if="product.sku">
-                                · SKU {{ selectedVariant?.sku || product.sku }}
+                            <span v-if="selectedVariant">
+                                · SKU {{ selectedVariant.sku }}
                             </span>
                         </p>
                     </div>
@@ -407,11 +393,7 @@ onUnmounted(() => {
                     :variants="product.variants"
                     :selected-variant="selectedVariant"
                     :is-in-stock="isInStock"
-                    :track-inventory="
-                        selectedVariant?.track_inventory ??
-                        product.track_inventory
-                    "
-                    :stock-quantity="stockQuantity"
+                    :available-quantity="availableQuantity"
                     @select="selectVariant"
                 />
 
@@ -559,7 +541,7 @@ onUnmounted(() => {
                         {{ product.name }}
                     </p>
                     <p class="text-sm font-semibold text-ink tabular-nums">
-                        {{ formatCurrency(currentPrice) }}
+                        {{ currentPrice?.formatted }}
                     </p>
                 </div>
                 <Button

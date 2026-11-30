@@ -2,14 +2,14 @@
 
 namespace Database\Seeders;
 
-use App\Enums\DiscountType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\DeliveryOption;
 use App\Models\PaymentOption;
-use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -76,13 +76,15 @@ class OrderSeeder extends Seeder
 
         $promotions = Promotion::query()->get();
 
-        // Sample 300 products to construct realistic orders quickly
-        $products = Product::query()
-            ->select(['id', 'name', 'sku', 'price', 'main_image'])
+        // Sample 300 variants to construct realistic orders quickly
+        $variants = ProductVariant::query()
+            ->with('product:id,name,main_image')
+            ->where('is_active', true)
+            ->orderBy('id')
             ->take(300)
             ->get();
 
-        if ($products->isEmpty()) {
+        if ($variants->isEmpty()) {
             return;
         }
 
@@ -181,54 +183,38 @@ class OrderSeeder extends Seeder
             // Items selection: 1 to 4 items
             $itemCount = ($i % 4) + 1;
             $orderItems = [];
-            $subtotal = 0.0;
+            $subtotalCents = 0;
 
             for ($k = 0; $k < $itemCount; $k++) {
-                $productIndex = (($i * 7) + ($k * 13)) % $products->count();
-                $product = $products[$productIndex];
+                /** @var ProductVariant $variant */
+                $variant = $variants[(($i * 7) + ($k * 13)) % $variants->count()];
                 $quantity = (($i + $k) % 3) + 1;
-                $lineSubtotal = round($product->price * $quantity, 2);
-                $subtotal += $lineSubtotal;
+                $lineTotalCents = $variant->price_cents * $quantity;
+                $subtotalCents += $lineTotalCents;
 
                 $orderItems[] = [
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'product_sku' => $product->sku,
-                    'product_image' => $product->main_image,
-                    'unit_price' => $product->price,
+                    'product_id' => $variant->product_id,
+                    'product_variant_id' => $variant->id,
+                    'product_name' => $variant->product->name ?? $variant->name,
+                    'variant_name' => $variant->name,
+                    'sku' => $variant->sku,
+                    'product_image' => $variant->image ?? $variant->product?->main_image,
+                    'unit_price_cents' => $variant->price_cents,
                     'quantity' => $quantity,
-                    'subtotal' => $lineSubtotal,
+                    'line_total_cents' => $lineTotalCents,
                     'created_at' => $placedAt->format('Y-m-d H:i:s'),
                     'updated_at' => $placedAt->format('Y-m-d H:i:s'),
                 ];
             }
 
-            $subtotal = round($subtotal, 2);
+            $subtotal = Money::ofCents($subtotalCents);
 
             // Promotions: 30% of orders have promotion
             $hasPromo = ($i % 3 === 0 && $promotions->isNotEmpty());
             $promotion = $hasPromo ? $promotions[$i % $promotions->count()] : null;
-            $discountAmount = 0.0;
-
-            if ($promotion) {
-                if ($promotion->discount_type === DiscountType::Percentage) {
-                    $discountAmount = round($subtotal * ((float) $promotion->discount_value / 100), 2);
-                } else {
-                    $discountAmount = min((float) $promotion->discount_value, $subtotal);
-                }
-            }
-
-            // Delivery amount
-            $deliveryAmount = 0.0;
-            if ($deliveryOption && $deliveryOption->price > 0) {
-                if ($deliveryOption->free_threshold !== null && $subtotal >= (float) $deliveryOption->free_threshold) {
-                    $deliveryAmount = 0.0;
-                } else {
-                    $deliveryAmount = (float) $deliveryOption->price;
-                }
-            }
-
-            $total = round(max(0.0, $subtotal - $discountAmount + $deliveryAmount), 2);
+            $discount = $promotion ? $promotion->discountOn($subtotal) : Money::zero();
+            $shipping = $deliveryOption ? $deliveryOption->costFor($subtotal) : Money::zero();
+            $total = $subtotal->subtract($discount)->add($shipping)->clampToZero();
 
             // Stripe Identifiers
             $isStripe = ($paymentOption->driver ?? '') === 'stripe';
@@ -249,12 +235,12 @@ class OrderSeeder extends Seeder
                 'stripe_session_id' => $stripeSessionId,
                 'stripe_payment_intent_id' => $stripePaymentIntentId,
                 'stripe_charge_id' => $stripeChargeId,
-                'subtotal' => $subtotal,
-                'delivery_amount' => $deliveryAmount,
-                'discount_amount' => $discountAmount,
-                'tax_amount' => 0.00,
-                'total' => $total,
-                'currency' => 'EUR',
+                'subtotal_cents' => $subtotal->cents,
+                'shipping_cents' => $shipping->cents,
+                'discount_cents' => $discount->cents,
+                'tax_cents' => 0,
+                'total_cents' => $total->cents,
+                'currency' => $total->currency,
                 'customer_name' => $customerName,
                 'customer_email' => $customerEmail,
                 'customer_phone' => $customerPhone,
@@ -280,8 +266,8 @@ class OrderSeeder extends Seeder
                 'stripe_session_id' => $stripeSessionId,
                 'stripe_payment_intent_id' => $stripePaymentIntentId,
                 'status' => $paymentStatus->value,
-                'amount' => $total,
-                'currency' => 'EUR',
+                'amount_cents' => $total->cents,
+                'currency' => $total->currency,
                 'failure_reason' => ($paymentStatus === PaymentStatus::Failed ? 'Card was declined.' : null),
                 'paid_at' => $paidAt?->format('Y-m-d H:i:s'),
                 'created_at' => $placedAt->format('Y-m-d H:i:s'),
@@ -290,7 +276,7 @@ class OrderSeeder extends Seeder
 
             // Stripe Event Logs in ascending chronological order
             if ($isStripe && $stripeSessionId && $stripePaymentIntentId) {
-                $totalCents = (int) round($total * 100);
+                $totalCents = $total->toStripeAmount();
                 $cardBrands = ['Visa', 'Mastercard', 'Amex'];
                 $cardBrand = $cardBrands[$i % count($cardBrands)];
                 $cardLast4 = sprintf('%04d', 1000 + ($i * 73) % 9000);

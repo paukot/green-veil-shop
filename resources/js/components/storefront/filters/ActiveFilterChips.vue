@@ -2,6 +2,7 @@
 import Chip from '@/components/ui/Chip.vue';
 import { computed } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { formatMajorUnits } from '@/lib/money';
 import type { CatalogFilters, FilterFacets } from '@/types/storefront';
 
 const props = defineProps<{
@@ -50,8 +51,8 @@ const activeChips = computed<FilterChip[]>(() => {
     }
 
     if (f.min_price || f.max_price) {
-        const min = f.min_price ? `€${f.min_price}` : '€0';
-        const max = f.max_price ? `€${f.max_price}` : 'Any';
+        const min = formatMajorUnits(f.min_price || 0);
+        const max = f.max_price ? formatMajorUnits(f.max_price) : 'Any';
         chips.push({
             key: 'min_price',
             value: `${f.min_price}_${f.max_price}`,

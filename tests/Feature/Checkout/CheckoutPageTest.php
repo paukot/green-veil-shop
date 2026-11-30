@@ -22,7 +22,7 @@ describe('Checkout Page', function () {
 
         $response = $this->withSession([
             'cart' => [
-                $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 1],
+                defaultVariant($product)->id => 1,
             ],
         ])->get(route('checkout.show'));
 
@@ -30,7 +30,7 @@ describe('Checkout Page', function () {
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Checkout/Index')
             ->has('items', 1)
-            ->where('items.0.product.name', 'Rose Serum')
+            ->where('items.0.name', 'Rose Serum')
             ->has('deliveryOptions')
             ->has('paymentOptions')
             ->where('customer', null)

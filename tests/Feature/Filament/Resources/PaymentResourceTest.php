@@ -26,7 +26,7 @@ describe('PaymentResource in Filament', function () {
         $payment1 = Payment::create([
             'order_id' => $order1->id,
             'driver' => 'stripe',
-            'amount' => 45.00,
+            'amount_cents' => 4500,
             'currency' => 'EUR',
             'status' => PaymentStatus::Paid,
             'stripe_payment_intent_id' => 'pi_test_pond_123',
@@ -37,7 +37,7 @@ describe('PaymentResource in Filament', function () {
         $payment2 = Payment::create([
             'order_id' => $order2->id,
             'driver' => 'bank_transfer',
-            'amount' => 75.00,
+            'amount_cents' => 7500,
             'currency' => 'EUR',
             'status' => PaymentStatus::Unpaid,
         ]);
@@ -64,7 +64,7 @@ describe('PaymentResource in Filament', function () {
         $payment = Payment::create([
             'order_id' => $order->id,
             'driver' => 'stripe',
-            'amount' => 120.00,
+            'amount_cents' => 12000,
             'currency' => 'EUR',
             'status' => PaymentStatus::Paid,
             'stripe_payment_intent_id' => 'pi_test_river_song',

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Schemas;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -137,25 +138,20 @@ class OrderForm
                             ->schema([
                                 Grid::make(5)
                                     ->schema([
-                                        TextInput::make('subtotal')
+                                        MoneyInput::make('subtotal_cents')
                                             ->label('Subtotal')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('delivery_amount')
+                                        MoneyInput::make('shipping_cents')
                                             ->label('Delivery')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('discount_amount')
+                                        MoneyInput::make('discount_cents')
                                             ->label('Discount')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('tax_amount')
+                                        MoneyInput::make('tax_cents')
                                             ->label('Tax')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('total')
+                                        MoneyInput::make('total_cents')
                                             ->label('Total')
-                                            ->prefix('€')
                                             ->disabled()
                                             ->extraAttributes(['class' => 'font-bold']),
                                     ]),

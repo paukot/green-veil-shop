@@ -3,12 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Chip from '@/components/ui/Chip.vue';
 import { fieldStateClasses, fieldSurfaceClasses } from '@/lib/fieldStyles';
-import {
-    cn,
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { cn, resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/products';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import {
@@ -451,7 +446,16 @@ const showDropdown = computed(() => {
                                             <span
                                                 class="font-semibold text-ink"
                                             >
-                                                {{ formatCurrency(prod.price) }}
+                                                <template v-if="prod.price">
+                                                    <span
+                                                        v-if="
+                                                            prod.has_price_range
+                                                        "
+                                                        class="font-normal"
+                                                        >from</span
+                                                    >
+                                                    {{ prod.price.formatted }}
+                                                </template>
                                             </span>
                                             <span
                                                 v-if="prod.category"

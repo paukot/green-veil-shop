@@ -40,9 +40,9 @@ class UserOrdersRelationManager extends RelationManager
                     ->label('Payment')
                     ->badge()
                     ->color(fn (PaymentStatus $state): string => $state->color()),
-                TextColumn::make('total')
+                TextColumn::make('total_cents')
                     ->label('Total')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
                 TextColumn::make('deliveryOption.code')
                     ->label('Delivery')

@@ -45,7 +45,7 @@ class CheckoutResultController extends Controller
         abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
 
         $this->reconcileStripeSession->execute($order);
-        $this->cartService->clearCart($request);
+        $this->cartService->clear($request);
 
         return Inertia::render('Checkout/Success', [
             'order' => OrderResource::make($order),
@@ -70,7 +70,7 @@ class CheckoutResultController extends Controller
             'order' => [
                 'public_id' => $order->public_id,
                 'number' => $order->number,
-                'total' => (float) $order->total,
+                'total' => $order->total,
                 'currency' => $order->currency,
             ],
         ]);

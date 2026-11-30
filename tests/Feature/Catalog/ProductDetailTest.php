@@ -21,13 +21,10 @@ describe('Product Detail Page', function () {
             'is_active' => true,
         ]);
 
-        $product = Product::factory()->create([
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 4500, 'compare_at_price_cents' => 5500, 'stock_quantity' => 12])->create([
             'category_id' => $category->id,
             'name' => 'Golden Jojoba Elixir',
             'slug' => 'golden-jojoba-elixir',
-            'price' => 45.00,
-            'compare_at_price' => 55.00,
-            'stock_quantity' => 12,
             'is_active' => true,
         ]);
 
@@ -46,8 +43,9 @@ describe('Product Detail Page', function () {
                 ->where('id', $product->id)
                 ->where('name', 'Golden Jojoba Elixir')
                 ->where('slug', 'golden-jojoba-elixir')
-                ->where('price', 45)
-                ->where('compare_at_price', 55)
+                ->where('price.cents', 4500)
+                ->where('compare_at_price.cents', 5500)
+                ->where('price.formatted', '€45.00')
                 ->where('discount_percentage', 18)
                 ->where('is_in_stock', true)
                 ->has('images', 1)
@@ -75,7 +73,7 @@ describe('Product Detail Page', function () {
             'name' => 'Summer Glow',
             'code' => 'GLOW15',
             'discount_type' => DiscountType::Percentage,
-            'discount_value' => 15,
+            'discount_value' => 1500,
             'is_active' => true,
             'starts_at' => now()->subDay(),
             'ends_at' => now()->addDay(),
@@ -135,13 +133,11 @@ describe('Product Detail Page', function () {
         $category = Category::factory()->create(['name' => 'Eye Care', 'slug' => 'eye-care']);
         $brand = Brand::factory()->create(['name' => 'Botanica Lux', 'slug' => 'botanica-lux']);
 
-        $product = Product::factory()->create([
+        $product = Product::factory()->withDefaultVariant(['sku' => 'GV-EYE-001', 'price_cents' => 3079])->create([
             'category_id' => $category->id,
             'brand_id' => $brand->id,
             'series' => 'Rose Regenerative',
             'name' => 'Rose Infused Eye Cream',
-            'sku' => 'GV-EYE-001',
-            'price' => 30.79,
             'volume' => 50.00,
             'unit' => 'ml',
             'classification' => 'dermocosmetic',
@@ -158,9 +154,9 @@ describe('Product Detail Page', function () {
         ProductVariant::factory()->create([
             'product_id' => $product->id,
             'name' => '01 Light Beige',
-            'price' => 30.79,
-            'is_default' => true,
+            'price_cents' => 3079,
         ]);
+        ProductVariant::factory()->inactive()->create(['product_id' => $product->id, 'name' => '02 Discontinued']);
 
         $skinType = SkinType::create(['name' => 'Mature', 'slug' => 'mature']);
         $effect = Effect::create(['name' => 'Firming', 'slug' => 'firming']);
@@ -185,7 +181,10 @@ describe('Product Detail Page', function () {
                 ->where('spf', 'SPF 15')
                 ->where('pao_months', 6)
                 ->where('inci_list', 'Aqua, Glycerin, Rosa Damascena Flower Water.')
-                ->has('variants', 1)
+                ->has('variants', 2)
+                ->where('variants.0.sku', 'GV-EYE-001')
+                ->where('variants.1.name', '01 Light Beige')
+                ->where('default_variant_id', defaultVariant($product)->id)
                 ->has('skin_types', 1)
                 ->has('effects', 1)
                 ->has('ingredients', 1)

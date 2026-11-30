@@ -83,6 +83,11 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name', 'Green Veil'),
+            // Lets the storefront format amounts it computes itself exactly like the server does.
+            'shop' => [
+                'currency' => config('shop.currency'),
+                'locale' => str_replace('_', '-', (string) config('shop.locale')),
+            ],
             'demo_mode' => (bool) config('app.demo_mode', false),
             'demo_notice' => (string) config(
                 'app.demo_notice',
@@ -98,14 +103,7 @@ class HandleInertiaRequests extends Middleware
                     'created_at' => $user->created_at?->toISOString(),
                 ] : null,
             ],
-            'cart' => function () use ($request): array {
-                $cartSummary = app(CartService::class)->getSummary($request);
-
-                return [
-                    'count' => (int) $cartSummary['count'],
-                    'subtotal' => round((float) $cartSummary['subtotal'], 2),
-                ];
-            },
+            'cart' => fn (): array => app(CartService::class)->summary($request),
             'favourites' => fn (): array => app(FavouriteService::class)->getFavouriteProductIds($request),
             'flash' => [
                 'success' => $request->session()->get('success'),

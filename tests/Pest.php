@@ -2,6 +2,8 @@
 
 use App\Models\AdminUser;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\GuestOrderSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,4 +60,12 @@ function actingAsAdmin(?AdminUser $admin = null): TestCase
 function guestOrderSession(Order ...$orders): array
 {
     return [GuestOrderSession::SESSION_KEY => array_values(array_map(fn (Order $order): string => $order->public_id, $orders))];
+}
+
+/**
+ * The variant a product's factory created for it, i.e. what a shopper buys by default.
+ */
+function defaultVariant(Product $product): ProductVariant
+{
+    return $product->variants()->where('is_default', true)->firstOrFail();
 }

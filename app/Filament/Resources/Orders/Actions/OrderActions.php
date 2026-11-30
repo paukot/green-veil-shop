@@ -6,10 +6,11 @@ use App\Actions\Orders\CancelOrder;
 use App\Actions\Orders\RefundOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Order;
+use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 
@@ -27,18 +28,16 @@ class OrderActions
             ->modalHeading(fn (Order $record): string => "Refund Order #{$record->number}")
             ->modalDescription('Process a full or partial refund. If this order was paid via Stripe, the refund is executed directly with the Stripe gateway.')
             ->visible(fn (Order $record): bool => in_array($record->payment_status, [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded], true)
-                && $record->refundableAmount() > 0)
+                && $record->refundableAmount()->isPositive())
             ->schema([
-                TextInput::make('amount')
-                    ->label('Refund Amount (€)')
-                    ->numeric()
+                MoneyInput::make('amount_cents')
+                    ->label('Refund Amount')
                     ->required()
-                    ->prefix('€')
-                    ->default(fn (Order $record): float => $record->refundableAmount())
+                    ->default(fn (Order $record): int => $record->refundableAmount()->cents)
                     ->minValue(0.01)
-                    ->maxValue(fn (Order $record): float => $record->refundableAmount())
-                    ->helperText(fn (Order $record): string => 'Remaining refundable balance is €'.number_format($record->refundableAmount(), 2)
-                        .' of €'.number_format((float) $record->total, 2).'.'),
+                    ->maxValue(fn (Order $record): string => $record->refundableAmount()->toDecimal())
+                    ->helperText(fn (Order $record): string => 'Remaining refundable balance is '.$record->refundableAmount()->format()
+                        .' of '.$record->total->format().'.'),
                 Select::make('reason')
                     ->label('Reason')
                     ->options([
@@ -53,7 +52,7 @@ class OrderActions
                     ->helperText('Return the order\'s quantities to stock. This happens at most once per order.'),
             ])
             ->action(function (array $data, Order $record, RefundOrder $refundOrder): void {
-                $amount = (float) $data['amount'];
+                $amount = Money::ofCents((int) $data['amount_cents'], $record->currency);
 
                 $result = $refundOrder->execute(
                     $record,
@@ -74,7 +73,7 @@ class OrderActions
 
                 Notification::make()
                     ->title('Refund Processed')
-                    ->body('Refund of €'.number_format($amount, 2).' was successfully recorded.')
+                    ->body('Refund of '.$amount->format().' was successfully recorded.')
                     ->success()
                     ->send();
             });

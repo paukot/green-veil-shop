@@ -11,7 +11,8 @@ import CartSummaryCard from '@/components/storefront/cart/CartSummaryCard.vue';
 import SavedForLaterList from '@/components/storefront/cart/SavedForLaterList.vue';
 import { useCart } from '@/composables/useCart';
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
-import type { CartPageProps } from '@/types/storefront';
+import { money } from '@/lib/money';
+import type { CartPageProps, DeliveryOptionItem } from '@/types/storefront';
 import { RefreshCwIcon, ShieldCheckIcon } from '@lucide/vue';
 
 defineOptions({ layout: StorefrontLayout });
@@ -91,11 +92,10 @@ async function handleRemovePromo() {
     isApplyingPromo.value = false;
 }
 
-const freeShippingThreshold = computed(() => {
-    return props.summary.free_shipping_threshold > 0
-        ? props.summary.free_shipping_threshold
-        : 50;
-});
+/** From the delivery options; null when no option ships free. */
+const freeShippingThreshold = computed(
+    () => props.summary.free_shipping_threshold,
+);
 
 const freeShippingProgress = computed(() => {
     return cart.freeShippingProgress(freeShippingThreshold.value);
@@ -109,14 +109,20 @@ const amountUntilFreeShipping = computed(() => {
     return cart.amountUntilFreeShipping(freeShippingThreshold.value);
 });
 
-const computedDeliveryOptions = computed(() => {
-    return props.deliveryOptions.map((option) => ({
-        ...option,
-        is_free: Boolean(
-            option.free_threshold &&
-            cart.subtotal.value >= option.free_threshold,
-        ),
-    }));
+/** Re-price delivery against the local bag, so the estimate follows quantity changes immediately. */
+const computedDeliveryOptions = computed<DeliveryOptionItem[]>(() => {
+    return props.deliveryOptions.map((option) => {
+        const isFree =
+            option.free_threshold !== null &&
+            option.free_threshold !== undefined &&
+            cart.subtotal.value.cents >= option.free_threshold.cents;
+
+        return {
+            ...option,
+            is_free: isFree,
+            cost: isFree ? money(0, option.price.currency) : option.price,
+        };
+    });
 });
 
 function dismissWarnings() {
@@ -155,6 +161,7 @@ async function proceedToCheckout() {
                     :free-shipping-progress="freeShippingProgress"
                     :qualifies-for-free-shipping="qualifiesForFreeShipping"
                     :amount-until-free-shipping="amountUntilFreeShipping"
+                    :has-free-shipping="freeShippingThreshold !== null"
                     @dismiss-warnings="dismissWarnings"
                     @update-quantity="cart.updateQuantity"
                     @remove-item="cart.removeItem"
@@ -175,8 +182,8 @@ async function proceedToCheckout() {
                 <CartSummaryCard
                     :item-count="cart.count.value"
                     :subtotal="cart.subtotal.value"
-                    :discount-amount="cart.discountAmount.value"
-                    :total-after-discount="cart.totalAfterDiscount.value"
+                    :discount="cart.discount.value"
+                    :total="cart.total.value"
                     :applied-promotion="appliedPromotion"
                     :qualifies-for-free-shipping="qualifiesForFreeShipping"
                     :delivery-options="computedDeliveryOptions"

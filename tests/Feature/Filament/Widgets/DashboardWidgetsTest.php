@@ -47,8 +47,8 @@ describe('Filament Dashboard Widgets', function () {
             'user_id' => $customer->id,
             'payment_status' => PaymentStatus::Paid,
             'status' => OrderStatus::Processing,
-            'total' => 120.00,
-            'discount_amount' => 15.00,
+            'total_cents' => 12000,
+            'discount_cents' => 1500,
             'promotion_id' => $promotion->id,
             'created_at' => now(),
         ]);
@@ -66,11 +66,7 @@ describe('Filament Dashboard Widgets', function () {
     });
 
     it('calculates RevenueTrendChart with filter support', function () {
-        Order::factory()->create([
-            'payment_status' => PaymentStatus::Paid,
-            'total' => 250.00,
-            'created_at' => now(),
-        ]);
+        Order::factory()->create(['payment_status' => PaymentStatus::Paid, 'total_cents' => 25000, 'created_at' => now()]);
 
         $this->actingAs($this->admin, 'admin');
 
@@ -97,9 +93,10 @@ describe('Filament Dashboard Widgets', function () {
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'product_id' => $product->id,
+            'product_variant_id' => defaultVariant($product)->id,
             'quantity' => 4,
-            'unit_price' => 45.00,
-            'subtotal' => 180.00,
+            'unit_price_cents' => 4500,
+            'line_total_cents' => 18000,
         ]);
 
         $this->actingAs($this->admin, 'admin');

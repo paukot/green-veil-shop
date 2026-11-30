@@ -119,7 +119,7 @@ describe('AppCache and reactive invalidation', function () {
         expect($options)->not->toBeEmpty();
         expect(AppCache::has(CacheKey::DeliveryOptionsActive))->toBeTrue();
 
-        $delivery->update(['price' => 12.50]);
+        $delivery->update(['price_cents' => 1250]);
 
         expect(AppCache::has(CacheKey::DeliveryOptionsActive))->toBeFalse();
     });

@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CatalogFilterRequest;
 use App\Http\Resources\CategoryResource;
-use App\Http\Resources\ProductResource;
+use App\Http\Resources\SimpleProductResource;
 use App\Models\Category;
 use App\Services\BreadcrumbService;
 use App\Services\ProductCatalogService;
@@ -49,7 +49,7 @@ class CategoryController extends Controller
 
         return Inertia::render('Catalog/Category', [
             'category' => fn (): array => CategoryResource::make($category)->resolve(),
-            'products' => ProductResource::collection($products)->additional(['total' => $products->total()]),
+            'products' => SimpleProductResource::collection($products)->additional(['total' => $products->total()]),
             'breadcrumbs' => fn (): array => $this->breadcrumbService->getCategoryBreadcrumbs($category),
             'facets' => $resolveFacets,
             'priceRange' => fn (): array => $resolveFacets()['price_bounds'],

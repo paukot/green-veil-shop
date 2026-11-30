@@ -35,7 +35,7 @@ class ProductResource extends Resource
      */
     public static function getGloballySearchableAttributes(): array
     {
-        return ['name', 'sku', 'barcode'];
+        return ['name', 'variants.sku', 'variants.barcode'];
     }
 
     public static function form(Schema $schema): Schema

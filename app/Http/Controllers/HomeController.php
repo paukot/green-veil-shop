@@ -59,7 +59,7 @@ class HomeController extends Controller
                     Product::query()
                         ->active()
                         ->featured()
-                        ->with(['category'])
+                        ->with(['category', 'brand:id,slug,name', 'activeVariants'])
                         ->orderBy('sort_order')
                         ->take(8)
                         ->get()

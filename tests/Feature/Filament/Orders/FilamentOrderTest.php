@@ -73,10 +73,7 @@ test('admin can mark order as shipped and delivered via filament action', functi
 test('admin can cancel order in filament and reserved stock is released to inventory', function () {
     $admin = AdminUser::factory()->superAdmin()->create();
 
-    $product = Product::factory()->create([
-        'track_inventory' => true,
-        'stock_quantity' => 5,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['track_inventory' => true, 'stock_quantity' => 5])->create([]);
 
     $order = Order::factory()->create([
         'status' => OrderStatus::PendingPayment,
@@ -86,6 +83,7 @@ test('admin can cancel order in filament and reserved stock is released to inven
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 2,
     ]);
 
@@ -94,16 +92,13 @@ test('admin can cancel order in filament and reserved stock is released to inven
         ->callAction('cancelOrder');
 
     expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
-    expect($product->fresh()->stock_quantity)->toBe(7);
+    expect(defaultVariant($product)->stock_quantity)->toBe(7);
 });
 
 test('admin can issue full refund in filament and inventory is restocked', function () {
     $admin = AdminUser::factory()->superAdmin()->create();
 
-    $product = Product::factory()->create([
-        'track_inventory' => true,
-        'stock_quantity' => 10,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['track_inventory' => true, 'stock_quantity' => 10])->create([]);
 
     $paymentOption = PaymentOption::factory()->bankTransfer()->create();
 
@@ -111,19 +106,20 @@ test('admin can issue full refund in filament and inventory is restocked', funct
         'payment_option_id' => $paymentOption->id,
         'status' => OrderStatus::Processing,
         'payment_status' => PaymentStatus::Paid,
-        'total' => 60.00,
+        'total_cents' => 6000,
     ]);
 
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 3,
     ]);
 
     Livewire::actingAs($admin, 'admin')
         ->test(EditOrder::class, ['record' => $order->id])
         ->callAction('refund', [
-            'amount' => 60.00,
+            'amount_cents' => 60.00,
             'reason' => 'requested_by_customer',
             'restore_inventory' => true,
         ]);
@@ -131,7 +127,7 @@ test('admin can issue full refund in filament and inventory is restocked', funct
     $order->refresh();
     expect($order->payment_status)->toBe(PaymentStatus::Refunded);
     expect($order->status)->toBe(OrderStatus::Refunded);
-    expect($product->fresh()->stock_quantity)->toBe(13);
+    expect(defaultVariant($product)->stock_quantity)->toBe(13);
 });
 
 test('admin can issue partial refund in filament without changing order status to refunded', function () {
@@ -143,13 +139,13 @@ test('admin can issue partial refund in filament without changing order status t
         'payment_option_id' => $paymentOption->id,
         'status' => OrderStatus::Shipped,
         'payment_status' => PaymentStatus::Paid,
-        'total' => 100.00,
+        'total_cents' => 10000,
     ]);
 
     Livewire::actingAs($admin, 'admin')
         ->test(EditOrder::class, ['record' => $order->id])
         ->callAction('refund', [
-            'amount' => 30.00,
+            'amount_cents' => 30.00,
             'reason' => 'requested_by_customer',
             'restore_inventory' => false,
         ]);

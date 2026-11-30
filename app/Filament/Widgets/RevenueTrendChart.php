@@ -57,7 +57,7 @@ class RevenueTrendChart extends ChartWidget
             $dailyTotals = Order::query()
                 ->where('payment_status', PaymentStatus::Paid)
                 ->where('created_at', '>=', $startOfYear)
-                ->selectRaw('DATE(created_at) as date_key, SUM(total) as daily_total')
+                ->selectRaw('DATE(created_at) as date_key, SUM(total_cents) / 100.0 as daily_total')
                 ->groupBy('date_key')
                 ->pluck('daily_total', 'date_key')
                 ->all();
@@ -88,7 +88,7 @@ class RevenueTrendChart extends ChartWidget
             $dailyTotals = Order::query()
                 ->where('payment_status', PaymentStatus::Paid)
                 ->where('created_at', '>=', $startDate)
-                ->selectRaw('DATE(created_at) as date_key, SUM(total) as daily_total')
+                ->selectRaw('DATE(created_at) as date_key, SUM(total_cents) / 100.0 as daily_total')
                 ->groupBy('date_key')
                 ->pluck('daily_total', 'date_key')
                 ->all();
@@ -104,7 +104,7 @@ class RevenueTrendChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Revenue (€)',
+                    'label' => 'Revenue ('.config('shop.currency').')',
                     'data' => $data,
                     'fill' => 'start',
                     'borderColor' => '#059669', // Emerald-600

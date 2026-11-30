@@ -36,11 +36,11 @@ class OrderFactory extends Factory
             'stripe_session_id' => null,
             'stripe_payment_intent_id' => null,
             'stripe_charge_id' => null,
-            'subtotal' => 50.00,
-            'delivery_amount' => 4.99,
-            'discount_amount' => 0.00,
-            'tax_amount' => 0.00,
-            'total' => 54.99,
+            'subtotal_cents' => 5000,
+            'shipping_cents' => 499,
+            'discount_cents' => 0,
+            'tax_cents' => 0,
+            'total_cents' => 5499,
             'currency' => 'EUR',
             'customer_name' => $this->faker->name(),
             'customer_email' => $this->faker->safeEmail(),
@@ -164,23 +164,28 @@ class OrderFactory extends Factory
         ]);
     }
 
-    public function withItems(int $count = 2, ?float $unitPrice = 25.00): static
+    /** Totals in major units (euros), for tests that care about the amount. */
+    public function totals(float $subtotal, float $shipping = 0.0, float $discount = 0.0): static
+    {
+        return $this->state(fn () => [
+            'subtotal_cents' => (int) round($subtotal * 100),
+            'shipping_cents' => (int) round($shipping * 100),
+            'discount_cents' => (int) round($discount * 100),
+            'total_cents' => (int) round(($subtotal + $shipping - $discount) * 100),
+        ]);
+    }
+
+    /** Add lines at a unit price in major units (euros) and recompute the totals from them. */
+    public function withItems(int $count = 2, float $unitPrice = 25.00): static
     {
         return $this->afterCreating(function (Order $order) use ($count, $unitPrice) {
-            $price = $unitPrice ?? 25.00;
-            $items = OrderItem::factory()->count($count)->create([
-                'order_id' => $order->id,
-                'unit_price' => $price,
-                'quantity' => 1,
-                'subtotal' => $price,
-            ]);
+            $items = OrderItem::factory()->count($count)->quantity(1)->unitPrice($unitPrice)->create(['order_id' => $order->id]);
 
-            $subtotal = round((float) $items->sum('subtotal'), 2);
-            $total = round($subtotal + (float) $order->delivery_amount - (float) $order->discount_amount + (float) $order->tax_amount, 2);
+            $subtotalCents = (int) $items->sum('line_total_cents');
 
             $order->updateQuietly([
-                'subtotal' => $subtotal,
-                'total' => $total,
+                'subtotal_cents' => $subtotalCents,
+                'total_cents' => $subtotalCents + $order->shipping_cents - $order->discount_cents + $order->tax_cents,
             ]);
         });
     }

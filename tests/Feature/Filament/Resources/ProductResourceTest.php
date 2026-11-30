@@ -22,16 +22,16 @@ describe('Filament Product Cosmetic Management', function () {
     it('renders the product list table with brand badge, category name and variants count', function () {
         $brand = Brand::factory()->create(['name' => 'Maybelline New York']);
         $category = Category::factory()->create(['name' => 'Mascaras', 'slug' => 'mascaras']);
-        $product = Product::factory()->create([
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 3079])->create([
             'brand_id' => $brand->id,
             'category_id' => $category->id,
             'name' => 'Lash Sensational Sky High',
-            'price' => 30.79,
         ]);
 
         $product->variants()->create([
             'name' => '01 Very Black',
-            'price' => 30.79,
+            'sku' => 'MAY-SKY-01',
+            'price_cents' => 3079,
             'stock_quantity' => 10,
             'color_hex' => '#121212',
             'variant_type' => 'color',
@@ -42,7 +42,8 @@ describe('Filament Product Cosmetic Management', function () {
             ->assertCanSeeTableRecords([$product])
             ->assertTableColumnStateSet('brand.name', 'Maybelline New York', $product)
             ->assertTableColumnStateSet('category.name', 'Mascaras', $product)
-            ->assertTableColumnStateSet('variants_count', 1, $product);
+            ->assertTableColumnStateSet('variants_count', 2, $product)
+            ->assertTableColumnStateSet('min_price_cents', 3079, $product);
     });
 
     it('allows admin to create a product with rich cosmetic details across tabs', function () {
@@ -61,8 +62,6 @@ describe('Filament Product Cosmetic Management', function () {
                 'brand_id' => $brand->id,
                 'category_id' => $category->id,
                 'series' => 'Revitalift',
-                'price' => 24.99,
-                'compare_at_price' => 29.99,
                 'volume' => 30.00,
                 'unit' => 'ml',
                 'unit_price_base_amount' => 100,
@@ -85,9 +84,14 @@ describe('Filament Product Cosmetic Management', function () {
                 'manufactured_in' => 'FR',
                 'pao_months' => 6,
                 'responsible_person' => 'L\'Oréal, 14 rue Royale 75008 Paris',
-                'sku' => 'LOR-REV-01',
-                'stock_quantity' => 50,
-                'track_inventory' => true,
+                'default_variant' => [
+                    'name' => '30 ml',
+                    'sku' => 'LOR-REV-01',
+                    'price_cents' => '24.99',
+                    'compare_at_price_cents' => '29.99',
+                    'stock_quantity' => 50,
+                    'track_inventory' => true,
+                ],
                 'is_active' => true,
                 'is_featured' => true,
                 'sort_order' => 1,
@@ -107,8 +111,16 @@ describe('Filament Product Cosmetic Management', function () {
         expect($product->ingredients->pluck('slug')->all())->toContain('hyaluronic-acid');
         expect($product->claims->pluck('slug')->all())->toContain('dermatologist-tested');
         expect($product->custom_characteristics)->toHaveKey('Texture', 'Lightweight fluid');
-        expect($product->calculateUnitPrice())->toBe(83.30);
-        expect($product->formattedUnitPrice())->toBe('83.30 € / 100 ml');
+        expect($product->variants)->toHaveCount(1);
+        expect($product->variants->first())
+            ->sku->toBe('LOR-REV-01')
+            ->price_cents->toBe(2499)
+            ->compare_at_price_cents->toBe(2999)
+            ->stock_quantity->toBe(50)
+            ->is_default->toBeTrue();
+        expect($product->min_price_cents)->toBe(2499);
+        expect($product->unitPrice()?->cents)->toBe(8330);
+        expect($product->formattedUnitPrice())->toBe('€83.30 / 100 ml');
     });
 
     it('allows admin to edit cosmetic specifications on an existing product', function () {
@@ -134,24 +146,21 @@ describe('Filament Product Cosmetic Management', function () {
     });
 
     it('allows admin to duplicate a product via table action', function () {
-        $product = Product::factory()->create([
-            'name' => 'Rose Petal Face Mist',
-            'sku' => 'MIST-001',
-            'is_active' => true,
-        ]);
+        $product = Product::factory()->withDefaultVariant(['sku' => 'MIST-001'])->create(['name' => 'Rose Petal Face Mist', 'is_active' => true]);
 
         Livewire::actingAs($this->admin, 'admin')
             ->test(ListProducts::class)
             ->callTableAction('duplicate', $product);
 
-        $duplicate = Product::where('sku', 'MIST-001-COPY')->first();
+        $duplicate = Product::whereHas('variants', fn ($query) => $query->where('sku', 'MIST-001-COPY'))->first();
         expect($duplicate)->not->toBeNull();
+        expect(defaultVariant($duplicate)->stock_quantity)->toBe(0);
         expect($duplicate->name)->toBe('Rose Petal Face Mist (Copy)');
         expect($duplicate->is_active)->toBeFalse();
     });
 
     it('defines globally searchable attributes on ProductResource', function () {
         $attributes = ProductResource::getGloballySearchableAttributes();
-        expect($attributes)->toContain('name', 'sku', 'barcode');
+        expect($attributes)->toContain('name', 'variants.sku', 'variants.barcode');
     });
 });

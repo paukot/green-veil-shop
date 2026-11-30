@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { CheckIcon, TruckIcon } from '@lucide/vue';
-import { formatCurrency } from '@/lib/utils';
+import type { Money } from '@/types/storefront';
 
 defineProps<{
     /** 0–100 */
     progress: number;
     qualifies: boolean;
-    amountRemaining: number;
+    amountRemaining: Money;
 }>();
 </script>
 
@@ -29,7 +29,7 @@ defineProps<{
             <span v-else>
                 Add
                 <span class="font-semibold">{{
-                    formatCurrency(amountRemaining)
+                    amountRemaining.formatted
                 }}</span>
                 for free delivery
             </span>

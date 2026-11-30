@@ -9,13 +9,14 @@ import { index as productsIndex } from '@/routes/products';
 import type {
     AppliedPromotionData,
     DeliveryOptionItem,
+    Money,
 } from '@/types/storefront';
 
 const props = defineProps<{
     itemCount: number;
-    subtotal: number;
-    discountAmount: number;
-    totalAfterDiscount: number;
+    subtotal: Money;
+    discount: Money;
+    total: Money;
     appliedPromotion: AppliedPromotionData | null;
     qualifiesForFreeShipping: boolean;
     deliveryOptions: DeliveryOptionItem[];
@@ -28,10 +29,10 @@ const emit = defineEmits<{
     (e: 'checkout'): void;
 }>();
 
-const estimatedShipping = computed(() => {
-    if (props.qualifiesForFreeShipping) return 0;
-    return props.deliveryOptions[0]?.price ?? null;
-});
+/** The first (default) option's cost for this bag; free once the threshold is met. */
+const estimatedShipping = computed<Money | null>(
+    () => props.deliveryOptions[0]?.cost ?? null,
+);
 </script>
 
 <template>
@@ -53,10 +54,10 @@ const estimatedShipping = computed(() => {
         <PriceBreakdown
             test-id-prefix="cart"
             :subtotal="subtotal"
-            :discount-amount="discountAmount"
+            :discount="discount"
             :promo-code="appliedPromotion?.code"
             :shipping="estimatedShipping"
-            :total="totalAfterDiscount"
+            :total="total"
             total-label="Estimated total"
             note="Delivery is confirmed at checkout"
         />

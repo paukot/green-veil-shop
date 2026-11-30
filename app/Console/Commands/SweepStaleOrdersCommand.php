@@ -87,7 +87,7 @@ class SweepStaleOrdersCommand extends Command
                     [
                         'status' => PaymentStatus::Expired,
                         'failure_reason' => 'Automatically cancelled by stale order sweep',
-                        'amount' => $lockedOrder->total,
+                        'amount_cents' => $lockedOrder->total_cents,
                         'currency' => $lockedOrder->currency,
                     ]
                 );

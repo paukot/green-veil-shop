@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\RelationManagers;
 
+use App\Models\OrderItem;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
@@ -28,18 +29,19 @@ class ItemsRelationManager extends RelationManager
                     ->defaultImageUrl(asset('images/placeholder.png')),
                 TextColumn::make('product_name')
                     ->label('Product')
+                    ->description(fn (OrderItem $record): ?string => $record->variant_name)
                     ->searchable(),
-                TextColumn::make('product_sku')
+                TextColumn::make('sku')
                     ->label('SKU')
                     ->toggleable(),
-                TextColumn::make('unit_price')
+                TextColumn::make('unit_price_cents')
                     ->label('Unit Price')
-                    ->money('EUR'),
+                    ->money(config('shop.currency'), divideBy: 100),
                 TextColumn::make('quantity')
                     ->label('Qty'),
-                TextColumn::make('subtotal')
-                    ->label('Subtotal')
-                    ->money('EUR')
+                TextColumn::make('line_total_cents')
+                    ->label('Line Total')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
             ])
             ->paginated(false);

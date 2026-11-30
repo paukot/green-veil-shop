@@ -36,9 +36,9 @@ class PaymentsRelationManager extends RelationManager
                     ->label('Status')
                     ->badge()
                     ->color(fn (PaymentStatus $state): string => $state->color()),
-                TextColumn::make('amount')
+                TextColumn::make('amount_cents')
                     ->label('Amount')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
                 TextColumn::make('stripe_payment_intent_id')
                     ->label('Payment Intent')

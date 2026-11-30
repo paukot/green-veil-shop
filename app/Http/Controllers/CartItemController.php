@@ -16,26 +16,26 @@ class CartItemController extends Controller
 
     public function store(StoreCartItemRequest $request): RedirectResponse
     {
-        $productId = (int) $request->validated('product_id');
+        $variantId = (int) $request->validated('variant_id');
         $quantity = (int) ($request->validated('quantity') ?? 1);
 
-        $this->cartService->addItem($request, $productId, $quantity);
+        $this->cartService->addItem($request, $variantId, $quantity);
 
         return back()->with('success', 'Product added to your bag.');
     }
 
-    public function update(UpdateCartItemRequest $request, string $item): RedirectResponse
+    public function update(UpdateCartItemRequest $request, int $variant): RedirectResponse
     {
         $quantity = (int) $request->validated('quantity');
 
-        $this->cartService->updateItem($request, $item, $quantity);
+        $this->cartService->updateItem($request, $variant, $quantity);
 
         return back()->with('success', 'Bag updated.');
     }
 
-    public function destroy(Request $request, string $item): RedirectResponse
+    public function destroy(Request $request, int $variant): RedirectResponse
     {
-        $this->cartService->removeItem($request, $item);
+        $this->cartService->removeItem($request, $variant);
 
         return back()->with('success', 'Item removed from your bag.');
     }

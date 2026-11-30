@@ -90,9 +90,8 @@ describe('Category Catalog', function () {
         $brandA = Brand::factory()->create(['name' => 'Apothecary Lab', 'slug' => 'apothecary-lab']);
         $brandB = Brand::factory()->create(['name' => 'Nordic Flora', 'slug' => 'nordic-flora']);
 
-        Product::factory()->withCategory($category)->create([
+        Product::factory()->withCategory($category)->withDefaultVariant(['price_cents' => 2850])->create([
             'brand_id' => $brandA->id,
-            'price' => 28.50,
             'classification' => 'dermocosmetic',
             'formula_type' => 'serum',
             'spf' => 'SPF 30',
@@ -100,12 +99,7 @@ describe('Category Catalog', function () {
             'is_active' => true,
         ]);
 
-        Product::factory()->withCategory($otherCategory)->create([
-            'brand_id' => $brandB->id,
-            'price' => 95.00,
-            'classification' => 'luxury',
-            'is_active' => true,
-        ]);
+        Product::factory()->withCategory($otherCategory)->withDefaultVariant(['price_cents' => 9500])->create(['brand_id' => $brandB->id, 'classification' => 'luxury', 'is_active' => true]);
 
         $response = $this->get(route('categories.show', $category->slug));
 
@@ -116,8 +110,8 @@ describe('Category Catalog', function () {
             ->has('facets.brands', 1)
             ->where('facets.brands.0.slug', 'apothecary-lab')
             ->where('facets.brands.0.products_count', 1)
-            ->where('priceRange.min', 28.5)
-            ->where('priceRange.max', 28.5)
+            ->where('priceRange.min', 28)
+            ->where('priceRange.max', 29)
             ->has('filters')
         );
     });

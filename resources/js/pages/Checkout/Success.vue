@@ -11,11 +11,7 @@ import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { useCart } from '@/composables/useCart';
 import { CheckIcon, ClockIcon, InfoIcon, PrinterIcon } from '@lucide/vue';
 
@@ -193,21 +189,27 @@ const { stop } = usePoll(
                             <p class="truncate text-sm font-medium text-ink">
                                 {{ item.product_name }}
                             </p>
+                            <p
+                                v-if="item.variant_name"
+                                class="truncate text-xs text-ink-subtle"
+                            >
+                                {{ item.variant_name }}
+                            </p>
                             <p class="text-xs text-ink-subtle tabular-nums">
                                 {{ item.quantity }} ×
-                                {{ formatCurrency(item.unit_price) }}
+                                {{ item.unit_price.formatted }}
                             </p>
                         </div>
                         <p class="text-sm font-semibold text-ink tabular-nums">
-                            {{ formatCurrency(item.subtotal) }}
+                            {{ item.line_total.formatted }}
                         </p>
                     </li>
                 </ul>
                 <PriceBreakdown
                     test-id-prefix="checkout-success"
                     :subtotal="order.subtotal"
-                    :discount-amount="order.discount_amount"
-                    :shipping="order.delivery_amount"
+                    :discount="order.discount"
+                    :shipping="order.shipping"
                     :total="order.total"
                     :total-label="isPaid ? 'Total paid' : 'Total due'"
                     :note="order.deliveryOption?.name"

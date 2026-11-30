@@ -35,7 +35,7 @@ describe('CheckoutResultController', function () {
                 'payment_option_id' => $paymentOption->id,
                 'customer_name' => 'Fiona MacLeod',
                 'customer_email' => 'fiona@example.com',
-                'total' => 55.00,
+                'total_cents' => 5500,
             ]);
 
             OrderItem::factory()->count(2)->create(['order_id' => $order->id]);
@@ -48,7 +48,7 @@ describe('CheckoutResultController', function () {
                 ->component('Checkout/Success')
                 ->where('order.public_id', $order->public_id)
                 ->where('order.customer_name', 'Fiona MacLeod')
-                ->where('order.total', 55)
+                ->where('order.total.cents', 5500)
                 ->has('order.items', 2)
                 ->where('order.paymentOption.instructions', 'IBAN: IE89BOTANICAL0001234567')
             );
@@ -99,7 +99,7 @@ describe('CheckoutResultController', function () {
                 'stripe_session_id' => $sessionId,
                 'payment_status' => PaymentStatus::Unpaid,
                 'status' => OrderStatus::Pending,
-                'total' => 45.00,
+                'total_cents' => 4500,
                 'currency' => 'EUR',
             ]);
 
@@ -155,7 +155,7 @@ describe('CheckoutResultController', function () {
 
         it('renders checkout cancel page and releases reserved stock if order is cancelled', function () {
             $product = Product::factory()->inStock(5)->create();
-            $order = Order::factory()->guest()->pending()->create(['total' => 75.00]);
+            $order = Order::factory()->guest()->pending()->create(['total_cents' => 7500]);
             OrderItem::factory()->forProduct($product, 2)->create(['order_id' => $order->id]);
 
             $response = $this->withSession(guestOrderSession($order))

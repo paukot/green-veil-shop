@@ -11,6 +11,7 @@ import FilterSection from '@/components/storefront/filters/FilterSection.vue';
 import FilterAccordion from '@/components/storefront/filters/FilterAccordion.vue';
 import Button from '@/components/ui/Button.vue';
 import Chip from '@/components/ui/Chip.vue';
+import { currencySymbol } from '@/lib/money';
 import { usePageLoading } from '@/composables/usePageLoading';
 import { index as productsIndex } from '@/routes/products';
 import type {
@@ -529,7 +530,7 @@ const totalActiveFilters = computed(() => {
 
         <FilterAccordion
             v-model:is-open="openSections.price"
-            title="Price (€)"
+            :title="`Price (${currencySymbol()})`"
             filter-key="price"
         >
             <div class="flex items-center gap-2">

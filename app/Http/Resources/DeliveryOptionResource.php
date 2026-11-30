@@ -3,15 +3,17 @@
 namespace App\Http\Resources;
 
 use App\Models\DeliveryOption;
+use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @mixin DeliveryOption */
 class DeliveryOptionResource extends JsonResource
 {
-    private float $subtotal = 0.0;
+    private ?Money $subtotal = null;
 
-    public function withSubtotal(float $subtotal): static
+    /** Price the option for a bag, so it can say whether shipping is free. */
+    public function withSubtotal(Money $subtotal): static
     {
         $this->subtotal = $subtotal;
 
@@ -27,9 +29,10 @@ class DeliveryOptionResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'name' => $this->name,
-            'price' => (float) $this->price,
-            'free_threshold' => $this->free_threshold ? (float) $this->free_threshold : null,
-            'is_free' => $this->isFreeFor($this->subtotal),
+            'price' => $this->price,
+            'free_threshold' => $this->free_threshold,
+            'is_free' => $this->subtotal !== null && $this->isFreeFor($this->subtotal),
+            'cost' => $this->subtotal !== null ? $this->costFor($this->subtotal) : $this->price,
             'delivery_label' => $this->estimatedDeliveryLabel(),
             'description' => $this->description,
         ];

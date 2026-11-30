@@ -2,25 +2,29 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Enums\DiscountType;
 use App\Enums\OrderStatus;
+use App\Services\Cart\Cart;
+use App\Support\Money;
 use Database\Factories\PromotionFactory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 /**
  * @property int $id
  * @property string|null $code
  * @property DiscountType $discount_type
- * @property float $discount_value
- * @property float|null $minimum_order_amount
+ * @property int $discount_value Basis points for a percentage (1500 = 15 %), cents for a fixed amount.
+ * @property int|null $minimum_order_cents
+ * @property-read Money|null $minimum_order
  * @property int|null $usage_limit
  * @property int|null $usage_limit_per_user
  * @property int $times_used
@@ -35,7 +39,7 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $deleted_at
  */
 #[Fillable([
-    'code', 'discount_type', 'discount_value', 'minimum_order_amount',
+    'code', 'discount_type', 'discount_value', 'minimum_order_cents',
     'usage_limit', 'usage_limit_per_user', 'times_used', 'is_active',
     'applies_to_all_products', 'starts_at', 'ends_at', 'name', 'description',
 ])]
@@ -48,13 +52,31 @@ class Promotion extends Model
     {
         return [
             'discount_type' => DiscountType::class,
-            'discount_value' => 'decimal:2',
-            'minimum_order_amount' => 'decimal:2',
+            'discount_value' => 'integer',
+            'minimum_order_cents' => 'integer',
+            'minimum_order' => MoneyCast::class.':minimum_order_cents',
             'is_active' => 'boolean',
             'applies_to_all_products' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Codes are stored upper-case and trimmed, so a lookup can use the unique index.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function code(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value): ?string => $value === null || trim($value) === '' ? null : self::normalizeCode($value),
+        );
+    }
+
+    public static function normalizeCode(string $code): string
+    {
+        return strtoupper(trim($code));
     }
 
     /** @return BelongsToMany<Product, $this> */
@@ -124,61 +146,65 @@ class Promotion extends Model
         return true;
     }
 
-    /** Calculate the discounted amount for a given price. */
-    public function applyDiscount(float $price): float
+    /** "15%" or "€10.00". */
+    public function formattedValue(): string
     {
         return match ($this->discount_type) {
-            DiscountType::Percentage => round($price * ($this->discount_value / 100), 2),
-            DiscountType::FixedAmount => min((float) $this->discount_value, $price),
+            DiscountType::Percentage => rtrim(rtrim(number_format($this->discount_value / 100, 2, '.', ''), '0'), '.').'%',
+            DiscountType::FixedAmount => Money::ofCents($this->discount_value)->format(),
+        };
+    }
+
+    /** Whether a bag subtotal meets this promotion's minimum order, if it has one. */
+    public function meetsMinimumOrder(Money $subtotal): bool
+    {
+        return $this->minimum_order_cents === null || $subtotal->cents >= $this->minimum_order_cents;
+    }
+
+    /**
+     * The discount on an amount: a percentage of it, or the fixed amount capped at it.
+     */
+    public function discountOn(Money $amount): Money
+    {
+        return match ($this->discount_type) {
+            DiscountType::Percentage => $amount->percentage($this->discount_value),
+            DiscountType::FixedAmount => Money::ofCents($this->discount_value, $amount->currency)->min($amount),
         };
     }
 
     /**
-     * Calculate discount amount for a collection of cart items and total subtotal.
-     *
-     * @param  Collection<int, mixed>  $cartItems
+     * The discount this promotion gives a bag: on the whole subtotal, or only on the lines of
+     * the products it targets. Zero when the bag misses the minimum order or has no such lines.
      */
-    public function calculateDiscountForCart(Collection $cartItems, float $subtotal): float
+    public function discountFor(Cart $cart): Money
     {
-        if ($this->minimum_order_amount !== null && $subtotal < (float) $this->minimum_order_amount) {
-            return 0.0;
+        $subtotal = $cart->subtotal();
+
+        if (! $this->meetsMinimumOrder($subtotal)) {
+            return Money::zero($subtotal->currency);
         }
 
         if ($this->applies_to_all_products) {
-            return $this->applyDiscount($subtotal);
+            return $this->discountOn($subtotal);
         }
 
         $eligibleProductIds = $this->relationLoaded('products')
             ? $this->products->modelKeys()
             : $this->products()->pluck('products.id')->all();
-        if (empty($eligibleProductIds)) {
-            return 0.0;
+
+        $eligibleSubtotal = $cart->subtotalForProducts($eligibleProductIds);
+
+        return $eligibleSubtotal->isPositive() ? $this->discountOn($eligibleSubtotal) : Money::zero($subtotal->currency);
+    }
+
+    /** Whether any line of the bag is a product this promotion targets. */
+    public function targetsAnyOf(Cart $cart): bool
+    {
+        if ($this->applies_to_all_products) {
+            return ! $cart->isEmpty();
         }
 
-        $eligibleSubtotal = (float) $cartItems
-            ->filter(function ($item) use ($eligibleProductIds) {
-                $productId = $item->product_id ?? ($item['product_id'] ?? $item->product?->id);
-
-                return in_array($productId, $eligibleProductIds, true);
-            })
-            ->sum(function ($item) {
-                if (is_object($item) && method_exists($item, 'subtotal')) {
-                    return $item->subtotal();
-                }
-                if (is_array($item) && isset($item['subtotal'])) {
-                    return (float) $item['subtotal'];
-                }
-                $qty = is_object($item) ? ($item->quantity ?? 1) : ($item['quantity'] ?? 1);
-                $price = is_object($item) ? ($item->unit_price ?? $item->product->price ?? 0) : ($item['unit_price'] ?? 0);
-
-                return (float) $price * (int) $qty;
-            });
-
-        if ($eligibleSubtotal <= 0) {
-            return 0.0;
-        }
-
-        return $this->applyDiscount($eligibleSubtotal);
+        return $cart->subtotalForProducts($this->products->modelKeys())->isPositive();
     }
 
     /**
@@ -201,6 +227,6 @@ class Promotion extends Model
      */
     public function scopeByCode(Builder $query, string $code): Builder
     {
-        return $query->whereRaw('LOWER(code) = ?', [strtolower(trim($code))]);
+        return $query->where('code', self::normalizeCode($code));
     }
 }

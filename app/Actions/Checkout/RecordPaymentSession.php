@@ -24,7 +24,7 @@ class RecordPaymentSession
             [
                 'stripe_session_id' => $sessionId,
                 'status' => PaymentStatus::Unpaid,
-                'amount' => $order->total,
+                'amount_cents' => $order->total_cents,
                 'currency' => $order->currency,
             ]
         );

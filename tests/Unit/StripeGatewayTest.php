@@ -13,31 +13,29 @@ use Tests\TestCase;
 uses(TestCase::class, RefreshDatabase::class);
 
 test('creates checkout session with correct line items, amounts, metadata, expiry and idempotency key', function () {
-    $delivery = DeliveryOption::factory()->create([
-        'name' => 'Botanical Courier',
-        'price' => 5.50,
-    ]);
+    $delivery = DeliveryOption::factory()->create(['name' => 'Botanical Courier', 'price_cents' => 550]);
 
     $order = Order::factory()->create([
         'delivery_option_id' => $delivery->id,
         'customer_email' => 'lady.botanical@greenveil.test',
-        'subtotal' => 60.00,
-        'delivery_amount' => 5.50,
-        'discount_amount' => 0.00,
-        'total' => 65.50,
+        'subtotal_cents' => 6000,
+        'shipping_cents' => 550,
+        'discount_cents' => 0,
+        'total_cents' => 6550,
         'currency' => 'EUR',
     ]);
 
-    $product = Product::factory()->create(['sku' => 'GV-ROSE-50']);
+    $product = Product::factory()->withDefaultVariant(['sku' => 'GV-ROSE-50'])->create([]);
 
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'product_name' => 'Rose Otto Night Nectar',
-        'product_sku' => 'GV-ROSE-50',
-        'unit_price' => 30.00,
+        'sku' => 'GV-ROSE-50',
+        'unit_price_cents' => 3000,
         'quantity' => 2,
-        'subtotal' => 60.00,
+        'line_total_cents' => 6000,
     ]);
 
     $mockClient = Mockery::mock(StripeClient::class);
@@ -76,7 +74,7 @@ test('creates checkout session with correct line items, amounts, metadata, expir
 
             // Product line item
             $productItem = $params['line_items'][0];
-            expect($productItem['price_data']['product_data']['name'])->toBe('Rose Otto Night Nectar');
+            expect($productItem['price_data']['product_data']['name'])->toBe('Rose Otto Night Nectar – 50 ml');
             expect($productItem['price_data']['product_data']['description'])->toBe('SKU: GV-ROSE-50');
             expect($productItem['price_data']['currency'])->toBe('eur');
             expect($productItem['price_data']['unit_amount'])->toBe(3000); // 30.00 * 100 = 3000 cents
@@ -109,27 +107,24 @@ test('creates checkout session with correct line items, amounts, metadata, expir
 });
 
 test('creates one-time coupon and attaches discount when discount is present on order', function () {
-    $delivery = DeliveryOption::factory()->create([
-        'name' => 'Eco Standard',
-        'price' => 4.00,
-    ]);
+    $delivery = DeliveryOption::factory()->create(['name' => 'Eco Standard', 'price_cents' => 400]);
 
     // Order with €10 discount on €50 subtotal + €4 delivery = €44.00
     $order = Order::factory()->create([
         'delivery_option_id' => $delivery->id,
-        'subtotal' => 50.00,
-        'discount_amount' => 10.00,
-        'delivery_amount' => 4.00,
-        'total' => 44.00,
+        'subtotal_cents' => 5000,
+        'discount_cents' => 1000,
+        'shipping_cents' => 400,
+        'total_cents' => 4400,
         'currency' => 'EUR',
     ]);
 
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_name' => 'Jasmine Serum',
-        'unit_price' => 50.00,
+        'unit_price_cents' => 5000,
         'quantity' => 1,
-        'subtotal' => 50.00,
+        'line_total_cents' => 5000,
     ]);
 
     $mockClient = Mockery::mock(StripeClient::class);
@@ -201,10 +196,7 @@ test('returns failed checkout result when Stripe API throws an exception', funct
 });
 
 test('processes full refund via Stripe refunds API', function () {
-    $order = Order::factory()->create([
-        'stripe_payment_intent_id' => 'pi_test_full_refund_123',
-        'total' => 85.00,
-    ]);
+    $order = Order::factory()->create(['stripe_payment_intent_id' => 'pi_test_full_refund_123', 'total_cents' => 8500]);
 
     $mockClient = Mockery::mock(StripeClient::class);
     $mockRefunds = Mockery::mock();
@@ -233,10 +225,7 @@ test('processes full refund via Stripe refunds API', function () {
 });
 
 test('processes partial refund with specific amount via Stripe refunds API', function () {
-    $order = Order::factory()->create([
-        'stripe_payment_intent_id' => 'pi_test_partial_refund_456',
-        'total' => 120.00,
-    ]);
+    $order = Order::factory()->create(['stripe_payment_intent_id' => 'pi_test_partial_refund_456', 'total_cents' => 12000]);
 
     $mockClient = Mockery::mock(StripeClient::class);
     $mockRefunds = Mockery::mock();

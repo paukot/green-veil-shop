@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -28,12 +30,18 @@ use Illuminate\Support\Str;
  * @property string|null $stripe_session_id
  * @property string|null $stripe_payment_intent_id
  * @property string|null $stripe_charge_id
- * @property float $subtotal
- * @property float $delivery_amount
- * @property float $discount_amount
- * @property float $tax_amount
- * @property float $total
- * @property float $refunded_amount
+ * @property int $subtotal_cents
+ * @property int $discount_cents
+ * @property int $shipping_cents
+ * @property int $tax_cents
+ * @property int $total_cents
+ * @property int $refunded_cents
+ * @property-read Money $subtotal
+ * @property-read Money $discount
+ * @property-read Money $shipping
+ * @property-read Money $tax
+ * @property-read Money $total
+ * @property-read Money $refunded
  * @property string $currency
  * @property string $customer_name
  * @property string $customer_email
@@ -51,7 +59,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'public_id', 'number', 'user_id', 'delivery_option_id', 'payment_option_id', 'promotion_id',
     'status', 'payment_status', 'stripe_session_id', 'stripe_payment_intent_id', 'stripe_charge_id',
-    'subtotal', 'delivery_amount', 'discount_amount', 'tax_amount', 'total', 'refunded_amount', 'currency',
+    'subtotal_cents', 'discount_cents', 'shipping_cents', 'tax_cents', 'total_cents', 'refunded_cents', 'currency',
     'customer_name', 'customer_email', 'customer_phone',
     'shipping_address', 'billing_address', 'notes', 'placed_at', 'paid_at', 'reservations_released_at',
 ])]
@@ -71,6 +79,10 @@ class Order extends Model
                 $order->number = static::generateNumber();
             }
 
+            if (empty($order->currency)) {
+                $order->currency = (string) config('shop.currency');
+            }
+
             if (empty($order->placed_at)) {
                 $order->placed_at = now();
             }
@@ -82,12 +94,18 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
-            'subtotal' => 'decimal:2',
-            'delivery_amount' => 'decimal:2',
-            'discount_amount' => 'decimal:2',
-            'tax_amount' => 'decimal:2',
-            'total' => 'decimal:2',
-            'refunded_amount' => 'decimal:2',
+            'subtotal_cents' => 'integer',
+            'discount_cents' => 'integer',
+            'shipping_cents' => 'integer',
+            'tax_cents' => 'integer',
+            'total_cents' => 'integer',
+            'refunded_cents' => 'integer',
+            'subtotal' => MoneyCast::class.':subtotal_cents',
+            'discount' => MoneyCast::class.':discount_cents',
+            'shipping' => MoneyCast::class.':shipping_cents',
+            'tax' => MoneyCast::class.':tax_cents',
+            'total' => MoneyCast::class.':total_cents',
+            'refunded' => MoneyCast::class.':refunded_cents',
             'shipping_address' => 'array',
             'billing_address' => 'array',
             'placed_at' => 'immutable_datetime',
@@ -138,10 +156,10 @@ class Order extends Model
         return $this->hasMany(StripeEvent::class)->orderBy('created_at', 'asc');
     }
 
-    /** The amount that can still be refunded, in euros. */
-    public function refundableAmount(): float
+    /** The amount that can still be refunded. */
+    public function refundableAmount(): Money
     {
-        return max(0.0, round((float) $this->total - (float) $this->refunded_amount, 2));
+        return $this->total->subtract($this->refunded)->clampToZero();
     }
 
     /**

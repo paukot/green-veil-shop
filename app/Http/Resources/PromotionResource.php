@@ -21,7 +21,7 @@ class PromotionResource extends JsonResource
             'code' => $this->code,
             'discount_type' => $this->discount_type,
             'discount_value' => $this->discount_value,
-            'minimum_order_amount' => $this->minimum_order_amount,
+            'minimum_order' => $this->minimum_order,
         ];
     }
 }

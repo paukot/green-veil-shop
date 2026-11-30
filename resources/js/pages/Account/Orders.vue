@@ -6,11 +6,7 @@ import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderCardSkeleton from '@/components/storefront/skeletons/OrderCardSkeleton.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { AccountOrdersPageProps } from '@/types/storefront';
 import { show as ordersShow } from '@/actions/App/Http/Controllers/OrderController';
 import { index as productsIndex } from '@/routes/products';
@@ -102,7 +98,7 @@ const { isLoading } = usePageLoading();
                     class="flex items-center justify-between gap-4 sm:justify-end"
                 >
                     <p class="text-lg font-semibold text-ink tabular-nums">
-                        {{ formatCurrency(order.total) }}
+                        {{ order.total.formatted }}
                     </p>
                     <Button
                         :href="ordersShow.url(order.public_id)"

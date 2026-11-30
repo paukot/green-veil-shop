@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { formatShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import MegaMenuDropdown from '@/components/storefront/layout/MegaMenuDropdown.vue';
 import LiveSearchAutocomplete from '@/components/storefront/layout/LiveSearchAutocomplete.vue';
@@ -36,6 +37,9 @@ const mobileMenuOpen = defineModel<boolean>('mobileMenuOpen', {
 });
 
 const page = usePage<SharedProps>();
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
 const searchOpen = ref(false);
 const cart = useCart();
 const favourites = useFavourites();
@@ -84,7 +88,12 @@ const isFavouritesPage = computed(
                 <span>{{ demoNotice }}</span>
             </template>
             <span v-else>
-                Skincare, makeup & fragrance · Complimentary delivery over €50
+                Skincare, makeup & fragrance<template
+                    v-if="freeShippingThreshold"
+                >
+                    · Complimentary delivery over
+                    {{ formatShort(freeShippingThreshold) }}</template
+                >
             </span>
         </Container>
     </aside>

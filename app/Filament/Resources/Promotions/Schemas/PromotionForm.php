@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Promotions\Schemas;
 
 use App\Enums\DiscountType;
+use App\Filament\Forms\MoneyInput;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -35,16 +36,20 @@ class PromotionForm
                                             ->options(DiscountType::class)
                                             ->required()
                                             ->live(),
+                                        // Stored in hundredths either way (basis points or cents),
+                                        // so the form shows and accepts "15.00" for both.
                                         TextInput::make('discount_value')
                                             ->label('Discount Value')
                                             ->numeric()
                                             ->required()
-                                            ->suffix(fn (Get $get) => $get('discount_type') === DiscountType::Percentage->value ? '%' : '€')
-                                            ->minValue(0),
-                                        TextInput::make('minimum_order_amount')
+                                            ->step(0.01)
+                                            ->suffix(fn (Get $get) => self::isPercentage($get('discount_type')) ? '%' : MoneyInput::currencySymbol())
+                                            ->minValue(0.01)
+                                            ->maxValue(fn (Get $get): ?int => self::isPercentage($get('discount_type')) ? 100 : null)
+                                            ->formatStateUsing(fn (mixed $state): ?string => is_numeric($state) ? number_format((int) $state / 100, 2, '.', '') : null)
+                                            ->dehydrateStateUsing(fn (mixed $state): ?int => is_numeric($state) ? (int) round((float) $state * 100) : null),
+                                        MoneyInput::make('minimum_order_cents')
                                             ->label('Minimum Order Amount')
-                                            ->numeric()
-                                            ->prefix('€')
                                             ->nullable(),
                                         TextInput::make('usage_limit')
                                             ->label('Usage Limit')
@@ -102,5 +107,10 @@ class PromotionForm
                             ]),
                     ]),
             ]);
+    }
+
+    private static function isPercentage(mixed $discountType): bool
+    {
+        return ($discountType instanceof DiscountType ? $discountType : DiscountType::tryFrom((string) $discountType)) === DiscountType::Percentage;
     }
 }

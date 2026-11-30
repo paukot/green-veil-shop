@@ -1,3 +1,13 @@
+/**
+ * An amount as the server sends it (App\\Support\\Money): integer cents, the currency, and the
+ * server-formatted string to display. Never do arithmetic on `formatted`.
+ */
+export type Money = {
+    cents: number;
+    currency: string;
+    formatted: string;
+};
+
 export type CategoryNavigationItem = {
     id: number;
     slug: string;
@@ -8,11 +18,11 @@ export type CategoryNavigationItem = {
     children?: CategoryNavigationItem[];
 };
 
+/** The shared `cart` prop: enough for the header badge and the mini bag. */
 export type CartSummary = {
     count: number;
-    subtotal: number;
-    discount_amount?: number;
-    total?: number;
+    subtotal: Money;
+    free_shipping_threshold: Money | null;
 };
 
 export type FlashMessages = {
@@ -32,6 +42,10 @@ export type CustomerUser = {
 
 export type SharedProps = {
     name: string;
+    shop: {
+        currency: string;
+        locale: string;
+    };
     demo_mode?: boolean;
     demo_notice?: string;
     navigation: CategoryNavigationItem[];
@@ -62,19 +76,21 @@ export type PromotionBanner = {
     description?: string | null;
     code?: string | null;
     discount_type: 'percentage' | 'fixed_amount';
+    /** Hundredths: basis points for a percentage (1500 = 15 %), cents for a fixed amount. */
     discount_value: number;
-    minimum_order_amount?: number | null;
+    minimum_order?: Money | null;
 };
 
 export type ProductCardData = {
     id: number;
-    sku?: string | null;
     slug: string;
     name: string;
     short_description?: string | null;
-    price: number;
-    compare_at_price?: number | null;
+    /** The cheapest active variant's price; "from" when `has_price_range`. */
+    price: Money | null;
+    compare_at_price?: Money | null;
     discount_percentage?: number | null;
+    has_price_range: boolean;
     main_image: string;
     main_image_srcset?: string | null;
     category?: {
@@ -82,8 +98,6 @@ export type ProductCardData = {
         slug: string;
         name: string;
     } | null;
-    stock_quantity?: number;
-    track_inventory?: boolean;
     is_in_stock: boolean;
     brand?: {
         id: number;
@@ -93,7 +107,9 @@ export type ProductCardData = {
     volume?: number | null;
     unit?: string;
     formatted_unit_price?: string | null;
-    variants_count?: number;
+    variants_count: number;
+    /** Set when the product has a single variant, so a card can add it straight to the bag. */
+    quick_add_variant: ProductVariantItem | null;
 };
 
 export type CategoryCardData = {
@@ -148,16 +164,18 @@ export type ProductVariantItem = {
     name: string;
     variant_type: string;
     color_hex?: string | null;
-    sku?: string | null;
+    sku: string;
     barcode?: string | null;
-    price: number;
-    compare_at_price?: number | null;
-    stock_quantity: number;
+    price: Money;
+    compare_at_price?: Money | null;
+    discount_percentage?: number | null;
     track_inventory: boolean;
+    /** Units that can be sold, or null when stock is not tracked. */
+    available_quantity: number | null;
     is_in_stock: boolean;
     is_default: boolean;
     image?: string | null;
-    sort_order: number;
+    formatted_unit_price?: string | null;
 };
 
 export type CosmeticLookupItem = {
@@ -269,18 +287,17 @@ export type ProductImageDetail = {
 
 export type ProductDetail = {
     id: number;
-    sku?: string | null;
-    barcode?: string | null;
     slug: string;
     name: string;
     short_description?: string | null;
     description?: string | null;
-    price: number;
-    compare_at_price?: number | null;
+    /** "From" price; the page shows the selected variant's price. */
+    price: Money | null;
+    compare_at_price?: Money | null;
     discount_percentage?: number | null;
-    stock_quantity: number;
-    track_inventory: boolean;
+    has_price_range: boolean;
     is_in_stock: boolean;
+    default_variant_id: number | null;
     main_image?: string | null;
     main_image_srcset?: string | null;
     images: ProductImageDetail[];
@@ -340,50 +357,49 @@ export type ProductDetailPageProps = {
     breadcrumbs: BreadcrumbItem[];
 };
 
+/** One bag line, keyed by the variant bought (App\\Http\\Resources\\CartLineResource). */
 export type CartItemData = {
-    id: number | string;
+    variant_id: number;
     product_id: number;
     quantity: number;
-    subtotal: number;
-    product: {
-        id: number;
-        name: string;
-        slug: string;
-        sku?: string | null;
-        price: number;
-        compare_at_price?: number | null;
-        discount_percentage?: number | null;
-        main_image?: string | null;
-        stock_quantity: number;
-        track_inventory: boolean;
-        is_in_stock: boolean;
-        category?: {
-            id: number;
-            name: string;
-            slug: string;
-        } | null;
-    };
+    name: string;
+    variant_name: string;
+    slug: string;
+    sku: string;
+    image?: string | null;
+    price: Money;
+    compare_at_price?: Money | null;
+    discount_percentage?: number | null;
+    line_total: Money;
+    track_inventory: boolean;
+    available_quantity: number | null;
+    is_in_stock: boolean;
+    formatted_unit_price?: string | null;
+    brand?: { id: number; name: string; slug: string } | null;
+    category?: { id: number; name: string; slug: string } | null;
 };
 
 export type DeliveryOptionItem = {
     id: number;
     code: string;
     name: string;
-    price: number;
-    free_threshold?: number | null;
+    price: Money;
+    free_threshold?: Money | null;
     is_free: boolean;
+    /** What this option costs for the current bag. */
+    cost: Money;
     delivery_label?: string | null;
     description?: string | null;
 };
 
 export type CartSummaryData = {
     count: number;
-    subtotal: number;
-    free_shipping_threshold: number;
-    amount_until_free_shipping: number;
+    subtotal: Money;
+    free_shipping_threshold: Money | null;
+    amount_until_free_shipping: Money;
     qualifies_for_free_shipping: boolean;
-    discount_amount?: number;
-    total?: number;
+    discount: Money;
+    total: Money;
 };
 
 export type AppliedPromotionData = {
@@ -393,9 +409,8 @@ export type AppliedPromotionData = {
     code?: string | null;
     discount_type: 'percentage' | 'fixed_amount';
     discount_value: number;
-    minimum_order_amount?: number | null;
-    discount_amount: number;
-    formatted_discount: string;
+    minimum_order?: Money | null;
+    discount: Money;
 };
 
 export type AvailablePromotionData = {
@@ -405,11 +420,11 @@ export type AvailablePromotionData = {
     code?: string | null;
     discount_type: 'percentage' | 'fixed_amount';
     discount_value: number;
-    minimum_order_amount?: number | null;
+    minimum_order?: Money | null;
     applies_to_all_products: boolean;
     is_eligible: boolean;
     is_applied: boolean;
-    amount_needed: number;
+    amount_needed: Money;
 };
 
 export type CartPageProps = {
@@ -451,31 +466,9 @@ export type SavedAddressItem = {
 };
 
 export type CheckoutPageProps = {
-    items: Array<{
-        id: number | string;
-        product_id: number;
-        quantity: number;
-        subtotal: number;
-        product: {
-            id: number;
-            name: string;
-            slug: string;
-            sku?: string | null;
-            price: number;
-            main_image?: string | null;
-        };
-    }>;
-    summary: CartSummary;
-    deliveryOptions: Array<{
-        id: number;
-        code: string;
-        name: string;
-        price: number;
-        free_threshold?: number | null;
-        is_free: boolean;
-        estimated_delivery_label?: string | null;
-        description?: string | null;
-    }>;
+    items: CartItemData[];
+    summary: CartSummaryData;
+    deliveryOptions: DeliveryOptionItem[];
     paymentOptions: PaymentOptionItem[];
     countries?: Array<{ value: string; label: string }>;
     customer: CheckoutCustomer;
@@ -490,11 +483,12 @@ export type OrderDetailData = {
     number: string;
     status: string;
     payment_status: string;
-    subtotal: number;
-    delivery_amount: number;
-    discount_amount: number;
-    tax_amount: number;
-    total: number;
+    subtotal: Money;
+    discount: Money;
+    shipping: Money;
+    tax: Money;
+    total: Money;
+    refunded: Money;
     currency: string;
     customer_name: string;
     customer_email: string;
@@ -534,20 +528,22 @@ export type OrderDetailData = {
 export type OrderItemData = {
     id: number;
     product_id?: number | null;
+    product_variant_id?: number | null;
     product_slug?: string | null;
     product_name: string;
-    product_sku?: string | null;
+    variant_name?: string | null;
+    sku?: string | null;
     product_image?: string | null;
-    unit_price: number;
+    unit_price: Money;
     quantity: number;
-    subtotal: number;
+    line_total: Money;
 };
 
 export type CheckoutCancelPageProps = {
     order: {
         public_id: string;
         number: string;
-        total: number;
+        total: Money;
         currency: string;
     };
 };
@@ -557,7 +553,7 @@ export type AccountOrderListItem = {
     number: string;
     status: string;
     payment_status: string;
-    total: number;
+    total: Money;
     currency: string;
     placed_at: string;
     items_count: number;

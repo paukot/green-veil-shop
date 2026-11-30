@@ -13,12 +13,13 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import AddressFormFields from '@/components/storefront/checkout/AddressFormFields.vue';
 import CheckoutOrderSummary from '@/components/storefront/checkout/CheckoutOrderSummary.vue';
-import { formatCurrency } from '@/lib/utils';
+import { money } from '@/lib/money';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
     CheckoutPageProps,
     SavedAddressItem,
+    Money,
 } from '@/types/storefront';
 import { store as checkoutStore } from '@/actions/App/Http/Controllers/CheckoutController';
 import { index as cartIndex } from '@/routes/cart';
@@ -143,10 +144,10 @@ const selectedPayment = computed(() => {
     );
 });
 
-const deliveryCost = computed(() => {
-    if (!selectedDelivery.value) return 0;
-    return selectedDelivery.value.is_free ? 0 : selectedDelivery.value.price;
-});
+/** The chosen option's cost for this bag, priced by the server (free above its threshold). */
+const deliveryCost = computed<Money | null>(
+    () => selectedDelivery.value?.cost ?? null,
+);
 
 const isApplyingPromo = ref(false);
 const promoError = ref<string | null>(null);
@@ -156,7 +157,7 @@ const cart = useCart();
 
 onMounted(() => {
     cart.initFromServer(
-        props.items as any,
+        props.items,
         props.appliedPromotion,
         props.availablePromotions,
     );
@@ -172,18 +173,22 @@ const availablePromotions = computed<AvailablePromotionData[]>(() => {
         : (props.availablePromotions ?? []);
 });
 
-const discountAmount = computed(() => {
-    return activePromo.value
-        ? activePromo.value.discount_amount
-        : (props.summary.discount_amount ?? 0);
-});
+const discount = computed<Money>(
+    () => activePromo.value?.discount ?? props.summary.discount,
+);
 
-const calculatedTotal = computed(() => {
-    return Math.max(
-        0,
-        props.summary.subtotal - discountAmount.value + deliveryCost.value,
-    );
-});
+/** Subtotal − discount + delivery, in cents, matching how PlaceOrder totals the order. */
+const calculatedTotal = computed<Money>(() =>
+    money(
+        Math.max(
+            0,
+            props.summary.subtotal.cents -
+                discount.value.cents +
+                (deliveryCost.value?.cents ?? 0),
+        ),
+        props.summary.subtotal.currency,
+    ),
+);
 
 const generalErrors = computed(
     () => form.errors as Record<string, string | undefined>,
@@ -326,7 +331,7 @@ function submit() {
                         <span
                             class="text-base font-semibold text-ink tabular-nums"
                         >
-                            {{ formatCurrency(calculatedTotal) }}
+                            {{ calculatedTotal.formatted }}
                         </span>
                     </button>
                     <div
@@ -346,7 +351,7 @@ function submit() {
                             :selected-delivery="selectedDelivery"
                             :selected-payment="selectedPayment"
                             :delivery-cost="deliveryCost"
-                            :discount-amount="discountAmount"
+                            :discount="discount"
                             :calculated-total="calculatedTotal"
                             :processing="form.processing"
                             :is-applying-promo="isApplyingPromo"
@@ -626,15 +631,12 @@ function submit() {
                                 :value="option.id"
                                 name="delivery_option"
                                 :title="option.name"
-                                :subtitle="option.estimated_delivery_label"
+                                :subtitle="option.delivery_label ?? undefined"
                                 :description="option.description"
                             >
                                 <template #trailing>
                                     <Badge
-                                        v-if="
-                                            option.is_free ||
-                                            Number(option.price) === 0
-                                        "
+                                        v-if="option.cost.cents === 0"
                                         tone="success"
                                         >Free</Badge
                                     >
@@ -642,7 +644,7 @@ function submit() {
                                         v-else
                                         class="text-sm font-semibold text-ink tabular-nums"
                                     >
-                                        {{ formatCurrency(option.price) }}
+                                        {{ option.cost.formatted }}
                                     </span>
                                 </template>
                             </RadioCard>
@@ -701,7 +703,7 @@ function submit() {
                             ? 'Continue to payment'
                             : 'Place order'
                     }}
-                    · {{ formatCurrency(calculatedTotal) }}
+                    · {{ calculatedTotal.formatted }}
                 </Button>
             </div>
 
@@ -716,7 +718,7 @@ function submit() {
                     :selected-delivery="selectedDelivery"
                     :selected-payment="selectedPayment"
                     :delivery-cost="deliveryCost"
-                    :discount-amount="discountAmount"
+                    :discount="discount"
                     :calculated-total="calculatedTotal"
                     :processing="form.processing"
                     :is-applying-promo="isApplyingPromo"

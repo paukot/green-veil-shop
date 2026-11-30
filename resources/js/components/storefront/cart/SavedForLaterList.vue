@@ -2,11 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import type { LocalCartItem } from '@/composables/useCart';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { ShoppingBagIcon, Trash2Icon } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
@@ -16,8 +12,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: 'move-to-cart', productId: number | string): void;
-    (e: 'remove-item', productId: number | string): void;
+    (e: 'move-to-cart', variantId: number): void;
+    (e: 'remove-item', variantId: number): void;
 }>();
 </script>
 
@@ -43,7 +39,7 @@ const emit = defineEmits<{
         >
             <li
                 v-for="item in items"
-                :key="item.product_id"
+                :key="item.variant_id"
                 class="flex items-center gap-4 py-4"
             >
                 <component
@@ -54,8 +50,8 @@ const emit = defineEmits<{
                     class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
                 >
                     <img
-                        v-if="item.main_image"
-                        :src="resolveStorageUrl(item.main_image)"
+                        v-if="item.image"
+                        :src="resolveStorageUrl(item.image)"
                         alt=""
                         class="size-full object-cover"
                         loading="lazy"
@@ -74,7 +70,7 @@ const emit = defineEmits<{
                         {{ item.name }}
                     </component>
                     <p class="text-sm text-ink-muted tabular-nums">
-                        {{ formatCurrency(item.price) }}
+                        {{ item.price.formatted }}
                     </p>
                 </div>
 
@@ -83,7 +79,7 @@ const emit = defineEmits<{
                         size="sm"
                         variant="outline"
                         :aria-label="`Move ${item.name} to bag`"
-                        @click="emit('move-to-cart', item.product_id)"
+                        @click="emit('move-to-cart', item.variant_id)"
                     >
                         <template #icon>
                             <ShoppingBagIcon
@@ -98,7 +94,7 @@ const emit = defineEmits<{
                         :label="`Remove ${item.name} from saved items`"
                         size="sm"
                         class="hover:text-danger-600"
-                        @click="emit('remove-item', item.product_id)"
+                        @click="emit('remove-item', item.variant_id)"
                     >
                         <Trash2Icon class="size-4" aria-hidden="true" />
                     </IconButton>

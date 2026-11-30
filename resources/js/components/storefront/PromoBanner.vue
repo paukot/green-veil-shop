@@ -6,7 +6,6 @@ import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import type { PromotionBanner } from '@/types/storefront';
 import { formatDiscount } from '@/lib/formatters';
-import { formatCurrency } from '@/lib/utils';
 
 defineProps<{
     promotions: PromotionBanner[];
@@ -73,11 +72,11 @@ function discountLabel(promo: PromotionBanner): string {
 
                     <div class="mt-auto flex flex-col gap-3">
                         <p
-                            v-if="promo.minimum_order_amount"
+                            v-if="promo.minimum_order"
                             class="text-xs text-ink-subtle"
                         >
                             On orders over
-                            {{ formatCurrency(promo.minimum_order_amount) }}
+                            {{ promo.minimum_order.formatted }}
                         </p>
                         <div
                             v-if="promo.code"

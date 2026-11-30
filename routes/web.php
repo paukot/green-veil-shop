@@ -27,8 +27,8 @@ Route::middleware('throttle:cart')->group(function () {
     Route::post('/cart/sync', [CartController::class, 'sync'])->name('cart.sync');
     Route::delete('/cart/promotion', [CartController::class, 'removePromotion'])->name('cart.promotion.remove');
     Route::post('/cart/items', [CartItemController::class, 'store'])->name('cart.items.store');
-    Route::patch('/cart/items/{item}', [CartItemController::class, 'update'])->name('cart.items.update');
-    Route::delete('/cart/items/{item}', [CartItemController::class, 'destroy'])->name('cart.items.destroy');
+    Route::patch('/cart/items/{variant}', [CartItemController::class, 'update'])->name('cart.items.update')->whereNumber('variant');
+    Route::delete('/cart/items/{variant}', [CartItemController::class, 'destroy'])->name('cart.items.destroy')->whereNumber('variant');
 });
 
 // Checkout routes

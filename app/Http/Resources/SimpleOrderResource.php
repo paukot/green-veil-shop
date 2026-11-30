@@ -20,7 +20,7 @@ class SimpleOrderResource extends JsonResource
             'number' => $this->number,
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,
-            'total' => (float) $this->total,
+            'total' => $this->total,
             'currency' => $this->currency,
             'placed_at' => $this->placed_at?->format('M j, Y') ?? 'Recently',
             'delivery_name' => $this->deliveryOption?->name,

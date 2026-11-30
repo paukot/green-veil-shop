@@ -163,7 +163,7 @@ class HandleStripeWebhook implements ShouldQueue
                 [
                     'status' => PaymentStatus::Expired,
                     'failure_reason' => 'Stripe checkout session expired without completion',
-                    'amount' => $lockedOrder->total,
+                    'amount_cents' => $lockedOrder->total_cents,
                     'currency' => $lockedOrder->currency,
                 ]
             );
@@ -259,7 +259,7 @@ class HandleStripeWebhook implements ShouldQueue
             }
 
             $amountRefunded = (int) ($chargeData['amount_refunded'] ?? 0);
-            $amountTotal = (int) ($chargeData['amount'] ?? round($lockedOrder->total * 100));
+            $amountTotal = (int) ($chargeData['amount'] ?? $lockedOrder->total->toStripeAmount());
             $isFullRefund = ($amountRefunded >= $amountTotal);
 
             $refundStatus = $isFullRefund ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded;
@@ -267,7 +267,7 @@ class HandleStripeWebhook implements ShouldQueue
 
             $lockedOrder->update([
                 // Stripe reports the cumulative refunded amount, so it is authoritative.
-                'refunded_amount' => max((float) $lockedOrder->refunded_amount, round($amountRefunded / 100, 2)),
+                'refunded_cents' => max($lockedOrder->refunded_cents, $amountRefunded),
                 'payment_status' => $refundStatus,
                 'status' => $isFullRefund ? OrderStatus::Refunded : $lockedOrder->status,
             ]);

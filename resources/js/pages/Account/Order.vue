@@ -6,11 +6,7 @@ import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
 import { useCart } from '@/composables/useCart';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { AccountOrderDetailProps } from '@/types/storefront';
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/OrderController';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
@@ -49,15 +45,22 @@ onUnmounted(() => {
 function handleReorder() {
     let addedCount = 0;
     for (const item of props.items) {
-        if (item.product_id) {
+        if (item.product_id && item.product_variant_id) {
+            // Built from the order snapshot; the next bag sync re-prices it and drops it
+            // if the variant can no longer be bought.
             cart.addItem(
                 {
-                    id: item.product_id,
+                    variant_id: item.product_variant_id,
+                    product_id: item.product_id,
                     name: item.product_name,
+                    variant_name: item.variant_name ?? '',
                     slug: item.product_slug || '',
+                    sku: item.sku ?? '',
+                    image: item.product_image,
                     price: item.unit_price,
-                    main_image: item.product_image,
-                    sku: item.product_sku,
+                    track_inventory: false,
+                    available_quantity: null,
+                    is_in_stock: true,
                 },
                 item.quantity,
             );
@@ -228,26 +231,32 @@ function handlePrint() {
                         <p class="truncate text-sm font-medium text-ink">
                             {{ item.product_name }}
                         </p>
+                        <p
+                            v-if="item.variant_name"
+                            class="truncate text-xs text-ink-subtle"
+                        >
+                            {{ item.variant_name }}
+                        </p>
                         <p class="text-xs text-ink-subtle tabular-nums">
                             {{ item.quantity }} ×
-                            {{ formatCurrency(item.unit_price) }}
-                            <template v-if="item.product_sku"
-                                >· {{ item.product_sku }}</template
+                            {{ item.unit_price.formatted }}
+                            <template v-if="item.sku"
+                                >· {{ item.sku }}</template
                             >
                         </p>
                     </div>
                     <p class="text-sm font-semibold text-ink tabular-nums">
-                        {{ formatCurrency(item.subtotal) }}
+                        {{ item.line_total.formatted }}
                     </p>
                 </li>
             </ul>
             <div class="border-t border-border pt-6 sm:ml-auto sm:w-80">
                 <PriceBreakdown
                     :subtotal="order.subtotal"
-                    :discount-amount="order.discount_amount"
-                    :shipping="order.delivery_amount"
+                    :discount="order.discount"
+                    :shipping="order.shipping"
                     :total="order.total"
-                    :note="`Includes ${formatCurrency(order.tax_amount)} VAT`"
+                    :tax="order.tax"
                 />
             </div>
         </Card>

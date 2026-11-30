@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/components/ui/Badge.vue';
-import { formatCurrency } from '@/lib/utils';
+import { formatCents } from '@/lib/money';
 
 /**
  * Format status strings with underscores into clean capitalized title text.
@@ -56,16 +56,19 @@ export function getPaymentStatusTone(paymentStatus: string): BadgeTone {
 
 /**
  * "10%" or "€5": whole amounts drop their decimals, which read as noise in offers.
+ *
+ * `discountValue` is in hundredths either way: basis points for a percentage (1500 = 15 %),
+ * cents for a fixed amount.
  */
 export function formatDiscount(
     discountType: string,
-    discountValue: number | string,
+    discountValue: number,
 ): string {
-    const value = Number(discountValue);
-
     if (discountType === 'percentage') {
-        return `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+        const percent = discountValue / 100;
+
+        return `${Number.isInteger(percent) ? percent : percent.toFixed(1)}%`;
     }
 
-    return formatCurrency(value).replace(/[.,]00(?=\D*$)/, '');
+    return formatCents(discountValue).replace(/[.,]00(?=\D*$)/, '');
 }

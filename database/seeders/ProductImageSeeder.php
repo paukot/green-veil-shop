@@ -29,8 +29,8 @@ class ProductImageSeeder extends Seeder
             $domain = ProductSeeder::resolveDomainKey($product->category);
 
             $gallery = [
-                2 => [$seedImages->productImage($domain, $product->sku, 1), 'formula & texture detail'],
-                3 => [$seedImages->productImage($domain, $product->sku, 2), 'packaging detail'],
+                2 => [$seedImages->productImage($domain, $product->id, 1), 'formula & texture detail'],
+                3 => [$seedImages->productImage($domain, $product->id, 2), 'packaging detail'],
             ];
 
             foreach ($gallery as $sortOrder => [$path, $caption]) {

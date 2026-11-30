@@ -27,28 +27,27 @@ class StripeGateway implements PaymentGateway
                 return CheckoutResult::failed('Cannot create Stripe checkout session for an order without items.');
             }
 
-            $currency = strtolower($order->currency ?: 'eur');
+            $currency = strtolower($order->currency);
             $lineItems = [];
 
             foreach ($order->items as $item) {
-                $unitCents = (int) round($item->unit_price * 100);
-                $productData = ['name' => $item->product_name];
+                $productData = ['name' => $item->displayName()];
 
-                if (! empty($item->product_sku)) {
-                    $productData['description'] = "SKU: {$item->product_sku}";
+                if (! empty($item->sku)) {
+                    $productData['description'] = "SKU: {$item->sku}";
                 }
 
                 $lineItems[] = [
                     'price_data' => [
                         'currency' => $currency,
                         'product_data' => $productData,
-                        'unit_amount' => $unitCents,
+                        'unit_amount' => $item->unit_price->toStripeAmount(),
                     ],
-                    'quantity' => (int) $item->quantity,
+                    'quantity' => $item->quantity,
                 ];
             }
 
-            $deliveryCents = (int) round($order->delivery_amount * 100);
+            $deliveryCents = $order->shipping->toStripeAmount();
             if ($deliveryCents > 0) {
                 $deliveryName = $order->deliveryOption->name ?? 'Standard Delivery';
                 $lineItems[] = [
@@ -89,7 +88,7 @@ class StripeGateway implements PaymentGateway
                 'expires_at' => time() + (31 * 60),
             ];
 
-            $discountCents = (int) round($order->discount_amount * 100);
+            $discountCents = $order->discount->toStripeAmount();
             if ($discountCents > 0) {
                 $discountName = ! empty($order->promotion->code)
                     ? "Discount ({$order->promotion->code})"
@@ -172,7 +171,7 @@ class StripeGateway implements PaymentGateway
             // Keyed on the balance already refunded, so a retried request for the same refund
             // is de-duplicated by Stripe while the next, separate refund gets a new key.
             $options = $order
-                ? ['idempotency_key' => "refund_{$order->public_id}_".(int) round((float) $order->refunded_amount * 100).'_'.($amountInCents ?? 'full')]
+                ? ['idempotency_key' => "refund_{$order->public_id}_".$order->refunded_cents.'_'.($amountInCents ?? 'full')]
                 : [];
 
             $refund = $this->client->refunds->create($params, $options);

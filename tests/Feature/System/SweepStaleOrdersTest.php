@@ -9,10 +9,7 @@ use App\Models\PaymentOption;
 use App\Models\Product;
 
 test('sweep stale orders cancels unpaid orders older than threshold and releases stock', function () {
-    $product = Product::factory()->create([
-        'stock_quantity' => 10,
-        'track_inventory' => true,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['stock_quantity' => 10, 'track_inventory' => true])->create([]);
 
     $stripePaymentOption = PaymentOption::factory()->stripe()->create();
 
@@ -27,6 +24,7 @@ test('sweep stale orders cancels unpaid orders older than threshold and releases
     OrderItem::factory()->create([
         'order_id' => $staleOrder->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 3,
     ]);
 
@@ -47,6 +45,7 @@ test('sweep stale orders cancels unpaid orders older than threshold and releases
     OrderItem::factory()->create([
         'order_id' => $freshOrder->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 2,
     ]);
 
@@ -69,7 +68,7 @@ test('sweep stale orders cancels unpaid orders older than threshold and releases
     expect($freshOrder->payment_status)->toBe(PaymentStatus::Unpaid);
 
     // Stock for the 3 items released back: 10 + 3 = 13
-    expect($product->fresh()->stock_quantity)->toBe(13);
+    expect(defaultVariant($product)->stock_quantity)->toBe(13);
 });
 
 test('sweep stale orders ignores orders already marked as paid', function () {
@@ -92,10 +91,7 @@ test('sweep stale orders ignores orders already marked as paid', function () {
 });
 
 test('sweep stale orders cancels bank transfer orders older than bank-days threshold', function () {
-    $product = Product::factory()->create([
-        'stock_quantity' => 5,
-        'track_inventory' => true,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['stock_quantity' => 5, 'track_inventory' => true])->create([]);
 
     $bankPaymentOption = PaymentOption::factory()->bankTransfer()->create();
 
@@ -109,6 +105,7 @@ test('sweep stale orders cancels bank transfer orders older than bank-days thres
     OrderItem::factory()->create([
         'order_id' => $staleBankOrder->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 2,
     ]);
 
@@ -119,5 +116,5 @@ test('sweep stale orders cancels bank transfer orders older than bank-days thres
     $staleBankOrder->refresh();
     expect($staleBankOrder->status)->toBe(OrderStatus::Cancelled);
     expect($staleBankOrder->payment_status)->toBe(PaymentStatus::Expired);
-    expect($product->fresh()->stock_quantity)->toBe(7);
+    expect(defaultVariant($product)->stock_quantity)->toBe(7);
 });

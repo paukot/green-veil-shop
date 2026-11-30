@@ -43,9 +43,9 @@ class PaymentsTable
                     ->label('Status')
                     ->badge()
                     ->color(fn (PaymentStatus $state): string => $state->color()),
-                TextColumn::make('amount')
+                TextColumn::make('amount_cents')
                     ->label('Amount')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold')
                     ->sortable(),
                 TextColumn::make('stripe_payment_intent_id')
@@ -108,7 +108,7 @@ class PaymentsTable
                                 ->disabled(),
                             TextInput::make('amount_formatted')
                                 ->label('Amount Charged')
-                                ->default('€'.number_format($record->amount, 2).' '.$record->currency)
+                                ->default($record->amount->format().' '.$record->currency)
                                 ->disabled(),
                             TextInput::make('paid_timestamp')
                                 ->label('Paid At')

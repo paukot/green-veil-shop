@@ -42,7 +42,7 @@ class MarkOrderPaymentFailed
                 [
                     'status' => PaymentStatus::Failed,
                     'failure_reason' => $reason ?? 'Stripe payment failed',
-                    'amount' => $lockedOrder->total,
+                    'amount_cents' => $lockedOrder->total_cents,
                     'currency' => $lockedOrder->currency,
                 ]
             );

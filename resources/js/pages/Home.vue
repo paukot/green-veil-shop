@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, WhenVisible } from '@inertiajs/vue3';
+import { Head, usePage, WhenVisible } from '@inertiajs/vue3';
+import { formatShort } from '@/lib/money';
 import {
     ArrowRightIcon,
     SparklesIcon,
@@ -18,7 +19,7 @@ import Button from '@/components/ui/Button.vue';
 import Container from '@/components/ui/Container.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
-import type { HomePageProps } from '@/types/storefront';
+import type { HomePageProps, SharedProps } from '@/types/storefront';
 import { index as productsIndex } from '@/routes/products';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 
@@ -28,7 +29,12 @@ defineOptions({
 
 const props = defineProps<HomePageProps>();
 
-const pillars = [
+const page = usePage<SharedProps>();
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
+
+const pillars = computed(() => [
     {
         icon: SparklesIcon,
         title: 'Skin-first formulas',
@@ -46,10 +52,14 @@ const pillars = [
     },
     {
         icon: TruckIcon,
-        title: 'Free delivery',
-        description: 'On every order over €50',
+        title: freeShippingThreshold.value
+            ? 'Free delivery'
+            : 'Tracked delivery',
+        description: freeShippingThreshold.value
+            ? `On every order over ${formatShort(freeShippingThreshold.value)}`
+            : 'Dispatched in recyclable packaging',
     },
-];
+]);
 
 /** The brand story borrows a department photo so it always has a local image. */
 const storyImage = computed(() =>

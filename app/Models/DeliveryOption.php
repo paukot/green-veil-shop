@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use App\Services\Cache\AppCache;
+use App\Support\Money;
 use Database\Factories\DeliveryOptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,8 +18,10 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $code
- * @property float $price
- * @property float|null $free_threshold
+ * @property int $price_cents
+ * @property int|null $free_threshold_cents
+ * @property-read Money $price
+ * @property-read Money|null $free_threshold
  * @property int|null $estimated_days_min
  * @property int|null $estimated_days_max
  * @property bool $is_active
@@ -28,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'code', 'price', 'free_threshold', 'estimated_days_min',
+    'code', 'price_cents', 'free_threshold_cents', 'estimated_days_min',
     'estimated_days_max', 'is_active', 'sort_order', 'name', 'description',
 ])]
 class DeliveryOption extends Model
@@ -39,8 +43,10 @@ class DeliveryOption extends Model
     protected function casts(): array
     {
         return [
-            'price' => 'decimal:2',
-            'free_threshold' => 'decimal:2',
+            'price_cents' => 'integer',
+            'free_threshold_cents' => 'integer',
+            'price' => MoneyCast::class.':price_cents',
+            'free_threshold' => MoneyCast::class.':free_threshold_cents',
             'is_active' => 'boolean',
         ];
     }
@@ -81,9 +87,15 @@ class DeliveryOption extends Model
         return '';
     }
 
-    public function isFreeFor(float $subtotal): bool
+    public function isFreeFor(Money $subtotal): bool
     {
-        return $this->free_threshold !== null
-            && $subtotal >= (float) $this->free_threshold;
+        return $this->free_threshold_cents !== null
+            && $subtotal->cents >= $this->free_threshold_cents;
+    }
+
+    /** What this option costs for a bag with the given subtotal. */
+    public function costFor(Money $subtotal): Money
+    {
+        return $this->isFreeFor($subtotal) ? Money::zero($subtotal->currency) : $this->price;
     }
 }

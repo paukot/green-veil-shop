@@ -37,7 +37,7 @@ class TopProductsTable extends BaseWidget
                     ->join('orders', 'order_items.order_id', '=', 'orders.id')
                     ->where('orders.payment_status', PaymentStatus::Paid)
                     ->where('orders.created_at', '>=', now()->subDays(30))
-                    ->selectRaw('products.*, SUM(order_items.quantity) as units_sold, SUM(order_items.subtotal) as total_revenue')
+                    ->selectRaw('products.*, SUM(order_items.quantity) as units_sold, SUM(order_items.line_total_cents) as total_revenue')
                     ->groupBy('products.id')
                     ->orderByDesc('units_sold')
                     ->limit(5)
@@ -58,7 +58,7 @@ class TopProductsTable extends BaseWidget
                     ->formatStateUsing(fn (mixed $state): string => "{$state} sold"),
                 TextColumn::make('total_revenue')
                     ->label('Revenue')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
             ])
             ->recordActions([

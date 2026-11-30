@@ -23,7 +23,7 @@ class OfflineGateway implements PaymentGateway
             'order_id' => $order->id,
             'driver' => $this->driver,
             'status' => PaymentStatus::Unpaid,
-            'amount' => $order->total,
+            'amount_cents' => $order->total_cents,
             'currency' => $order->currency,
         ]);
 

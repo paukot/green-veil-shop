@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\DeliveryOptions\Schemas;
 
+use App\Filament\Forms\MoneyInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -34,16 +35,11 @@ class DeliveryOptionForm
                             ->label('Code')
                             ->required()
                             ->helperText('Unique identifier, e.g. standard, express, pickup'),
-                        TextInput::make('price')
+                        MoneyInput::make('price_cents')
                             ->label('Price')
-                            ->numeric()
-                            ->required()
-                            ->prefix('€')
-                            ->minValue(0),
-                        TextInput::make('free_threshold')
+                            ->required(),
+                        MoneyInput::make('free_threshold_cents')
                             ->label('Free Shipping Threshold')
-                            ->numeric()
-                            ->prefix('€')
                             ->nullable()
                             ->helperText('Free shipping on orders above this amount'),
                         Grid::make(2)

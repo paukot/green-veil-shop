@@ -50,7 +50,7 @@ class FavouriteService
         return Product::query()
             ->whereIn('id', $ids)
             ->where('is_active', true)
-            ->with(['category:id,slug,name'])
+            ->with(['category:id,slug,name', 'brand:id,slug,name', 'activeVariants'])
             ->get();
     }
 

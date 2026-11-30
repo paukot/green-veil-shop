@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Country;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Services\StorageImageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -17,11 +18,10 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $imageService = new StorageImageService;
+        $cheapest = $this->cheapestVariant();
 
         return [
             'id' => $this->id,
-            'sku' => $this->sku,
-            'barcode' => $this->barcode,
             'slug' => $this->slug,
 
             'name' => $this->name,
@@ -30,18 +30,19 @@ class ProductResource extends JsonResource
             'main_image' => $imageService->getImage($this->main_image),
             'main_image_srcset' => $imageService->getSrcset($this->main_image, 'product'),
 
-            'price' => (float) $this->price,
-            'compare_at_price' => $this->compare_at_price ? (float) $this->compare_at_price : null,
-            'discount_percentage' => $this->discountPercentage(),
-            'stock_quantity' => $this->stock_quantity,
-            'track_inventory' => $this->track_inventory,
+            // "From" price; the page prices the selected variant from `variants`.
+            'price' => $cheapest?->price,
+            'compare_at_price' => $cheapest?->compare_at_price,
+            'discount_percentage' => $cheapest?->discountPercentage(),
+            'has_price_range' => $this->hasPriceRange(),
             'is_in_stock' => $this->isInStock(),
+            'default_variant_id' => $this->purchasableVariant()?->id,
 
             // Volume & EU Unit Pricing (Directive 98/6/EC)
             'volume' => $this->volume ? (float) $this->volume : null,
             'unit' => $this->unit,
             'unit_price_base_amount' => $this->unit_price_base_amount,
-            'formatted_unit_price' => $this->formattedUnitPrice(),
+            'formatted_unit_price' => $this->formattedUnitPrice($cheapest),
 
             // Cosmetic Classification & Demographics
             'classification' => $this->classification,
@@ -75,7 +76,9 @@ class ProductResource extends JsonResource
             'images' => ProductImageResource::collection($this->whenLoaded('images')),
             'category' => SimpleCategoryResource::make($this->whenLoaded('category')),
             'promotions' => PromotionResource::collection($this->whenLoaded('promotions')),
-            'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),
+            'variants' => $this->whenLoaded('activeVariants', fn () => $this->activeVariants
+                ->map(fn (ProductVariant $variant): ProductVariantResource => ProductVariantResource::make($variant)->forProduct($this->resource))
+                ->values()),
 
             // Cosmetic Attribute Lookups
             'skin_types' => $this->whenLoaded('skinTypes', fn () => $this->skinTypes->map(fn ($item) => [

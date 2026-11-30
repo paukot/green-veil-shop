@@ -19,14 +19,14 @@ describe('Filament Product Variants Relation Manager', function () {
             'name' => '01 Very Black',
             'variant_type' => 'color',
             'color_hex' => '#121212',
-            'price' => 30.79,
+            'price_cents' => 3079,
         ]);
         $variant2 = ProductVariant::factory()->create([
             'product_id' => $product->id,
             'name' => '02 Cosmic Black',
             'variant_type' => 'color',
             'color_hex' => '#050505',
-            'price' => 31.89,
+            'price_cents' => 3189,
         ]);
 
         $otherProduct = Product::factory()->create();
@@ -54,7 +54,7 @@ describe('Filament Product Variants Relation Manager', function () {
                 'name' => '15 Lover',
                 'color_hex' => '#c25e68',
                 'sku' => 'MAY-MAT-15',
-                'price' => 28.50,
+                'price_cents' => 28.50,
                 'stock_quantity' => 20,
                 'is_default' => true,
                 'is_active' => true,
@@ -66,7 +66,7 @@ describe('Filament Product Variants Relation Manager', function () {
         expect($variant->product_id)->toBe($product->id);
         expect($variant->name)->toBe('15 Lover');
         expect($variant->color_hex)->toBe('#c25e68');
-        expect((float) $variant->price)->toBe(28.50);
+        expect($variant->price_cents)->toBe(2850);
         expect($variant->stock_quantity)->toBe(20);
         expect($variant->is_default)->toBeTrue();
     });
@@ -77,7 +77,7 @@ describe('Filament Product Variants Relation Manager', function () {
             'product_id' => $product->id,
             'name' => '50 ml',
             'variant_type' => 'size',
-            'price' => 45.00,
+            'price_cents' => 4500,
         ]);
 
         Livewire::actingAs($this->admin, 'admin')
@@ -86,12 +86,12 @@ describe('Filament Product Variants Relation Manager', function () {
                 'pageClass' => EditProduct::class,
             ])
             ->callTableAction('edit', $variant, data: [
-                'price' => 49.90,
+                'price_cents' => 49.90,
                 'stock_quantity' => 100,
             ])
             ->assertHasNoTableActionErrors();
 
-        expect((float) $variant->fresh()->price)->toBe(49.90);
+        expect($variant->fresh()->price_cents)->toBe(4990);
         expect($variant->fresh()->stock_quantity)->toBe(100);
     });
 

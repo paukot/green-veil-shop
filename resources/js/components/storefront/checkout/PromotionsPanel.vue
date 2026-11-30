@@ -6,7 +6,7 @@ import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import { formatDiscount } from '@/lib/formatters';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -81,7 +81,7 @@ function submit() {
                     </Badge>
                 </p>
                 <p class="text-xs text-success-700">
-                    {{ appliedPromotion.formatted_discount }} applied
+                    −{{ appliedPromotion.discount.formatted }} applied
                 </p>
             </div>
             <IconButton
@@ -173,17 +173,20 @@ function submit() {
                                 )
                             }}
                             off
-                            <template v-if="offer.minimum_order_amount">
+                            <template v-if="offer.minimum_order">
                                 · orders over
-                                {{ formatCurrency(offer.minimum_order_amount) }}
+                                {{ offer.minimum_order.formatted }}
                             </template>
                         </p>
                         <p
-                            v-if="!offer.is_eligible && offer.amount_needed > 0"
+                            v-if="
+                                !offer.is_eligible &&
+                                offer.amount_needed.cents > 0
+                            "
                             class="text-xs font-medium text-warning-700"
                         >
-                            Add {{ formatCurrency(offer.amount_needed) }} more
-                            to unlock
+                            Add {{ offer.amount_needed.formatted }} more to
+                            unlock
                         </p>
                     </div>
                     <Badge v-if="offer.is_applied" tone="success">

@@ -35,8 +35,8 @@ class MarkOrderPaid
 
             $amountTotal = $sessionData['amount_total'] ?? $sessionData['amount'] ?? null;
             $currency = strtolower($sessionData['currency'] ?? '');
-            $expectedCurrency = strtolower($lockedOrder->currency ?: config('services.stripe.currency'));
-            $expectedAmount = (int) round($lockedOrder->total * 100);
+            $expectedCurrency = strtolower($lockedOrder->currency);
+            $expectedAmount = $lockedOrder->total->toStripeAmount();
 
             // Assert currency matches
             if (! empty($currency) && $currency !== $expectedCurrency) {
@@ -122,7 +122,7 @@ class MarkOrderPaid
                 'stripe_session_id' => $sessionId,
                 'stripe_payment_intent_id' => $paymentIntentId,
                 'status' => PaymentStatus::Paid,
-                'amount' => $lockedOrder->total,
+                'amount_cents' => $lockedOrder->total_cents,
                 'currency' => $lockedOrder->currency,
                 'paid_at' => now(),
             ];

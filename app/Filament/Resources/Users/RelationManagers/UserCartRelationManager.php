@@ -26,27 +26,27 @@ class UserCartRelationManager extends RelationManager
             ->recordTitleAttribute('id')
             ->defaultSort('created_at', 'desc')
             ->columns([
-                ImageColumn::make('product.main_image')
+                ImageColumn::make('variant.product.main_image')
                     ->label('')
                     ->square()
                     ->defaultImageUrl(asset('images/placeholder.png')),
-                TextColumn::make('product.name')
+                TextColumn::make('variant.product.name')
                     ->label('Product')
+                    ->description(fn (CartItem $record): ?string => $record->variant?->name)
                     ->weight('bold')
                     ->searchable(),
-                TextColumn::make('product.sku')
+                TextColumn::make('variant.sku')
                     ->label('SKU')
                     ->placeholder('—'),
                 TextColumn::make('quantity')
                     ->label('Qty')
                     ->badge(),
-                TextColumn::make('product.price')
+                TextColumn::make('variant.price_cents')
                     ->label('Unit Price')
-                    ->money('EUR'),
-                TextColumn::make('subtotal')
+                    ->money(config('shop.currency'), divideBy: 100),
+                TextColumn::make('line_total')
                     ->label('Line Total')
-                    ->money('EUR')
-                    ->state(fn (CartItem $record): float => $record->subtotal())
+                    ->state(fn (CartItem $record): string => $record->lineTotal()->format())
                     ->weight('bold'),
                 TextColumn::make('updated_at')
                     ->label('Last Updated')

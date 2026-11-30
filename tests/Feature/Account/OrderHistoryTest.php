@@ -75,8 +75,8 @@ describe('Account Order History', function () {
             OrderItem::factory()->forProduct($product, 2)->create([
                 'order_id' => $order->id,
                 'product_name' => 'Rose Damascena Toner',
-                'unit_price' => 30.00,
-                'subtotal' => 60.00,
+                'unit_price_cents' => 3000,
+                'line_total_cents' => 6000,
             ]);
 
             $response = actingAsCustomer($user)->get(route('account.orders.show', ['order' => $order->public_id]));

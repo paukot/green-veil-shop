@@ -3,6 +3,7 @@
 use App\Models\Category;
 use App\Models\Effect;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\SkinType;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -26,16 +27,9 @@ describe('Product Catalog Index', function () {
     });
 
     it('does not display inactive products in the catalog or price range', function () {
-        Product::factory()->create([
-            'name' => 'Active Pure Cream',
-            'price' => 45.00,
-            'is_active' => true,
-        ]);
+        Product::factory()->withDefaultVariant(['price_cents' => 4500])->create(['name' => 'Active Pure Cream', 'is_active' => true]);
 
-        Product::factory()->inactive()->create([
-            'name' => 'Secret Inactive Oil',
-            'price' => 999.00,
-        ]);
+        Product::factory()->inactive()->withDefaultVariant(['price_cents' => 99900])->create(['name' => 'Secret Inactive Oil']);
 
         $response = $this->get(route('products.index'));
 
@@ -75,8 +69,8 @@ describe('Product Catalog Index', function () {
     });
 
     it('filters products by search keyword q', function () {
-        Product::factory()->create(['name' => 'Rose Hydrosol Mist', 'sku' => 'GV-ROSE-01', 'is_active' => true]);
-        Product::factory()->create(['name' => 'Lavender Night Balm', 'sku' => 'GV-LAV-02', 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['sku' => 'GV-ROSE-01'])->create(['name' => 'Rose Hydrosol Mist', 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['sku' => 'GV-LAV-02'])->create(['name' => 'Lavender Night Balm', 'is_active' => true]);
 
         $response = $this->get(route('products.index', ['q' => 'Hydrosol']));
 
@@ -90,9 +84,9 @@ describe('Product Catalog Index', function () {
     });
 
     it('filters products by price range', function () {
-        Product::factory()->create(['name' => 'Affordable Lip Salve', 'price' => 15.00, 'is_active' => true]);
-        Product::factory()->create(['name' => 'Mid Botanical Serum', 'price' => 45.00, 'is_active' => true]);
-        Product::factory()->create(['name' => 'Luxury Gold Elixir', 'price' => 120.00, 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 1500])->create(['name' => 'Affordable Lip Salve', 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 4500])->create(['name' => 'Mid Botanical Serum', 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 12000])->create(['name' => 'Luxury Gold Elixir', 'is_active' => true]);
 
         $response = $this->get(route('products.index', ['min_price' => 20, 'max_price' => 60]));
 
@@ -105,18 +99,8 @@ describe('Product Catalog Index', function () {
     });
 
     it('filters products by in_stock availability', function () {
-        Product::factory()->create([
-            'name' => 'In Stock Toner',
-            'stock_quantity' => 10,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
-        Product::factory()->create([
-            'name' => 'Sold Out Toner',
-            'stock_quantity' => 0,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
+        Product::factory()->withDefaultVariant(['stock_quantity' => 10, 'track_inventory' => true])->create(['name' => 'In Stock Toner', 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['stock_quantity' => 0, 'track_inventory' => true])->create(['name' => 'Sold Out Toner', 'is_active' => true]);
 
         $response = $this->get(route('products.index', ['in_stock' => 'true']));
 
@@ -129,9 +113,9 @@ describe('Product Catalog Index', function () {
     });
 
     it('sorts products by price ascending, descending, and newest', function () {
-        Product::factory()->create(['name' => 'Item A', 'price' => 10.00, 'created_at' => now()->subDays(2), 'is_active' => true]);
-        Product::factory()->create(['name' => 'Item B', 'price' => 50.00, 'created_at' => now()->subDay(), 'is_active' => true]);
-        Product::factory()->create(['name' => 'Item C', 'price' => 30.00, 'created_at' => now(), 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 1000])->create(['name' => 'Item A', 'created_at' => now()->subDays(2), 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 5000])->create(['name' => 'Item B', 'created_at' => now()->subDay(), 'is_active' => true]);
+        Product::factory()->withDefaultVariant(['price_cents' => 3000])->create(['name' => 'Item C', 'created_at' => now(), 'is_active' => true]);
 
         // Price asc
         $respAsc = $this->get(route('products.index', ['sort' => 'price_asc']));
@@ -214,5 +198,35 @@ describe('Product Live Search', function () {
                 'categories' => [],
                 'total_matches' => 0,
             ]);
+    });
+
+    it('lists products from their cheapest variant and offers quick add only when there is nothing to choose', function () {
+        $single = Product::factory()->price(12.00)->create(['name' => 'A Single Balm', 'sort_order' => 1]);
+        $shades = Product::factory()->price(30.00)->create(['name' => 'B Shade Lipstick', 'sort_order' => 2]);
+        ProductVariant::factory()->for($shades)->price(24.00)->create();
+
+        $this->get(route('products.index', ['sort' => 'name_asc']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('products.data.0.name', 'A Single Balm')
+                ->where('products.data.0.price.cents', 1200)
+                ->where('products.data.0.has_price_range', false)
+                ->where('products.data.0.quick_add_variant.id', defaultVariant($single)->id)
+                ->where('products.data.1.price.cents', 2400)
+                ->where('products.data.1.has_price_range', true)
+                ->where('products.data.1.variants_count', 2)
+                ->where('products.data.1.quick_add_variant', null)
+            );
+    });
+
+    it('filters and sorts by the cheapest variant price', function () {
+        Product::factory()->price(80.00)->create(['name' => 'Pricey']);
+        $ranged = Product::factory()->price(90.00)->create(['name' => 'Ranged']);
+        ProductVariant::factory()->for($ranged)->price(15.00)->create();
+
+        $this->get(route('products.index', ['max_price' => 20]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products.data', 1)
+                ->where('products.data.0.name', 'Ranged')
+            );
     });
 });

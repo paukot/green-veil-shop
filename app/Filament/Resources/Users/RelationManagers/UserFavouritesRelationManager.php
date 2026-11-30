@@ -35,11 +35,12 @@ class UserFavouritesRelationManager extends RelationManager
                     ->label('Product')
                     ->weight('bold')
                     ->searchable(),
-                TextColumn::make('product.price')
-                    ->label('Price')
-                    ->money('EUR'),
-                TextColumn::make('product.stock_quantity')
+                TextColumn::make('product.min_price_cents')
+                    ->label('From')
+                    ->money(config('shop.currency'), divideBy: 100),
+                TextColumn::make('stock')
                     ->label('Stock Status')
+                    ->state(fn (Favourite $record): ?int => $record->product?->activeVariants->sum('stock_quantity'))
                     ->badge()
                     ->color(fn (?int $state): string => match (true) {
                         $state === null => 'gray',

@@ -1,23 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import type { Money } from '@/types/storefront';
 
 const props = withDefaults(
     defineProps<{
-        amount: number;
+        amount: Money;
         /** Original price; shown struck through when higher than `amount`. */
-        compareAt?: number | null;
+        compareAt?: Money | null;
+        /** Prefix "from" when variants differ in price. */
+        isFrom?: boolean;
         size?: 'sm' | 'md' | 'lg';
         class?: string;
     }>(),
     {
         compareAt: null,
+        isFrom: false,
         size: 'md',
     },
 );
 
 const isDiscounted = computed(
-    () => props.compareAt !== null && props.compareAt > props.amount,
+    () => props.compareAt !== null && props.compareAt.cents > props.amount.cents,
 );
 
 const sizeClasses = {
@@ -40,7 +44,8 @@ const sizeClasses = {
                 )
             "
         >
-            {{ formatCurrency(amount) }}
+            <span v-if="isFrom" class="font-normal text-ink-subtle">from</span>
+            {{ amount.formatted }}
         </span>
         <span v-if="isDiscounted" class="sr-only">was</span>
         <s
@@ -52,7 +57,7 @@ const sizeClasses = {
                 )
             "
         >
-            {{ formatCurrency(compareAt) }}
+            {{ compareAt.formatted }}
         </s>
     </p>
 </template>

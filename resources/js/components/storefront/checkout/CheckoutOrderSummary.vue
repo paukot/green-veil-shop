@@ -5,32 +5,15 @@ import PromotionsPanel from '@/components/storefront/checkout/PromotionsPanel.vu
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
-    CartSummary,
+    CartItemData,
+    CartSummaryData,
+    Money,
     PaymentOptionItem,
 } from '@/types/storefront';
-
-export type CheckoutOrderItem = {
-    id: number | string;
-    product_id: number;
-    quantity: number;
-    subtotal: number;
-    product: {
-        id: number;
-        name: string;
-        slug: string;
-        sku?: string | null;
-        price: number;
-        main_image?: string | null;
-    };
-};
 
 const props = withDefaults(
     defineProps<{
@@ -38,15 +21,15 @@ const props = withDefaults(
         idPrefix?: string;
         /** Appended to root/total/submit testids, e.g. `-mobile` or `-desktop`. */
         testIdSuffix?: string;
-        items: CheckoutOrderItem[];
-        summary: CartSummary;
+        items: CartItemData[];
+        summary: CartSummaryData;
         appliedPromotion?: AppliedPromotionData | null;
         availablePromotions?: AvailablePromotionData[];
         selectedDelivery?: { name: string } | null;
         selectedPayment?: PaymentOptionItem | null;
-        deliveryCost: number;
-        discountAmount: number;
-        calculatedTotal: number;
+        deliveryCost: Money | null;
+        discount: Money;
+        calculatedTotal: Money;
         processing: boolean;
         isApplyingPromo?: boolean;
         promoError?: string | null;
@@ -99,7 +82,7 @@ const emit = defineEmits<{
         >
             <li
                 v-for="item in items"
-                :key="item.product_id"
+                :key="item.variant_id"
                 class="flex items-center gap-4"
             >
                 <div class="relative size-16 shrink-0">
@@ -107,8 +90,8 @@ const emit = defineEmits<{
                         class="size-full overflow-hidden rounded-lg bg-surface-sunken"
                     >
                         <img
-                            v-if="item.product.main_image"
-                            :src="resolveStorageUrl(item.product.main_image)"
+                            v-if="item.image"
+                            :src="resolveStorageUrl(item.image)"
                             alt=""
                             class="size-full object-cover"
                             @error="showPlaceholderOnError"
@@ -123,14 +106,17 @@ const emit = defineEmits<{
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <p class="truncate text-sm font-medium text-ink">
-                        {{ item.product.name }}
+                        {{ item.name }}
+                    </p>
+                    <p class="truncate text-xs text-ink-subtle">
+                        {{ item.variant_name }}
                     </p>
                     <p class="text-xs text-ink-subtle tabular-nums">
-                        {{ formatCurrency(item.product.price) }} each
+                        {{ item.price.formatted }} each
                     </p>
                 </div>
                 <p class="text-sm font-semibold text-ink tabular-nums">
-                    {{ formatCurrency(item.subtotal) }}
+                    {{ item.line_total.formatted }}
                 </p>
             </li>
         </ul>
@@ -139,7 +125,7 @@ const emit = defineEmits<{
             <PriceBreakdown
                 :test-id-prefix="`checkout${testIdSuffix.replace(/^-/, '-')}`"
                 :subtotal="summary.subtotal"
-                :discount-amount="discountAmount"
+                :discount="discount"
                 :promo-code="appliedPromotion?.code"
                 :shipping="deliveryCost"
                 :total="calculatedTotal"

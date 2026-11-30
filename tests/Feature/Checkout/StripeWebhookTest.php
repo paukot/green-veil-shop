@@ -133,7 +133,7 @@ describe('Stripe Webhook', function () {
             $order = Order::factory()->create([
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
-                'total' => 50.00,
+                'total_cents' => 5000,
                 'currency' => 'EUR',
             ]);
 
@@ -184,7 +184,7 @@ describe('Stripe Webhook', function () {
                 'stripe_session_id' => 'cs_test_session_abc',
                 'stripe_payment_intent_id' => 'pi_test_intent_xyz',
                 'status' => PaymentStatus::Paid->value,
-                'amount' => 50.00,
+                'amount_cents' => 5000,
             ]);
 
             $this->assertDatabaseHas('stripe_events', [
@@ -200,7 +200,7 @@ describe('Stripe Webhook', function () {
             $order = Order::factory()->create([
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
-                'total' => 45.00,
+                'total_cents' => 4500,
             ]);
 
             $payload = json_encode([
@@ -250,7 +250,7 @@ describe('Stripe Webhook', function () {
                 'customer_email' => 'guest@example.com',
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
-                'total' => 54.50,
+                'total_cents' => 5450,
                 'currency' => 'EUR',
             ]);
 
@@ -303,7 +303,7 @@ describe('Stripe Webhook', function () {
                 'customer_email' => 'registered@greenveil.test',
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
-                'total' => 70.00,
+                'total_cents' => 7000,
             ]);
 
             $payload = json_encode([
@@ -342,14 +342,14 @@ describe('Stripe Webhook', function () {
             $order = Order::factory()->create([
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
-                'total' => 60.00,
+                'total_cents' => 6000,
             ]);
 
             $payment = Payment::factory()->create([
                 'order_id' => $order->id,
                 'stripe_payment_intent_id' => 'pi_test_direct_intent',
                 'status' => PaymentStatus::Unpaid,
-                'amount' => 60.00,
+                'amount_cents' => 6000,
             ]);
 
             $payload = json_encode([
@@ -395,7 +395,7 @@ describe('Stripe Webhook', function () {
 
     describe('Reservation release', function () {
         it('keeps stock reserved when a card is declined inside an open checkout session', function () {
-            $product = Product::factory()->create(['stock_quantity' => 1, 'track_inventory' => true]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 1, 'track_inventory' => true])->create([]);
             $order = Order::factory()->pendingPayment()->create();
             OrderItem::factory()->for($order)->forProduct($product, 2)->create();
 
@@ -408,11 +408,11 @@ describe('Stripe Webhook', function () {
             $order->refresh();
             expect($order->payment_status)->toBe(PaymentStatus::Failed);
             expect($order->status)->toBe(OrderStatus::PendingPayment);
-            expect($product->fresh()->stock_quantity)->toBe(1);
+            expect(defaultVariant($product)->stock_quantity)->toBe(1);
         });
 
         it('releases stock once when an async failure is followed by session expiry', function () {
-            $product = Product::factory()->create(['stock_quantity' => 1, 'track_inventory' => true]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 1, 'track_inventory' => true])->create([]);
             $order = Order::factory()->pendingPayment()->create();
             OrderItem::factory()->for($order)->forProduct($product, 2)->create();
             $session = [
@@ -424,16 +424,13 @@ describe('Stripe Webhook', function () {
             deliverStripeEvent('evt_async_failed', 'checkout.session.async_payment_failed', $session)->assertOk();
             deliverStripeEvent('evt_session_expired', 'checkout.session.expired', $session)->assertOk();
 
-            expect($product->fresh()->stock_quantity)->toBe(3);
+            expect(defaultVariant($product)->stock_quantity)->toBe(3);
             expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
         });
 
         it('does not restock again when Stripe confirms a refund the admin already restocked', function () {
-            $product = Product::factory()->create(['stock_quantity' => 5, 'track_inventory' => true]);
-            $order = Order::factory()->paid()->reservationsReleased()->create([
-                'total' => 40.00,
-                'stripe_payment_intent_id' => 'pi_refunded',
-            ]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 5, 'track_inventory' => true])->create([]);
+            $order = Order::factory()->paid()->reservationsReleased()->create(['total_cents' => 4000, 'stripe_payment_intent_id' => 'pi_refunded']);
             OrderItem::factory()->for($order)->forProduct($product, 2)->create();
 
             deliverStripeEvent('evt_refunded', 'charge.refunded', [
@@ -446,18 +443,14 @@ describe('Stripe Webhook', function () {
 
             $order->refresh();
             expect($order->payment_status)->toBe(PaymentStatus::Refunded);
-            expect((float) $order->refunded_amount)->toBe(40.0);
-            expect($product->fresh()->stock_quantity)->toBe(5);
+            expect($order->refunded_cents)->toBe(4000);
+            expect(defaultVariant($product)->stock_quantity)->toBe(5);
         });
     });
 
     describe('Payment guards', function () {
         it('records a payment that arrives after release without moving the order to processing', function () {
-            $order = Order::factory()->cancelled()->reservationsReleased()->create([
-                'payment_status' => PaymentStatus::Expired,
-                'total' => 50.00,
-                'currency' => 'EUR',
-            ]);
+            $order = Order::factory()->cancelled()->reservationsReleased()->create(['payment_status' => PaymentStatus::Expired, 'total_cents' => 5000, 'currency' => 'EUR']);
 
             deliverStripeEvent('evt_late_payment', 'checkout.session.completed', [
                 'id' => 'cs_late',
@@ -474,7 +467,7 @@ describe('Stripe Webhook', function () {
         });
 
         it('refuses to mark an order paid when the event carries no amount', function () {
-            $order = Order::factory()->pendingPayment()->create(['total' => 50.00, 'currency' => 'EUR']);
+            $order = Order::factory()->pendingPayment()->create(['total_cents' => 5000, 'currency' => 'EUR']);
 
             deliverStripeEvent('evt_no_amount', 'payment_intent.succeeded', [
                 'id' => 'pi_no_amount',
@@ -488,11 +481,7 @@ describe('Stripe Webhook', function () {
 
         it('keeps a paid guest order unattached when an account shares its email', function () {
             $user = User::factory()->create(['email' => 'claimant@example.com']);
-            $order = Order::factory()->guest()->pendingPayment()->create([
-                'customer_email' => 'claimant@example.com',
-                'total' => 50.00,
-                'currency' => 'EUR',
-            ]);
+            $order = Order::factory()->guest()->pendingPayment()->create(['customer_email' => 'claimant@example.com', 'total_cents' => 5000, 'currency' => 'EUR']);
 
             deliverStripeEvent('evt_guest_paid', 'checkout.session.completed', [
                 'id' => 'cs_guest_paid',

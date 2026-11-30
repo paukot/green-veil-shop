@@ -25,13 +25,13 @@ class DeliveryOptionsTable
                     ->label('Name')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('price')
+                TextColumn::make('price_cents')
                     ->label('Price')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->sortable(),
-                TextColumn::make('free_threshold')
+                TextColumn::make('free_threshold_cents')
                     ->label('Free Above')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->placeholder('—'),
                 TextColumn::make('estimated_days_min')
                     ->label('Min Days')

@@ -57,11 +57,7 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'category_id' => $category?->id,
                 'brand_id' => $brand->id,
                 'series' => 'Lash Sensational',
-                'sku' => 'MAY-SKYHIGH-01',
-                'barcode' => '3600531637996',
                 'name' => 'Maybelline New York Lash Sensational Sky High',
-                'price' => 30.79,
-                'compare_at_price' => 31.79,
                 'volume' => 7.20,
                 'unit' => 'ml',
                 'unit_price_base_amount' => 100,
@@ -83,8 +79,6 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'manufactured_in' => 'IT',
                 'pao_months' => 6,
                 'responsible_person' => 'Maybelline New York, 14 Rue Royale 75008 Paris, France',
-                'stock_quantity' => 45,
-                'track_inventory' => true,
                 'is_active' => true,
                 'is_featured' => true,
                 'sort_order' => 1,
@@ -108,8 +102,8 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'color_hex' => '#121212',
                 'sku' => 'MAY-SKYHIGH-01',
                 'barcode' => '3600531637996',
-                'price' => 30.79,
-                'compare_at_price' => 31.79,
+                'price_cents' => 3079,
+                'compare_at_price_cents' => 3179,
                 'stock_quantity' => 25,
                 'is_default' => true,
                 'sort_order' => 1,
@@ -120,8 +114,8 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'color_hex' => '#050505',
                 'sku' => 'MAY-SKYHIGH-02',
                 'barcode' => '3600531638009',
-                'price' => 31.89,
-                'compare_at_price' => 34.79,
+                'price_cents' => 3189,
+                'compare_at_price_cents' => 3479,
                 'stock_quantity' => 18,
                 'is_default' => false,
                 'sort_order' => 2,
@@ -132,8 +126,8 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'color_hex' => '#4a1525',
                 'sku' => 'MAY-SKYHIGH-03',
                 'barcode' => '3600531638016',
-                'price' => 31.89,
-                'compare_at_price' => 34.79,
+                'price_cents' => 3189,
+                'compare_at_price_cents' => 3479,
                 'stock_quantity' => 12,
                 'is_default' => false,
                 'sort_order' => 3,
@@ -144,8 +138,8 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'color_hex' => '#1e3a5f',
                 'sku' => 'MAY-SKYHIGH-04',
                 'barcode' => '3600531638023',
-                'price' => 31.89,
-                'compare_at_price' => 34.79,
+                'price_cents' => 3189,
+                'compare_at_price_cents' => 3479,
                 'stock_quantity' => 15,
                 'is_default' => false,
                 'sort_order' => 4,
@@ -160,8 +154,8 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                     'variant_type' => $v['variant_type'],
                     'color_hex' => $v['color_hex'],
                     'barcode' => $v['barcode'],
-                    'price' => $v['price'],
-                    'compare_at_price' => $v['compare_at_price'],
+                    'price_cents' => $v['price_cents'],
+                    'compare_at_price_cents' => $v['compare_at_price_cents'],
                     'stock_quantity' => $v['stock_quantity'],
                     'track_inventory' => true,
                     'is_active' => true,
@@ -171,6 +165,9 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 ]
             );
         }
+
+        // Seeders run without model events, so the variant observer did not set the "from" price.
+        $skyHigh->refreshMinPrice();
 
         // 5. Assign brands to existing products in database that don't have brand_id
         $allBrands = Brand::all();

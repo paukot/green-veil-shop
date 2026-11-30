@@ -14,6 +14,7 @@ use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\SkinType;
 use App\Services\Cache\AppCache;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -33,14 +34,10 @@ class ProductCatalogService
                 'id',
                 'category_id',
                 'brand_id',
-                'sku',
                 'slug',
                 'name',
                 'short_description',
-                'price',
-                'compare_at_price',
-                'stock_quantity',
-                'track_inventory',
+                'min_price_cents',
                 'is_active',
                 'is_featured',
                 'sort_order',
@@ -51,13 +48,15 @@ class ProductCatalogService
                 'created_at',
             ])
             ->where('is_active', true)
-            ->with(['category:id,slug,name', 'brand:id,slug,name'])
-            ->withCount('variants');
+            ->with(['category:id,slug,name', 'brand:id,slug,name', 'activeVariants']);
 
         // Search term
         if (! empty($filters['q'])) {
             $term = trim((string) $filters['q']);
-            $this->whereContains($query, ['name', 'short_description', 'description', 'sku'], $term);
+            $query->where(function (Builder $matches) use ($term): void {
+                $this->whereContains($matches, ['name', 'short_description', 'description'], $term);
+                $matches->orWhereHas('variants', fn (Builder $variants) => $this->whereContains($variants, ['sku'], $term));
+            });
         }
 
         // Category filter (slug or comma-separated string or array)
@@ -138,28 +137,27 @@ class ProductCatalogService
             $query->whereIn('manufactured_in', $origins);
         }
 
-        // Price range
+        // Price range, in whole euros from the URL, against the cheapest variant
         if (isset($filters['min_price']) && is_numeric($filters['min_price'])) {
-            $query->where('price', '>=', (float) $filters['min_price']);
+            $query->where('min_price_cents', '>=', Money::fromDecimal($filters['min_price'])->cents);
         }
 
         if (isset($filters['max_price']) && is_numeric($filters['max_price'])) {
-            $query->where('price', '<=', (float) $filters['max_price']);
+            $query->where('min_price_cents', '<=', Money::fromDecimal($filters['max_price'])->cents);
         }
 
-        // Stock availability
+        // Stock availability: any active variant that can be bought
         if (! empty($filters['in_stock']) && in_array($filters['in_stock'], [true, '1', 'true', 1], true)) {
-            $query->where(function (Builder $q) {
-                $q->where('track_inventory', false)
-                    ->orWhere('stock_quantity', '>', 0);
+            $query->whereHas('activeVariants', function (Builder $variants) {
+                $variants->where(fn (Builder $q) => $q->where('track_inventory', false)->orWhere('stock_quantity', '>', 0));
             });
         }
 
         // Sorting
         $sort = $filters['sort'] ?? 'featured';
         match ($sort) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
+            'price_asc' => $query->orderBy('min_price_cents', 'asc'),
+            'price_desc' => $query->orderBy('min_price_cents', 'desc'),
             'newest' => $query->latest('id'),
             'name_asc' => $query->orderBy('name', 'asc'),
             'name_desc' => $query->orderBy('name', 'desc'),
@@ -265,13 +263,14 @@ class ProductCatalogService
                     ->values()
                     ->all(),
 
+                // Whole euros, rounded outwards, for the price slider.
                 'price_bounds' => [
-                    'min' => (float) (Product::where('is_active', true)
+                    'min' => (int) floor((int) (Product::where('is_active', true)
                         ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                        ->min('price') ?? 0),
-                    'max' => (float) (Product::where('is_active', true)
+                        ->min('min_price_cents') ?? 0) / 100),
+                    'max' => (int) ceil((int) (Product::where('is_active', true)
                         ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                        ->max('price') ?? 0),
+                        ->max('min_price_cents') ?? 0) / 100),
                 ],
             ];
         }, [CacheTag::Catalog, CacheTag::Taxonomies]);

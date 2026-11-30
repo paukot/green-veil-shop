@@ -7,8 +7,8 @@ defineProps<{
     variants?: ProductVariantItem[];
     selectedVariant: ProductVariantItem | null;
     isInStock: boolean;
-    trackInventory: boolean;
-    stockQuantity: number;
+    /** Units left of the selected variant, or null when stock is not tracked. */
+    availableQuantity: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -18,7 +18,7 @@ const emit = defineEmits<{
 
 <template>
     <div class="flex flex-col gap-4">
-        <div v-if="variants && variants.length > 0" class="flex flex-col gap-3">
+        <div v-if="variants && variants.length > 1" class="flex flex-col gap-3">
             <p class="flex items-baseline gap-2 text-sm">
                 <span class="font-medium text-ink">
                     {{ variants.some((v) => v.color_hex) ? 'Shade' : 'Option' }}
@@ -86,10 +86,10 @@ const emit = defineEmits<{
                 />
                 <span class="font-medium text-ink">In stock</span>
                 <Badge
-                    v-if="trackInventory && stockQuantity <= 5"
+                    v-if="availableQuantity !== null && availableQuantity <= 5"
                     tone="warning"
                 >
-                    Only {{ stockQuantity }} left
+                    Only {{ availableQuantity }} left
                 </Badge>
             </template>
             <template v-else>

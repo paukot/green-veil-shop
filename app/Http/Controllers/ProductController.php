@@ -44,7 +44,7 @@ class ProductController extends Controller
         };
 
         return Inertia::render('Catalog/Index', [
-            'products' => ProductResource::collection($products)->additional(['total' => $products->total()]),
+            'products' => SimpleProductResource::collection($products)->additional(['total' => $products->total()]),
             'categories' => fn (): array => AppCache::remember(
                 CacheKey::CatalogCategoriesList,
                 fn (): array => SimpleCategoryResource::collection(
@@ -71,7 +71,7 @@ class ProductController extends Controller
             'brand:id,slug,name,logo_path',
             'images' => fn ($query) => $query->orderBy('sort_order'),
             'promotions' => fn ($query) => $query->where('is_active', true),
-            'variants' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order'),
+            'activeVariants',
             'skinTypes:id,name,slug',
             'hairTypes:id,name,slug',
             'effects:id,name,slug',
@@ -86,8 +86,7 @@ class ProductController extends Controller
                     ->where('is_active', true)
                     ->where('id', '!=', $product->id)
                     ->when($product->category_id, fn ($query) => $query->where('category_id', $product->category_id))
-                    ->with(['category:id,slug,name', 'brand:id,slug,name'])
-                    ->withCount('variants')
+                    ->with(['category:id,slug,name', 'brand:id,slug,name', 'activeVariants'])
                     ->inRandomOrder()
                     ->limit(self::DEFAULT_FEATURED_PAGINATION)
                     ->get()
