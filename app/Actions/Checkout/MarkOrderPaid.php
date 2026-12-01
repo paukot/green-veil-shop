@@ -2,6 +2,7 @@
 
 namespace App\Actions\Checkout;
 
+use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -11,6 +12,10 @@ use Illuminate\Support\Facades\Log;
 
 class MarkOrderPaid
 {
+    public function __construct(
+        protected TransitionOrder $transitionOrder,
+    ) {}
+
     /**
      * Mark an order and its payment as paid idempotently after verifying amount and currency.
      *
@@ -28,8 +33,8 @@ class MarkOrderPaid
                 return false;
             }
 
-            // If already marked as paid, return true idempotently
-            if ($lockedOrder->payment_status === PaymentStatus::Paid) {
+            // Already paid (and maybe refunded since): a repeat or late event changes nothing.
+            if ($lockedOrder->payment_status->isCaptured() || $lockedOrder->payment_status === PaymentStatus::Refunded) {
                 return true;
             }
 
@@ -101,10 +106,9 @@ class MarkOrderPaid
             // fulfil it: the reserved items may already be sold to someone else.
             $paidAfterRelease = $lockedOrder->reservations_released_at !== null;
 
+            $paidAt = now();
             $orderUpdates = [
-                'payment_status' => PaymentStatus::Paid,
-                'status' => $paidAfterRelease ? $lockedOrder->status : OrderStatus::Processing,
-                'paid_at' => now(),
+                'paid_at' => $paidAt,
                 'stripe_payment_intent_id' => $paymentIntentId,
                 'stripe_session_id' => $sessionId,
                 'customer_name' => $customerName,
@@ -115,26 +119,27 @@ class MarkOrderPaid
                 $orderUpdates['stripe_charge_id'] = $chargeId;
             }
 
-            $lockedOrder->update($orderUpdates);
+            $this->transitionOrder->execute(
+                $lockedOrder,
+                status: $paidAfterRelease ? null : OrderStatus::Processing,
+                paymentStatus: PaymentStatus::Paid,
+                note: $paidAfterRelease
+                    ? 'Payment confirmed by Stripe after the order had been cancelled. Needs a refund or re-fulfilment.'
+                    : 'Payment confirmed by Stripe.',
+                attributes: $orderUpdates,
+            );
 
-            // Update or create Payment record
             $paymentUpdates = [
-                'stripe_session_id' => $sessionId,
                 'stripe_payment_intent_id' => $paymentIntentId,
                 'status' => PaymentStatus::Paid,
-                'amount_cents' => $lockedOrder->total_cents,
-                'currency' => $lockedOrder->currency,
-                'paid_at' => now(),
+                'paid_at' => $paidAt,
             ];
 
             if (! empty($chargeId)) {
                 $paymentUpdates['stripe_charge_id'] = $chargeId;
             }
 
-            Payment::updateOrCreate(
-                ['order_id' => $lockedOrder->id, 'driver' => 'stripe'],
-                $paymentUpdates
-            );
+            Payment::recordAttempt($lockedOrder, 'stripe', $paymentUpdates, $sessionId);
 
             if ($paidAfterRelease) {
                 Log::alert("Order {$lockedOrder->number} ({$lockedOrder->id}) was paid after its reservations were released. It needs manual review (refund or re-fulfilment).", [

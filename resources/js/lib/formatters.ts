@@ -19,13 +19,11 @@ export function getOrderStatusTone(status: string): BadgeTone {
     switch (status) {
         case 'paid':
         case 'delivered':
-        case 'completed':
             return 'success';
         case 'processing':
         case 'shipped':
             return 'brand';
         case 'pending_payment':
-        case 'pending':
             return 'warning';
         case 'cancelled':
         case 'refunded':

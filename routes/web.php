@@ -10,6 +10,7 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CheckoutResultController;
 use App\Http\Controllers\FavouriteController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +72,11 @@ Route::middleware('auth')->group(function () {
     // Customer Order History routes
     Route::get('/account/orders', [OrderController::class, 'index'])->name('account.orders.index');
     Route::get('/account/orders/{order:public_id}', [OrderController::class, 'show'])->name('account.orders.show');
+
+    // Notifications (in-app; the shop sends no email)
+    Route::get('/account/notifications', [NotificationController::class, 'index'])->name('account.notifications.index');
+    Route::post('/account/notifications/read-all', [NotificationController::class, 'readAll'])->name('account.notifications.read-all');
+    Route::post('/account/notifications/{notification}/read', [NotificationController::class, 'read'])->name('account.notifications.read')->whereUuid('notification');
 
     // Customer Saved Rituals routes
     Route::get('/account/saved-rituals', [FavouriteController::class, 'index'])->name('account.rituals');

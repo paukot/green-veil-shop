@@ -50,6 +50,7 @@ use App\Policies\UserPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Date;
@@ -168,6 +169,13 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         JsonResource::withoutWrapping();
+
+        // Short, stable type names in polymorphic columns (order history actors, notifications),
+        // so renaming a class never orphans stored rows.
+        Relation::enforceMorphMap([
+            'user' => User::class,
+            'admin_user' => AdminUser::class,
+        ]);
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),

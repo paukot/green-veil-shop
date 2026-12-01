@@ -2,6 +2,7 @@
 
 namespace App\Actions\Checkout;
 
+use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 class MarkOrderPaymentFailed
 {
     public function __construct(
+        protected TransitionOrder $transitionOrder,
         protected ReleaseOrderReservations $releaseOrderReservations,
     ) {}
 
@@ -27,29 +29,31 @@ class MarkOrderPaymentFailed
             /** @var Order|null $lockedOrder */
             $lockedOrder = Order::query()->where('id', $order->id)->lockForUpdate()->first();
 
-            if (! $lockedOrder || $lockedOrder->payment_status === PaymentStatus::Paid) {
+            // A failure reported after the order was paid, refunded or expired is stale.
+            if (! $lockedOrder || ! in_array($lockedOrder->payment_status, [PaymentStatus::Unpaid, PaymentStatus::Failed], true)) {
                 return;
             }
 
-            $lockedOrder->update([
-                'payment_status' => PaymentStatus::Failed,
-                // A terminal failure ends the checkout; a retryable one leaves it open.
-                'status' => $releaseReservations ? OrderStatus::Cancelled : $lockedOrder->status,
-            ]);
+            $reason ??= 'Payment failed';
+            $endsCheckout = $releaseReservations && $lockedOrder->status->canTransitionTo(OrderStatus::Cancelled);
 
-            Payment::updateOrCreate(
-                ['order_id' => $lockedOrder->id, 'driver' => 'stripe'],
-                [
-                    'status' => PaymentStatus::Failed,
-                    'failure_reason' => $reason ?? 'Stripe payment failed',
-                    'amount_cents' => $lockedOrder->total_cents,
-                    'currency' => $lockedOrder->currency,
-                ]
+            $this->transitionOrder->execute(
+                $lockedOrder,
+                status: $endsCheckout ? OrderStatus::Cancelled : null,
+                paymentStatus: PaymentStatus::Failed,
+                note: $reason,
             );
 
-            if ($releaseReservations) {
+            Payment::recordAttempt($lockedOrder, $lockedOrder->paymentDriver(), [
+                'status' => PaymentStatus::Failed,
+                'failure_reason' => $reason,
+            ]);
+
+            if ($endsCheckout) {
                 $this->releaseOrderReservations->execute($lockedOrder);
             }
+
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
 
             Log::warning("Order {$lockedOrder->number} marked payment failed: {$reason}");
         });

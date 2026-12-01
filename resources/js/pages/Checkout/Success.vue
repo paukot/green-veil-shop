@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { Head, usePoll } from '@inertiajs/vue3';
+import { Head, usePage, usePoll } from '@inertiajs/vue3';
 import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
-import type { OrderDetailData } from '@/types/storefront';
+import type { OrderDetailData, OrderTimelineEntry } from '@/types/storefront';
 import { index as productsIndex } from '@/routes/products';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
 import Badge from '@/components/ui/Badge.vue';
@@ -21,9 +21,11 @@ defineOptions({
 
 const props = defineProps<{
     order: OrderDetailData;
+    timeline: OrderTimelineEntry[];
 }>();
 
 const cart = useCart();
+const page = usePage();
 
 function handlePrint() {
     window.print();
@@ -45,7 +47,7 @@ const isPendingPayment = computed(
 const { stop } = usePoll(
     2500,
     {
-        only: ['order'],
+        only: ['order', 'timeline'],
         onFinish: () => {
             pollCount.value++;
             if (
@@ -113,10 +115,13 @@ const { stop } = usePoll(
                         }}</span>
                     </span>
                     <span>
-                        A receipt is on its way to
-                        <span class="font-medium text-ink">{{
-                            order.customer_email
-                        }}</span>
+                        Keep this page or print it as your receipt.
+                        <template v-if="page.props.auth?.user">
+                            Updates will appear in your account notifications.
+                        </template>
+                        <template v-else>
+                            Create an account to follow this order's progress.
+                        </template>
                     </span>
                 </p>
             </header>
@@ -138,8 +143,7 @@ const { stop } = usePoll(
             <OrderTrackingStepper
                 :status="order.status"
                 :payment-status="order.payment_status"
-                :placed-at="order.placed_at"
-                :paid-at="order.paid_at"
+                :timeline="timeline"
             />
 
             <div

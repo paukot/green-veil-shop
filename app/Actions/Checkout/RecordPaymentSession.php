@@ -9,7 +9,9 @@ use App\Models\Payment;
 class RecordPaymentSession
 {
     /**
-     * Record payment session id and create or update the unpaid payment record.
+     * Remember the order's current checkout session and open an unpaid attempt for it.
+     *
+     * A retried checkout opens a new session, so it gets a payment row of its own.
      */
     public function execute(Order $order, string $driver, ?string $sessionId): void
     {
@@ -19,14 +21,6 @@ class RecordPaymentSession
 
         $order->update(['stripe_session_id' => $sessionId]);
 
-        Payment::updateOrCreate(
-            ['order_id' => $order->id, 'driver' => $driver],
-            [
-                'stripe_session_id' => $sessionId,
-                'status' => PaymentStatus::Unpaid,
-                'amount_cents' => $order->total_cents,
-                'currency' => $order->currency,
-            ]
-        );
+        Payment::recordAttempt($order, $driver, ['status' => PaymentStatus::Unpaid], $sessionId);
     }
 }

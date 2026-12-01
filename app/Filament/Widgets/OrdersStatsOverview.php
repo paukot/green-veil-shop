@@ -104,7 +104,7 @@ class OrdersStatsOverview extends BaseWidget
             ->where('status', OrderStatus::Processing)
             ->count();
         $pendingCount = Order::query()
-            ->where('status', OrderStatus::Pending)
+            ->where('status', OrderStatus::PendingPayment)
             ->count();
         $fulfillTotal = $processingCount + $pendingCount;
 

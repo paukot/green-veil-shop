@@ -98,7 +98,7 @@ describe('CheckoutResultController', function () {
                 'payment_option_id' => $stripePaymentOption->id,
                 'stripe_session_id' => $sessionId,
                 'payment_status' => PaymentStatus::Unpaid,
-                'status' => OrderStatus::Pending,
+                'status' => OrderStatus::PendingPayment,
                 'total_cents' => 4500,
                 'currency' => 'EUR',
             ]);
@@ -155,7 +155,7 @@ describe('CheckoutResultController', function () {
 
         it('renders checkout cancel page and releases reserved stock if order is cancelled', function () {
             $product = Product::factory()->inStock(5)->create();
-            $order = Order::factory()->guest()->pending()->create(['total_cents' => 7500]);
+            $order = Order::factory()->guest()->pendingPayment()->create(['total_cents' => 7500]);
             OrderItem::factory()->forProduct($product, 2)->create(['order_id' => $order->id]);
 
             $response = $this->withSession(guestOrderSession($order))

@@ -8,10 +8,7 @@ use App\Filament\Resources\Orders\Actions\OrderActions;
 use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -68,26 +65,9 @@ class OrdersTable
                 EditAction::make()
                     ->label('Manage'),
                 ActionGroup::make([
-                    Action::make('markShipped')
-                        ->label('Mark Shipped')
-                        ->icon('heroicon-o-truck')
-                        ->color('info')
-                        ->requiresConfirmation()
-                        ->visible(fn (Order $record): bool => in_array($record->status, [OrderStatus::Processing]))
-                        ->action(function (Order $record): void {
-                            $record->update(['status' => OrderStatus::Shipped]);
-                            Notification::make()->title('Order marked as shipped')->success()->send();
-                        }),
-                    Action::make('markDelivered')
-                        ->label('Mark Delivered')
-                        ->icon('heroicon-o-check-badge')
-                        ->color('success')
-                        ->requiresConfirmation()
-                        ->visible(fn (Order $record): bool => $record->status === OrderStatus::Shipped)
-                        ->action(function (Order $record): void {
-                            $record->update(['status' => OrderStatus::Delivered]);
-                            Notification::make()->title('Order marked as delivered')->success()->send();
-                        }),
+                    OrderActions::confirmOfflinePayment(),
+                    OrderActions::markShipped(),
+                    OrderActions::markDelivered(),
                     OrderActions::refund(),
                     OrderActions::cancel(),
                     Action::make('viewInStripe')
@@ -100,11 +80,6 @@ class OrdersTable
                             shouldOpenInNewTab: true
                         )
                         ->visible(fn (Order $record): bool => filled($record->stripe_payment_intent_id) || filled($record->stripe_session_id)),
-                ]),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
                 ]),
             ]);
     }

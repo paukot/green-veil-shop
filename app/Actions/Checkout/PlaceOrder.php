@@ -2,6 +2,7 @@
 
 namespace App\Actions\Checkout;
 
+use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\DeliveryOption;
@@ -21,6 +22,7 @@ class PlaceOrder
 {
     public function __construct(
         protected CartService $cartService,
+        protected TransitionOrder $transitionOrder,
     ) {}
 
     /**
@@ -125,6 +127,8 @@ class PlaceOrder
             if ($request->hasSession()) {
                 $request->session()->forget(CartService::PROMOTION_SESSION_KEY);
             }
+
+            $this->transitionOrder->recordPlacement($order, $data->user);
 
             return $order;
         });

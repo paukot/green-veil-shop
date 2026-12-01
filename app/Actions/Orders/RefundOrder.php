@@ -2,11 +2,8 @@
 
 namespace App\Actions\Orders;
 
-use App\Actions\Checkout\ReleaseOrderReservations;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Payments\DTOs\RefundResult;
 use App\Payments\PaymentManager;
 use App\Support\Money;
@@ -16,7 +13,7 @@ class RefundOrder
 {
     public function __construct(
         protected PaymentManager $paymentManager,
-        protected ReleaseOrderReservations $releaseOrderReservations,
+        protected RecordRefund $recordRefund,
     ) {}
 
     /**
@@ -25,14 +22,23 @@ class RefundOrder
      * The order row stays locked for the gateway call, so a double-submitted refund waits and
      * then sees the reduced balance instead of refunding twice.
      */
-    public function execute(Order $order, Money $amount, string $reason = 'requested_by_customer', bool $restock = false): RefundResult
-    {
-        return DB::transaction(function () use ($order, $amount, $reason, $restock): RefundResult {
+    public function execute(
+        Order $order,
+        Money $amount,
+        string $reason = 'requested_by_customer',
+        bool $restock = false,
+        ?AdminUser $admin = null,
+    ): RefundResult {
+        return DB::transaction(function () use ($order, $amount, $reason, $restock, $admin): RefundResult {
             /** @var Order|null $lockedOrder */
             $lockedOrder = Order::query()->with('paymentOption')->whereKey($order->id)->lockForUpdate()->first();
 
             if (! $lockedOrder) {
                 return RefundResult::failed('The order no longer exists.');
+            }
+
+            if (! $lockedOrder->payment_status->isCaptured()) {
+                return RefundResult::failed('Only a paid order can be refunded.');
             }
 
             $refundable = $lockedOrder->refundableAmount();
@@ -41,28 +47,22 @@ class RefundOrder
                 return RefundResult::failed('The refund amount must be between '.Money::ofCents(1, $refundable->currency)->format().' and the remaining '.$refundable->format().'.');
             }
 
-            $driver = $lockedOrder->paymentOption->driver ?? ($lockedOrder->stripe_payment_intent_id ? 'stripe' : 'offline');
-            $result = $this->paymentManager->gateway($driver)->refund($lockedOrder, $amount->toStripeAmount(), $reason);
+            $result = $this->paymentManager->gatewayFor($lockedOrder)->refund($lockedOrder, $amount, $reason);
 
             if (! $result->successful) {
                 return $result;
             }
 
-            $refunded = $lockedOrder->refunded->add($amount);
-            $isFullRefund = $refunded->greaterThanOrEqual($lockedOrder->total);
-            $paymentStatus = $isFullRefund ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded;
+            $this->recordRefund->execute(
+                $lockedOrder,
+                $amount,
+                $reason,
+                providerRefundId: $result->refundId,
+                restock: $restock,
+                admin: $admin,
+            );
 
-            $lockedOrder->update([
-                'refunded_cents' => $refunded->cents,
-                'payment_status' => $paymentStatus,
-                'status' => $isFullRefund ? OrderStatus::Refunded : $lockedOrder->status,
-            ]);
-
-            Payment::query()->where('order_id', $lockedOrder->id)->update(['status' => $paymentStatus]);
-
-            if ($restock) {
-                $this->releaseOrderReservations->execute($lockedOrder);
-            }
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
 
             return $result;
         });

@@ -5,7 +5,7 @@ namespace App\Payments\Contracts;
 use App\Models\Order;
 use App\Payments\DTOs\CheckoutResult;
 use App\Payments\DTOs\RefundResult;
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Money;
 
 interface PaymentGateway
 {
@@ -15,7 +15,14 @@ interface PaymentGateway
     public function createCheckout(Order $order): CheckoutResult;
 
     /**
-     * Process a refund for a payment.
+     * Close the order's open checkout so it can no longer be paid.
+     *
+     * @return bool False when the checkout was already completed, so the order must not be expired.
      */
-    public function refund(Model $payment, ?int $amountInCents = null, ?string $reason = null): RefundResult;
+    public function expireCheckout(Order $order): bool;
+
+    /**
+     * Give back part or all of the money captured for an order.
+     */
+    public function refund(Order $order, Money $amount, ?string $reason = null): RefundResult;
 }

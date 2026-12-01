@@ -7,6 +7,7 @@ use App\Actions\Checkout\RecordPaymentSession;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\OrderStatusTransitionResource;
 use App\Models\Order;
 use App\Payments\PaymentManager;
 use App\Services\CartService;
@@ -35,7 +36,7 @@ class CheckoutResultController extends Controller
 
         $order = Order::query()
             ->where('public_id', $publicId)
-            ->with(['items', 'deliveryOption', 'paymentOption', 'payments'])
+            ->with(['items', 'deliveryOption', 'paymentOption'])
             ->first();
 
         if (! $order) {
@@ -49,6 +50,7 @@ class CheckoutResultController extends Controller
 
         return Inertia::render('Checkout/Success', [
             'order' => OrderResource::make($order),
+            'timeline' => fn () => OrderStatusTransitionResource::collection($order->transitions()->get()),
         ]);
     }
 
@@ -94,7 +96,7 @@ class CheckoutResultController extends Controller
             ]);
         }
 
-        $driver = $order->paymentOption->driver ?? 'stripe';
+        $driver = $order->paymentDriver();
         $gateway = $paymentManager->gateway($driver);
         $result = $gateway->createCheckout($order);
 

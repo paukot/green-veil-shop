@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Payments\Stripe\StripeGateway;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
@@ -218,7 +219,7 @@ test('processes full refund via Stripe refunds API', function () {
         ]);
 
     $gateway = new StripeGateway($mockClient);
-    $result = $gateway->refund($order, 8500, 'requested_by_customer');
+    $result = $gateway->refund($order, Money::ofCents(8500), 'requested_by_customer');
 
     expect($result->successful)->toBeTrue();
     expect($result->refundId)->toBe('re_test_full_refund_999');
@@ -246,7 +247,7 @@ test('processes partial refund with specific amount via Stripe refunds API', fun
         ]);
 
     $gateway = new StripeGateway($mockClient);
-    $result = $gateway->refund($order, 2500, 'duplicate');
+    $result = $gateway->refund($order, Money::ofCents(2500), 'duplicate');
 
     expect($result->successful)->toBeTrue();
     expect($result->refundId)->toBe('re_test_partial_refund_888');
@@ -266,7 +267,7 @@ test('returns failed refund result when Stripe API throws an exception', functio
         ->andThrow(InvalidRequestException::factory('This payment has already been refunded.'));
 
     $gateway = new StripeGateway($mockClient);
-    $result = $gateway->refund($order, 1000);
+    $result = $gateway->refund($order, Money::ofCents(1000));
 
     expect($result->successful)->toBeFalse();
     expect($result->errorMessage)->toContain('This payment has already been refunded.');

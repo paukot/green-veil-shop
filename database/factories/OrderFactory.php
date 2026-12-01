@@ -31,7 +31,7 @@ class OrderFactory extends Factory
             'delivery_option_id' => DeliveryOption::factory(),
             'payment_option_id' => PaymentOption::factory(),
             'promotion_id' => null,
-            'status' => OrderStatus::Pending,
+            'status' => OrderStatus::PendingPayment,
             'payment_status' => PaymentStatus::Unpaid,
             'stripe_session_id' => null,
             'stripe_payment_intent_id' => null,
@@ -65,6 +65,21 @@ class OrderFactory extends Factory
         ];
     }
 
+    /**
+     * Start each order's history with a placement row in its current state, the way PlaceOrder
+     * does, without dispatching events.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Order $order): void {
+            $order->transitions()->create([
+                'to_status' => $order->status,
+                'to_payment_status' => $order->payment_status,
+                'created_at' => $order->placed_at ?? now(),
+            ]);
+        });
+    }
+
     public function guest(): static
     {
         return $this->state(fn () => [
@@ -85,14 +100,6 @@ class OrderFactory extends Factory
     {
         return $this->state(fn () => [
             'status' => $status,
-        ]);
-    }
-
-    public function pending(): static
-    {
-        return $this->state(fn () => [
-            'status' => OrderStatus::Pending,
-            'payment_status' => PaymentStatus::Unpaid,
         ]);
     }
 
@@ -152,7 +159,7 @@ class OrderFactory extends Factory
     public function failed(): static
     {
         return $this->state(fn () => [
-            'status' => OrderStatus::Pending,
+            'status' => OrderStatus::PendingPayment,
             'payment_status' => PaymentStatus::Failed,
         ]);
     }

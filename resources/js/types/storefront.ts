@@ -54,6 +54,8 @@ export type SharedProps = {
     };
     cart: CartSummary;
     favourites: number[];
+    /** Null for guests. */
+    notifications: { unread_count: number } | null;
     flash: FlashMessages;
     [key: string]: unknown;
 };
@@ -566,9 +568,46 @@ export type AccountOrdersPageProps = {
     orders: PaginatedData<AccountOrderListItem>;
 };
 
+/** One recorded change in an order's lifecycle, oldest first. */
+export type OrderTimelineEntry = {
+    id: number;
+    headline: string;
+    status: string;
+    payment_status: string;
+    occurred_at: string;
+};
+
+export type OrderRefundData = {
+    id: number;
+    amount: Money;
+    created_at: string | null;
+};
+
 export type AccountOrderDetailProps = {
     order: OrderDetailData;
     items: OrderItemData[];
     deliveryOption?: OrderDetailData['deliveryOption'];
     paymentOption?: OrderDetailData['paymentOption'];
+    timeline: OrderTimelineEntry[];
+    refunds: OrderRefundData[];
+};
+
+export type CustomerNotification = {
+    id: string;
+    kind: string | null;
+    title: string;
+    body: string;
+    order_number: string | null;
+    read: boolean;
+    created_at: string | null;
+};
+
+export type AccountNotificationsPageProps = {
+    inbox: {
+        data: CustomerNotification[];
+        current_page: number;
+        last_page: number;
+        total: number;
+        links: PaginationLink[];
+    };
 };

@@ -9,6 +9,7 @@ use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,6 +56,10 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property-read Collection<int, OrderStatusTransition> $transitions
+ * @property-read Collection<int, Refund> $refunds
+ * @property-read Collection<int, Payment> $payments
+ * @property-read User|null $user
  */
 #[Fillable([
     'public_id', 'number', 'user_id', 'delivery_option_id', 'payment_option_id', 'promotion_id',
@@ -150,10 +155,43 @@ class Order extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** @return HasMany<OrderStatusTransition, $this> */
+    public function transitions(): HasMany
+    {
+        return $this->hasMany(OrderStatusTransition::class)->orderBy('id');
+    }
+
+    /** @return HasMany<Refund, $this> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class)->orderBy('id');
+    }
+
     /** @return HasMany<StripeEvent, $this> */
     public function stripeEvents(): HasMany
     {
         return $this->hasMany(StripeEvent::class)->orderBy('created_at', 'asc');
+    }
+
+    /**
+     * Whether the order can still be cancelled: not yet shipped and no money captured.
+     * A paid order is closed with a refund instead.
+     */
+    public function isCancellable(): bool
+    {
+        return $this->status->canTransitionTo(OrderStatus::Cancelled)
+            && ! $this->payment_status->isCaptured();
+    }
+
+    /**
+     * The payment driver for this order: its payment option's, or Stripe, the default gateway,
+     * when the option has since been deleted.
+     */
+    public function paymentDriver(): string
+    {
+        $this->loadMissing('paymentOption');
+
+        return $this->paymentOption->driver ?? 'stripe';
     }
 
     /** The amount that can still be refunded. */

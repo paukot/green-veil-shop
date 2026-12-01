@@ -35,14 +35,17 @@ class OrderForm
                                         TextInput::make('number')
                                             ->label('Order Number')
                                             ->disabled(),
+                                        // Read-only: statuses change through the header actions, which
+                                        // check the move is allowed and record it in the history.
                                         Select::make('status')
                                             ->label('Order Status')
                                             ->options(OrderStatus::class)
-                                            ->required(),
+                                            ->disabled()
+                                            ->helperText('Change it with the actions at the top of the page.'),
                                         Select::make('payment_status')
                                             ->label('Payment Status')
                                             ->options(PaymentStatus::class)
-                                            ->required(),
+                                            ->disabled(),
                                         TextInput::make('currency')
                                             ->label('Currency')
                                             ->disabled(),
@@ -90,7 +93,7 @@ class OrderForm
                                                     return '—';
                                                 }
 
-                                                $driver = $record->paymentOption->driver ?? 'stripe';
+                                                $driver = $record->paymentDriver();
                                                 if ($driver !== 'stripe') {
                                                     return strtoupper($driver).' - '.$record->payment_status->label();
                                                 }

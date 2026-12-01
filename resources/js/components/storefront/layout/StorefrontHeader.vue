@@ -11,10 +11,12 @@ import { index as productsIndex } from '@/routes/products';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import { index as favouritesIndex } from '@/routes/favourites';
 import { profile, rituals as accountRituals } from '@/routes/account';
+import { index as notificationsIndex } from '@/routes/account/notifications';
 
 import { useCart } from '@/composables/useCart';
 import { useFavourites } from '@/composables/useFavourites';
 import {
+    BellIcon,
     ChevronDownIcon,
     HeartIcon,
     LogOutIcon,
@@ -47,6 +49,9 @@ const favourites = useFavourites();
 const user = computed(() => page.props.auth?.user);
 const navigation = computed(() => page.props.navigation || []);
 const cartCount = computed(() => cart.badgeCount(page.props.cart?.count));
+const unreadNotifications = computed(
+    () => page.props.notifications?.unread_count ?? 0,
+);
 // Server props only until the favourites store has loaded them; afterwards it is the truth.
 const favouritesCount = computed(() =>
     favourites.isInitialized.value
@@ -176,6 +181,20 @@ const isFavouritesPage = computed(
                     "
                 >
                     <HeartIcon class="size-6" aria-hidden="true" />
+                </IconButton>
+
+                <IconButton
+                    v-if="user"
+                    :label="
+                        unreadNotifications > 0
+                            ? `Notifications, ${unreadNotifications} unread`
+                            : 'Notifications'
+                    "
+                    :href="notificationsIndex.url()"
+                    :badge="unreadNotifications || undefined"
+                    class="hidden sm:inline-flex"
+                >
+                    <BellIcon class="size-6" aria-hidden="true" />
                 </IconButton>
 
                 <IconButton

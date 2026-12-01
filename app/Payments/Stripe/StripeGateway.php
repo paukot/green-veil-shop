@@ -6,7 +6,7 @@ use App\Models\Order;
 use App\Payments\Contracts\PaymentGateway;
 use App\Payments\DTOs\CheckoutResult;
 use App\Payments\DTOs\RefundResult;
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Money;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
 use Stripe\StripeClient;
@@ -135,52 +135,69 @@ class StripeGateway implements PaymentGateway
         }
     }
 
-    public function refund(Model $payment, ?int $amountInCents = null, ?string $reason = null): RefundResult
+    public function expireCheckout(Order $order): bool
+    {
+        if (empty($order->stripe_session_id)) {
+            return true;
+        }
+
+        try {
+            $this->client->checkout->sessions->expire($order->stripe_session_id);
+
+            return true;
+        } catch (ApiErrorException $e) {
+            // Stripe refuses to expire a session that is no longer open. Ask which way it closed:
+            // a completed one means a payment is on its way through the webhook.
+            try {
+                $session = $this->client->checkout->sessions->retrieve($order->stripe_session_id);
+
+                return $session->status === 'expired';
+            } catch (Throwable $retrieveError) {
+                Log::warning("Could not expire or inspect Stripe session for order {$order->number}: {$retrieveError->getMessage()}", [
+                    'order_id' => $order->id,
+                    'expire_error' => $e->getMessage(),
+                ]);
+
+                return false;
+            }
+        }
+    }
+
+    public function refund(Order $order, Money $amount, ?string $reason = null): RefundResult
     {
         try {
-            $order = $payment instanceof Order ? $payment : ($payment->order ?? null);
-            $paymentIntentId = $order->stripe_payment_intent_id
-                ?? ($payment->stripe_payment_intent_id ?? null);
-            $chargeId = $order?->stripe_charge_id;
-
             $params = [];
-            if ($paymentIntentId) {
-                $params['payment_intent'] = $paymentIntentId;
-            } elseif ($chargeId) {
-                $params['charge'] = $chargeId;
+            if ($order->stripe_payment_intent_id) {
+                $params['payment_intent'] = $order->stripe_payment_intent_id;
+            } elseif ($order->stripe_charge_id) {
+                $params['charge'] = $order->stripe_charge_id;
             } else {
                 return RefundResult::failed('No Stripe payment intent or charge ID found to refund.');
             }
 
-            if ($amountInCents !== null) {
-                $params['amount'] = $amountInCents;
-            }
+            $params['amount'] = $amount->toStripeAmount();
 
             if ($reason && in_array($reason, ['duplicate', 'fraudulent', 'requested_by_customer'], true)) {
                 $params['reason'] = $reason;
             }
 
-            if ($order) {
-                $params['metadata'] = [
-                    'order_id' => (string) $order->id,
-                    'public_id' => (string) $order->public_id,
-                    'order_number' => (string) $order->number,
-                ];
-            }
+            $params['metadata'] = [
+                'order_id' => (string) $order->id,
+                'public_id' => (string) $order->public_id,
+                'order_number' => (string) $order->number,
+            ];
 
             // Keyed on the balance already refunded, so a retried request for the same refund
             // is de-duplicated by Stripe while the next, separate refund gets a new key.
-            $options = $order
-                ? ['idempotency_key' => "refund_{$order->public_id}_".$order->refunded_cents.'_'.($amountInCents ?? 'full')]
-                : [];
+            $options = ['idempotency_key' => "refund_{$order->public_id}_{$order->refunded_cents}_{$amount->cents}"];
 
             $refund = $this->client->refunds->create($params, $options);
 
             return RefundResult::success($refund->id);
         } catch (ApiErrorException $e) {
             Log::error('Stripe refund failed: '.$e->getMessage(), [
-                'payment_id' => $payment->getKey(),
-                'amount_cents' => $amountInCents,
+                'order_id' => $order->id,
+                'amount_cents' => $amount->cents,
             ]);
 
             return RefundResult::failed($e->getMessage());

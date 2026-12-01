@@ -448,6 +448,46 @@ describe('Stripe Webhook', function () {
         });
     });
 
+    describe('Refunds', function () {
+        it('records a refund issued from the Stripe dashboard', function () {
+            $order = Order::factory()->paid()->create(['total_cents' => 5000, 'stripe_payment_intent_id' => 'pi_dashboard']);
+
+            deliverStripeEvent('evt_dashboard_refund', 'charge.refunded', [
+                'id' => 'ch_dashboard',
+                'object' => 'charge',
+                'payment_intent' => 'pi_dashboard',
+                'amount' => 5000,
+                'amount_refunded' => 1500,
+                'refunds' => ['data' => [['id' => 're_dashboard_1', 'reason' => 'requested_by_customer']]],
+            ])->assertOk();
+
+            $order->refresh();
+            expect($order->refunded_cents)->toBe(1500);
+            expect($order->payment_status)->toBe(PaymentStatus::PartiallyRefunded);
+            expect($order->refunds()->sole())
+                ->amount_cents->toBe(1500)
+                ->provider_refund_id->toBe('re_dashboard_1')
+                ->admin_user_id->toBeNull();
+        });
+
+        it('does not record an admin refund twice when Stripe confirms it', function () {
+            $order = Order::factory()->paid()->create(['total_cents' => 5000, 'refunded_cents' => 1500, 'stripe_payment_intent_id' => 'pi_admin']);
+            $order->refunds()->create(['amount_cents' => 1500, 'currency' => 'EUR', 'provider_refund_id' => 're_admin_1']);
+
+            deliverStripeEvent('evt_admin_refund', 'charge.refunded', [
+                'id' => 'ch_admin',
+                'object' => 'charge',
+                'payment_intent' => 'pi_admin',
+                'amount' => 5000,
+                'amount_refunded' => 1500,
+                'refunds' => ['data' => [['id' => 're_admin_1']]],
+            ])->assertOk();
+
+            expect($order->refunds()->count())->toBe(1);
+            expect($order->fresh()->refunded_cents)->toBe(1500);
+        });
+    });
+
     describe('Payment guards', function () {
         it('records a payment that arrives after release without moving the order to processing', function () {
             $order = Order::factory()->cancelled()->reservationsReleased()->create(['payment_status' => PaymentStatus::Expired, 'total_cents' => 5000, 'currency' => 'EUR']);

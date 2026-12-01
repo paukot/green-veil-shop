@@ -5,6 +5,7 @@ import AccountLayout from '@/layouts/AccountLayout.vue';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
+import OrderHistory from '@/components/storefront/OrderHistory.vue';
 import { useCart } from '@/composables/useCart';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { AccountOrderDetailProps } from '@/types/storefront';
@@ -168,8 +169,7 @@ function handlePrint() {
         <OrderTrackingStepper
             :status="order.status"
             :payment-status="order.payment_status"
-            :placed-at="order.placed_at"
-            :paid-at="order.paid_at"
+            :timeline="timeline"
         />
 
         <div
@@ -329,5 +329,7 @@ function handlePrint() {
                 </div>
             </Card>
         </div>
+
+        <OrderHistory :timeline="timeline" :refunds="refunds" />
     </div>
 </template>

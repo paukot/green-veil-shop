@@ -47,6 +47,39 @@ class Payment extends Model
         ];
     }
 
+    /**
+     * Create or update the row for one payment attempt.
+     *
+     * A Stripe attempt is one Checkout Session, so a retried checkout gets a row of its own
+     * instead of overwriting the first. Without a session id (offline payments, or an event that
+     * names none) the latest attempt for the gateway is updated. The amount and currency always
+     * come from the order.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function recordAttempt(Order $order, string $driver, array $attributes = [], ?string $sessionId = null): self
+    {
+        $sessionId ??= $driver === 'stripe' ? $order->stripe_session_id : null;
+        $values = [...$attributes, 'amount_cents' => $order->total_cents, 'currency' => $order->currency];
+
+        if ($sessionId !== null) {
+            return static::query()->updateOrCreate(
+                ['order_id' => $order->id, 'driver' => $driver, 'stripe_session_id' => $sessionId],
+                $values,
+            );
+        }
+
+        $latest = static::query()->where('order_id', $order->id)->where('driver', $driver)->latest('id')->first();
+
+        if ($latest) {
+            $latest->update($values);
+
+            return $latest;
+        }
+
+        return static::query()->create(['order_id' => $order->id, 'driver' => $driver, ...$values]);
+    }
+
     /** @return BelongsTo<Order, $this> */
     public function order(): BelongsTo
     {

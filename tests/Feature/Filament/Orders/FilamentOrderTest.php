@@ -68,6 +68,47 @@ test('admin can mark order as shipped and delivered via filament action', functi
         ->callAction('markDelivered');
 
     expect($order->fresh()->status)->toBe(OrderStatus::Delivered);
+
+    $history = $order->transitions()->get();
+    expect($history->last()->actor?->is($admin))->toBeTrue();
+    expect($history->pluck('to_status')->all())->toBe([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered]);
+});
+
+test('cancel is not offered for a paid order, which is refunded instead', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create();
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->assertActionHidden('cancelOrder')
+        ->assertActionVisible('refund');
+});
+
+test('saving the order form cannot change its status around the lifecycle rules', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create();
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->fillForm(['status' => OrderStatus::Delivered->value])
+        ->call('save');
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Processing);
+});
+
+test('staff confirm a bank transfer from the order page', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->pendingPayment()->create([
+        'payment_option_id' => PaymentOption::factory()->bankTransfer()->create()->id,
+    ]);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->callAction('confirmOfflinePayment');
+
+    $order->refresh();
+    expect($order->payment_status)->toBe(PaymentStatus::Paid);
+    expect($order->status)->toBe(OrderStatus::Processing);
 });
 
 test('admin can cancel order in filament and reserved stock is released to inventory', function () {

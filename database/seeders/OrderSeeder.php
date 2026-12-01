@@ -92,6 +92,7 @@ class OrderSeeder extends Seeder
         $orderItemsBatch = [];
         $paymentsBatch = [];
         $stripeEventsBatch = [];
+        $transitionsBatch = [];
 
         for ($i = 1; $i <= $orderCount; $i++) {
             // First order is the deterministic demo order for consistency
@@ -159,7 +160,7 @@ class OrderSeeder extends Seeder
             } else {
                 $statusPick = $i % 100;
                 if ($statusPick < 55) {
-                    $status = OrderStatus::Completed;
+                    $status = OrderStatus::Delivered;
                     $paymentStatus = PaymentStatus::Paid;
                 } elseif ($statusPick < 75) {
                     $status = OrderStatus::Processing;
@@ -258,6 +259,8 @@ class OrderSeeder extends Seeder
                 $item['order_id'] = $orderId;
                 $orderItemsBatch[] = $item;
             }
+
+            array_push($transitionsBatch, ...self::historyFor($orderId, $status, $paymentStatus, $placedAt, $paidAt, $paymentOption->driver ?? 'stripe'));
 
             // Payment record
             $paymentsBatch[] = [
@@ -474,5 +477,58 @@ class OrderSeeder extends Seeder
         foreach (array_chunk($stripeEventsBatch, 500) as $chunk) {
             DB::table('stripe_events')->insert($chunk);
         }
+
+        foreach (array_chunk($transitionsBatch, 500) as $chunk) {
+            DB::table('order_status_transitions')->insert($chunk);
+        }
+    }
+
+    /**
+     * The status history a real order would have collected on its way to the seeded state.
+     * Later steps are spread over the following days, never past now.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function historyFor(int $orderId, OrderStatus $status, PaymentStatus $paymentStatus, Carbon $placedAt, ?Carbon $paidAt, string $driver): array
+    {
+        $row = fn (?OrderStatus $fromStatus, OrderStatus $toStatus, ?PaymentStatus $fromPayment, PaymentStatus $toPayment, Carbon $at, ?string $note = null): array => [
+            'order_id' => $orderId,
+            'from_status' => $fromStatus?->value,
+            'to_status' => $toStatus->value,
+            'from_payment_status' => $fromPayment?->value,
+            'to_payment_status' => $toPayment->value,
+            'actor_type' => null,
+            'actor_id' => null,
+            'note' => $note,
+            'created_at' => $at->copy()->min(now())->format('Y-m-d H:i:s'),
+        ];
+
+        $history = [$row(null, OrderStatus::PendingPayment, null, PaymentStatus::Unpaid, $placedAt)];
+
+        if ($status === OrderStatus::Cancelled) {
+            $history[] = $row(OrderStatus::PendingPayment, OrderStatus::Cancelled, PaymentStatus::Unpaid, $paymentStatus, $placedAt->copy()->addMinutes(20), 'Card was declined.');
+
+            return $history;
+        }
+
+        if ($paymentStatus !== PaymentStatus::Paid || $paidAt === null) {
+            return $history;
+        }
+
+        $history[] = $row(OrderStatus::PendingPayment, OrderStatus::Processing, PaymentStatus::Unpaid, PaymentStatus::Paid, $paidAt, match ($driver) {
+            'stripe' => 'Payment confirmed by Stripe.',
+            'cod' => 'Cash collected on delivery.',
+            default => 'Bank transfer received.',
+        });
+
+        if (in_array($status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {
+            $history[] = $row(OrderStatus::Processing, OrderStatus::Shipped, PaymentStatus::Paid, PaymentStatus::Paid, $paidAt->copy()->addDay());
+        }
+
+        if ($status === OrderStatus::Delivered) {
+            $history[] = $row(OrderStatus::Shipped, OrderStatus::Delivered, PaymentStatus::Paid, PaymentStatus::Paid, $paidAt->copy()->addDays(3));
+        }
+
+        return $history;
     }
 }

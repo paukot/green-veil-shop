@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Checkout\MarkOrderPaymentFailed;
 use App\Actions\Checkout\PlaceOrder;
 use App\Actions\Checkout\RecordPaymentSession;
-use App\Actions\Checkout\ReleaseOrderReservations;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Http\Requests\Checkout\CheckoutRequest;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
@@ -63,7 +61,7 @@ class CheckoutController extends Controller
         CheckoutRequest $request,
         PlaceOrder $placeOrder,
         PaymentManager $paymentManager,
-        ReleaseOrderReservations $releaseOrderReservations,
+        MarkOrderPaymentFailed $markOrderPaymentFailed,
         RecordPaymentSession $recordPaymentSession,
         GuestOrderSession $guestOrderSession,
     ): SymfonyResponse {
@@ -71,17 +69,12 @@ class CheckoutController extends Controller
         $order = $placeOrder->execute($request, $checkoutData);
         $guestOrderSession->remember($order);
 
-        $driver = $order->paymentOption->driver ?? 'stripe';
+        $driver = $order->paymentDriver();
         $gateway = $paymentManager->gateway($driver);
         $result = $gateway->createCheckout($order);
 
         if (! $result->successful) {
-            $order->update([
-                'status' => OrderStatus::Cancelled,
-                'payment_status' => PaymentStatus::Failed,
-            ]);
-
-            $releaseOrderReservations->execute($order);
+            $markOrderPaymentFailed->execute($order, $result->errorMessage ?? 'The payment provider could not start the checkout.');
 
             if ($order->promotion_id !== null) {
                 $request->session()->put(CartService::PROMOTION_SESSION_KEY, $order->promotion_id);

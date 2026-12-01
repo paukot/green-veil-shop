@@ -33,6 +33,8 @@ class AdminPanelProvider extends PanelProvider
             ->authPasswordBroker('admin_users')
             ->login()
             ->profile(page: EditProfile::class, isSimple: false)
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('60s')
             ->multiFactorAuthentication([
                 AppAuthentication::make(),
             ])

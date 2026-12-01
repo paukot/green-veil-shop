@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    BellIcon,
     FileTextIcon,
     HeartIcon,
     LogOutIcon,
@@ -15,6 +16,7 @@ import { logout } from '@/routes';
 import { profile, rituals } from '@/routes/account';
 import { index as addressesIndex } from '@/routes/account/addresses';
 import { index as ordersIndex } from '@/routes/account/orders';
+import { index as notificationsIndex } from '@/routes/account/notifications';
 import { index as favouritesIndex } from '@/routes/favourites';
 import { cn } from '@/lib/utils';
 
@@ -39,6 +41,13 @@ const navigation = computed(() => [
         href: ordersIndex.url(),
         icon: FileTextIcon,
         active: page.url.startsWith(ordersIndex.url()),
+    },
+    {
+        label: 'Notifications',
+        href: notificationsIndex.url(),
+        icon: BellIcon,
+        active: page.url.startsWith(notificationsIndex.url()),
+        badge: page.props.notifications?.unread_count || null,
     },
     {
         label: 'Saved',
@@ -96,6 +105,13 @@ const navigation = computed(() => [
                                 aria-hidden="true"
                             />
                             {{ item.label }}
+                            <span
+                                v-if="'badge' in item && item.badge"
+                                class="ml-auto rounded-full bg-rose-700 px-2 py-0.5 text-xs font-semibold text-cream-50 tabular-nums"
+                            >
+                                {{ item.badge }}
+                                <span class="sr-only">unread</span>
+                            </span>
                         </Link>
                         <Link
                             :href="logout.url()"

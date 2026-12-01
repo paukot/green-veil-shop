@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\OrderItemResource;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\OrderStatusTransitionResource;
 use App\Http\Resources\PaymentOptionResource;
 use App\Http\Resources\SimpleDeliveryOptionResource;
 use App\Http\Resources\SimpleOrderResource;
 use App\Models\Order;
+use App\Models\Refund;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -36,13 +38,19 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        $order->loadMissing(['items.product', 'deliveryOption', 'paymentOption', 'payments']);
+        $order->loadMissing(['items.product', 'deliveryOption', 'paymentOption', 'transitions', 'refunds']);
 
         return Inertia::render('Account/Order', [
             'order' => OrderResource::make($order),
             'items' => OrderItemResource::collection($order->items),
             'deliveryOption' => $order->deliveryOption ? SimpleDeliveryOptionResource::make($order->deliveryOption) : null,
             'paymentOption' => $order->paymentOption ? PaymentOptionResource::make($order->paymentOption) : null,
+            'timeline' => OrderStatusTransitionResource::collection($order->transitions),
+            'refunds' => $order->refunds->map(fn (Refund $refund): array => [
+                'id' => $refund->id,
+                'amount' => $refund->amount,
+                'created_at' => $refund->created_at?->toISOString(),
+            ])->all(),
         ]);
     }
 }

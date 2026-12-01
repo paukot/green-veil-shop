@@ -104,6 +104,9 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'cart' => fn (): array => app(CartService::class)->summary($request),
+            'notifications' => fn (): ?array => $user instanceof User
+                ? ['unread_count' => $user->unreadNotifications()->count()]
+                : null,
             'favourites' => fn (): array => app(FavouriteService::class)->getFavouriteProductIds($request),
             'flash' => [
                 'success' => $request->session()->get('success'),

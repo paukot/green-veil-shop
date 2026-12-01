@@ -7,7 +7,9 @@ use App\Filament\Resources\Orders\Pages\EditOrder;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\RelationManagers\ItemsRelationManager;
 use App\Filament\Resources\Orders\RelationManagers\PaymentsRelationManager;
+use App\Filament\Resources\Orders\RelationManagers\RefundsRelationManager;
 use App\Filament\Resources\Orders\RelationManagers\StripeEventsRelationManager;
+use App\Filament\Resources\Orders\RelationManagers\TransitionsRelationManager;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\Order;
@@ -58,7 +60,9 @@ class OrderResource extends Resource
     {
         return [
             ItemsRelationManager::class,
+            TransitionsRelationManager::class,
             PaymentsRelationManager::class,
+            RefundsRelationManager::class,
             StripeEventsRelationManager::class,
         ];
     }

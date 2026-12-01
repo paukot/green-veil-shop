@@ -19,6 +19,19 @@ export function formatDate(dateString: string | null | undefined): string {
 }
 
 /**
+ * Formats an ISO timestamp as a localized date with time, e.g. "3 Nov 2026, 14:05".
+ */
+export function formatDateTime(dateString: string | null | undefined): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return new Intl.DateTimeFormat('en-IE', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+}
+
+/**
  * Normalizes an image or asset URL, prepending `/storage/` if not an absolute or full URL.
  */
 export function resolveStorageUrl(path?: string | null): string | undefined {

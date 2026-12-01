@@ -2,14 +2,12 @@
 
 namespace App\Console\Commands;
 
-use App\Actions\Checkout\ReleaseOrderReservations;
+use App\Actions\Orders\ExpireOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
-use App\Models\Payment;
+use App\Payments\PaymentManager;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class SweepStaleOrdersCommand extends Command
 {
@@ -29,7 +27,7 @@ class SweepStaleOrdersCommand extends Command
      */
     protected $description = 'Cancel stale unpaid orders and release reserved inventory back to stock';
 
-    public function handle(ReleaseOrderReservations $releaseOrderReservations): int
+    public function handle(ExpireOrder $expireOrder, PaymentManager $paymentManager): int
     {
         $minutes = max(15, (int) $this->option('minutes'));
         $stripeCutoff = now()->subMinutes($minutes);
@@ -67,37 +65,17 @@ class SweepStaleOrdersCommand extends Command
         $count = 0;
 
         foreach ($staleOrders as $order) {
-            DB::transaction(function () use ($order, $releaseOrderReservations): void {
-                /** @var Order|null $lockedOrder */
-                $lockedOrder = Order::query()->where('id', $order->id)->lockForUpdate()->first();
+            // Close the Stripe session first, so the shopper cannot pay for stock that is about
+            // to be released. A session that completed meanwhile is left for its webhook.
+            if (! $paymentManager->gatewayFor($order)->expireCheckout($order)) {
+                $this->warn("Skipped order {$order->number}: its checkout completed and is awaiting confirmation.");
 
-                if (! $lockedOrder || $lockedOrder->payment_status === PaymentStatus::Paid) {
-                    return;
-                }
+                continue;
+            }
 
-                $driver = $lockedOrder->paymentOption->driver ?? 'stripe';
-
-                $lockedOrder->update([
-                    'status' => OrderStatus::Cancelled,
-                    'payment_status' => PaymentStatus::Expired,
-                ]);
-
-                Payment::updateOrCreate(
-                    ['order_id' => $lockedOrder->id, 'driver' => $driver],
-                    [
-                        'status' => PaymentStatus::Expired,
-                        'failure_reason' => 'Automatically cancelled by stale order sweep',
-                        'amount_cents' => $lockedOrder->total_cents,
-                        'currency' => $lockedOrder->currency,
-                    ]
-                );
-
-                $releaseOrderReservations->execute($lockedOrder);
-
-                Log::info("Order {$lockedOrder->number} ({$lockedOrder->id}) cancelled by sweep-stale. Reserved inventory released.");
-            });
-
-            $count++;
+            if ($expireOrder->execute($order, 'Not paid in time; cancelled by the stale-order sweep.')) {
+                $count++;
+            }
         }
 
         $this->info("Successfully swept {$count} stale order(s) and released inventory.");
