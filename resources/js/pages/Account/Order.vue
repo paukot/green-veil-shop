@@ -8,7 +8,10 @@ import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.v
 import OrderHistory from '@/components/storefront/OrderHistory.vue';
 import { useCart } from '@/composables/useCart';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
-import type { AccountOrderDetailProps } from '@/types/storefront';
+import type {
+    AccountOrderDetailProps,
+    OrderItemData,
+} from '@/types/storefront';
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/OrderController';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
 import { invoice as invoiceDownload } from '@/routes/orders';
@@ -22,6 +25,9 @@ import {
     XIcon,
 } from '@lucide/vue';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
+import ReviewForm from '@/components/storefront/reviews/ReviewForm.vue';
+import Badge from '@/components/ui/Badge.vue';
+import Modal from '@/components/ui/Modal.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import IconButton from '@/components/ui/IconButton.vue';
@@ -31,6 +37,13 @@ defineOptions({ layout: AccountLayout });
 const props = defineProps<AccountOrderDetailProps>();
 const cart = useCart();
 const reorderSuccessMessage = ref(false);
+
+/** The line being reviewed in the modal. */
+const reviewingItem = ref<OrderItemData | null>(null);
+
+function reviewStateOf(item: OrderItemData) {
+    return item.product_id ? props.reviewStates[item.product_id] : undefined;
+}
 
 const isUnpaid = computed(
     () =>
@@ -262,9 +275,35 @@ function handlePrint() {
                             >
                         </p>
                     </div>
-                    <p class="text-sm font-semibold text-ink tabular-nums">
-                        {{ item.line_total.formatted }}
-                    </p>
+                    <div class="flex shrink-0 flex-col items-end gap-2">
+                        <p class="text-sm font-semibold text-ink tabular-nums">
+                            {{ item.line_total.formatted }}
+                        </p>
+                        <Button
+                            v-if="reviewStateOf(item) === 'can_review'"
+                            variant="outline"
+                            size="sm"
+                            class="print:hidden"
+                            @click="reviewingItem = item"
+                        >
+                            Write a review
+                            <span class="sr-only"
+                                >of {{ item.product_name }}</span
+                            >
+                        </Button>
+                        <Badge
+                            v-else-if="reviewStateOf(item) === 'pending'"
+                            tone="warning"
+                        >
+                            Review awaiting moderation
+                        </Badge>
+                        <Badge
+                            v-else-if="reviewStateOf(item) === 'approved'"
+                            tone="success"
+                        >
+                            Reviewed
+                        </Badge>
+                    </div>
                 </li>
             </ul>
             <div class="border-t border-border pt-6 sm:ml-auto sm:w-80">
@@ -353,5 +392,20 @@ function handlePrint() {
             :timeline="timeline"
             :refunds="refunds"
         />
+
+        <Modal
+            :open="reviewingItem !== null"
+            :title="`Review ${reviewingItem?.product_name ?? ''}`"
+            description="Your review is checked by our team before it appears on the product page."
+            @close="reviewingItem = null"
+        >
+            <ReviewForm
+                v-if="reviewingItem?.product_slug"
+                :product-slug="reviewingItem.product_slug"
+                :product-name="reviewingItem.product_name"
+                @submitted="reviewingItem = null"
+                @cancel="reviewingItem = null"
+            />
+        </Modal>
     </div>
 </template>

@@ -76,6 +76,7 @@ const maxPrice = ref<string>(
         : '',
 );
 const inStock = ref<boolean>(Boolean(props.filters.in_stock));
+const highlyRated = ref<boolean>(Number(props.filters.min_rating) >= 4);
 const selectedSort = ref<string>(props.filters.sort || 'featured');
 const searchQuery = ref<string>(props.filters.q || '');
 
@@ -129,6 +130,7 @@ watch(
                 ? String(newFilters.max_price)
                 : '';
         inStock.value = Boolean(newFilters.in_stock);
+        highlyRated.value = Number(newFilters.min_rating) >= 4;
         selectedSort.value = newFilters.sort || 'featured';
         searchQuery.value = newFilters.q || '';
 
@@ -253,6 +255,14 @@ function applyFilters(overrides: Partial<CatalogFilters> = {}) {
         overrides.in_stock !== undefined ? overrides.in_stock : inStock.value;
     if (stock) params.in_stock = true;
 
+    const minRating =
+        overrides.min_rating !== undefined
+            ? overrides.min_rating
+            : highlyRated.value
+              ? 4
+              : null;
+    if (minRating) params.min_rating = minRating;
+
     const sort =
         overrides.sort !== undefined ? overrides.sort : selectedSort.value;
     if (sort && sort !== 'featured') params.sort = sort;
@@ -270,6 +280,7 @@ function clearAllFilters() {
     minPrice.value = '';
     maxPrice.value = '';
     inStock.value = false;
+    highlyRated.value = false;
     selectedSort.value = 'featured';
     searchQuery.value = '';
     selectedBrands.value = [];
@@ -302,6 +313,7 @@ const totalActiveFilters = computed(() => {
     if (selectedCategory.value) count++;
     if (minPrice.value || maxPrice.value) count++;
     if (inStock.value) count++;
+    if (highlyRated.value) count++;
     if (selectedSort.value && selectedSort.value !== 'featured') count++;
     if (searchQuery.value) count++;
     count += selectedBrands.value.length;
@@ -363,6 +375,7 @@ const totalActiveFilters = computed(() => {
             >
                 <option value="featured">Featured</option>
                 <option value="newest">Newest</option>
+                <option value="top_rated">Top rated</option>
                 <option value="price_asc">Price: low to high</option>
                 <option value="price_desc">Price: high to low</option>
                 <option value="name_asc">Name: A to Z</option>
@@ -563,6 +576,12 @@ const totalActiveFilters = computed(() => {
                 :id="`${idPrefix}-filter-in-stock`"
                 v-model="inStock"
                 label="In stock only"
+            />
+            <CheckboxField
+                :id="`${idPrefix}-filter-highly-rated`"
+                v-model="highlyRated"
+                label="Rated 4★ & up"
+                wrapper-class="mt-3"
             />
         </div>
 

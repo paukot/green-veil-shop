@@ -7,6 +7,7 @@ use App\Enums\CacheTag;
 use App\Http\Requests\CatalogFilterRequest;
 use App\Http\Requests\SearchProductsRequest;
 use App\Http\Resources\ProductResource;
+use App\Http\Resources\ReviewResource;
 use App\Http\Resources\SimpleCategoryResource;
 use App\Http\Resources\SimpleProductResource;
 use App\Models\Category;
@@ -14,7 +15,9 @@ use App\Models\Product;
 use App\Services\BreadcrumbService;
 use App\Services\Cache\AppCache;
 use App\Services\ProductCatalogService;
+use App\Services\ReviewEligibility;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,9 +27,12 @@ class ProductController extends Controller
 
     const int DEFAULT_FEATURED_PAGINATION = 4;
 
+    const int REVIEWS_PER_PAGE = 5;
+
     public function __construct(
         protected ProductCatalogService $catalogService,
         protected BreadcrumbService $breadcrumbService,
+        protected ReviewEligibility $reviewEligibility,
     ) {}
 
     public function index(CatalogFilterRequest $request): Response
@@ -62,7 +68,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show(Product $product): Response
+    public function show(Request $request, Product $product): Response
     {
         abort_unless($product->is_active, 404);
 
@@ -92,6 +98,17 @@ class ProductController extends Controller
                     ->get()
             )->resolve()),
             'breadcrumbs' => $this->breadcrumbService->getProductBreadcrumbs($product),
+            // Newest first, five at a time; "Show more" appends the next page.
+            'reviews' => Inertia::scroll(fn () => ReviewResource::collection(
+                $product->reviews()
+                    ->approved()
+                    ->with(['user:id,name', 'orderItem:id,variant_name'])
+                    ->latest()
+                    ->latest('id')
+                    ->paginate(self::REVIEWS_PER_PAGE, pageName: 'reviews_page')
+            )),
+            'reviewSummary' => fn (): array => $this->reviewSummary($product),
+            'reviewState' => fn (): array => $this->reviewEligibility->stateFor($request->user('web'), $product),
         ]);
     }
 
@@ -123,5 +140,31 @@ class ProductController extends Controller
             'categories' => SimpleCategoryResource::collection($categories)->resolve(),
             'total_matches' => $totalMatches,
         ]);
+    }
+
+    /**
+     * The rating headline and how many approved reviews gave each star count.
+     *
+     * @return array{average: float|null, count: int, histogram: array<int, int>}
+     */
+    private function reviewSummary(Product $product): array
+    {
+        $counts = $product->reviews()
+            ->approved()
+            ->toBase()
+            ->selectRaw('rating, COUNT(*) as aggregate')
+            ->groupBy('rating')
+            ->pluck('aggregate', 'rating');
+
+        $histogram = [];
+        foreach (range(5, 1) as $stars) {
+            $histogram[$stars] = (int) ($counts[$stars] ?? 0);
+        }
+
+        return [
+            'average' => $product->rating_avg,
+            'count' => $product->rating_count,
+            'histogram' => $histogram,
+        ];
     }
 }

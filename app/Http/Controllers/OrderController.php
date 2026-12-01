@@ -10,6 +10,7 @@ use App\Http\Resources\SimpleDeliveryOptionResource;
 use App\Http\Resources\SimpleOrderResource;
 use App\Models\Order;
 use App\Models\Refund;
+use App\Services\ReviewEligibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -34,7 +35,7 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(Order $order): Response
+    public function show(Order $order, ReviewEligibility $reviewEligibility): Response
     {
         Gate::authorize('view', $order);
 
@@ -52,6 +53,8 @@ class OrderController extends Controller
                 'amount' => $refund->amount,
                 'created_at' => $refund->created_at?->toISOString(),
             ])->all(),
+            // Keyed by product id; empty until the order is delivered.
+            'reviewStates' => (object) $reviewEligibility->statesForOrder($order),
         ]);
     }
 }

@@ -38,7 +38,7 @@ class NotificationController extends Controller
         ]);
     }
 
-    /** Mark one notification read and open the order it is about. */
+    /** Mark one notification read and open what it is about: an order, or a reviewed product. */
     public function read(Request $request, string $notification): RedirectResponse
     {
         /** @var User $user */
@@ -49,10 +49,13 @@ class NotificationController extends Controller
         $record->markAsRead();
 
         $orderPublicId = $record->data['order_public_id'] ?? null;
+        $productSlug = $record->data['product_slug'] ?? null;
 
-        return is_string($orderPublicId)
-            ? to_route('account.orders.show', ['order' => $orderPublicId])
-            : back();
+        return match (true) {
+            is_string($orderPublicId) => to_route('account.orders.show', ['order' => $orderPublicId]),
+            is_string($productSlug) => to_route('products.show', ['product' => $productSlug]),
+            default => back(),
+        };
     }
 
     public function readAll(Request $request): RedirectResponse

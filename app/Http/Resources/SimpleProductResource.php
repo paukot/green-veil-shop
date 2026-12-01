@@ -33,6 +33,8 @@ class SimpleProductResource extends JsonResource
             'main_image_srcset' => $imageService->getSrcset($this->main_image, 'product'),
             'category' => SimpleCategoryResource::make($this->whenLoaded('category')),
             'is_in_stock' => $this->isInStock(),
+            'rating_avg' => $this->rating_avg,
+            'rating_count' => $this->rating_count ?? 0,
             'brand' => $this->when($this->relationLoaded('brand') && $this->brand, fn () => [
                 'id' => $this->brand->id,
                 'name' => $this->brand->name,

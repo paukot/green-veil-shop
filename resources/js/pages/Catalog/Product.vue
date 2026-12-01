@@ -9,6 +9,7 @@ import ProductBenefitsBadges from '@/components/storefront/product/ProductBenefi
 import ProductDisclosureTabs from '@/components/storefront/product/ProductDisclosureTabs.vue';
 import ProductGallery from '@/components/storefront/product/ProductGallery.vue';
 import ProductVariantSelector from '@/components/storefront/product/ProductVariantSelector.vue';
+import ProductReviews from '@/components/storefront/reviews/ProductReviews.vue';
 import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
 import { toCartLine, useCart } from '@/composables/useCart';
@@ -36,6 +37,7 @@ import IconButton from '@/components/ui/IconButton.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Price from '@/components/ui/Price.vue';
 import Section from '@/components/ui/Section.vue';
+import StarRating from '@/components/ui/StarRating.vue';
 
 defineOptions({
     layout: StorefrontLayout,
@@ -207,12 +209,17 @@ let observer: IntersectionObserver | null = null;
 
 onMounted(() => {
     if (typeof IntersectionObserver !== 'undefined' && mainCtaRef.value) {
+        /**
+         * The root is stretched far below the viewport, so the CTA only stops
+         * intersecting once it has scrolled past the top edge. A jump scroll
+         * (anchor link, back to top, fast fling) always crosses that edge and
+         * fires, whereas a viewport-sized root is skipped over entirely.
+         */
         observer = new IntersectionObserver(
             ([entry]) => {
-                showStickyBar.value =
-                    !entry.isIntersecting && entry.boundingClientRect.top < 0;
+                showStickyBar.value = !entry.isIntersecting;
             },
-            { threshold: 0 },
+            { rootMargin: '0px 0px 100000px 0px', threshold: 0 },
         );
         observer.observe(mainCtaRef.value);
     }
@@ -323,6 +330,25 @@ onUnmounted(() => {
                     <p v-if="product.series" class="text-sm text-ink-muted">
                         {{ product.series }} collection
                     </p>
+
+                    <a
+                        v-if="product.rating_count > 0 && product.rating_avg"
+                        href="#reviews"
+                        class="flex items-center gap-2 self-start text-sm text-ink-muted hover:text-ink"
+                    >
+                        <StarRating :value="product.rating_avg" size="md" />
+                        <span class="tabular-nums">
+                            {{ product.rating_avg.toFixed(1) }}
+                        </span>
+                        <span class="underline-offset-4 hover:underline">
+                            {{ product.rating_count }}
+                            {{
+                                product.rating_count === 1
+                                    ? 'review'
+                                    : 'reviews'
+                            }}
+                        </span>
+                    </a>
 
                     <div class="flex flex-col gap-1">
                         <Price
@@ -499,6 +525,15 @@ onUnmounted(() => {
             :product="product"
             :selected-variant="selectedVariant"
         />
+
+        <ProductReviews
+            class="mt-12 lg:mt-16"
+            :product-slug="product.slug"
+            :product-name="product.name"
+            :reviews="reviews"
+            :summary="reviewSummary"
+            :state="reviewState"
+        />
     </Container>
 
     <Section
@@ -533,6 +568,8 @@ onUnmounted(() => {
     >
         <div
             v-if="showStickyBar"
+            role="region"
+            aria-label="Quick add to bag"
             class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface-raised/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur-md lg:hidden"
         >
             <Container class="flex h-16 items-center justify-between gap-4">

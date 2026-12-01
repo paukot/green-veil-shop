@@ -8,6 +8,7 @@ import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import Price from '@/components/ui/Price.vue';
+import StarRating from '@/components/ui/StarRating.vue';
 import { showPlaceholderOnError } from '@/lib/utils';
 import { toCartLine, useCart } from '@/composables/useCart';
 import { CheckIcon, MinusIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
@@ -153,6 +154,21 @@ function decrementFromBag() {
                     {{ product.name }}
                 </Link>
             </h3>
+
+            <p
+                v-if="product.rating_count > 0 && product.rating_avg"
+                class="flex items-center gap-1.5 text-xs text-ink-subtle"
+            >
+                <StarRating :value="product.rating_avg" size="xs" />
+                <span class="tabular-nums">
+                    ({{ product.rating_count
+                    }}<span class="sr-only">
+                        {{
+                            product.rating_count === 1 ? 'review' : 'reviews'
+                        }}</span
+                    >)
+                </span>
+            </p>
 
             <div class="mt-auto flex items-end justify-between gap-2 pt-2">
                 <div class="flex min-w-0 flex-col gap-1">

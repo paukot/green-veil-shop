@@ -128,7 +128,7 @@ const emit = defineEmits<{
 
         <div class="border-t border-border pt-6">
             <PriceBreakdown
-                :test-id-prefix="`checkout${testIdSuffix.replace(/^-/, '-')}`"
+                :test-id-prefix="`checkout${testIdSuffix}`"
                 :subtotal="summary.subtotal"
                 :discount="discount"
                 :promo-code="appliedPromotion?.code"

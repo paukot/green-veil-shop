@@ -63,7 +63,11 @@ const hasUnread = computed(() =>
             class="flex flex-col divide-y divide-border rounded-2xl border border-border"
             aria-label="Notifications"
         >
-            <li v-for="notification in inbox.data" :key="notification.id">
+            <li
+                v-for="notification in inbox.data"
+                :key="notification.id"
+                :data-notification-id="notification.id"
+            >
                 <Link
                     :href="read.url(notification.id)"
                     method="post"

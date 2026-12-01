@@ -18,6 +18,7 @@ export function useCatalogFilters(
         if (f.category) count++;
         if (f.min_price || f.max_price) count++;
         if (f.in_stock) count++;
+        if (f.min_rating) count++;
         if (f.sort && f.sort !== 'featured') count++;
         if (f.q) count++;
 

@@ -36,6 +36,8 @@ class ProductResource extends JsonResource
             'discount_percentage' => $cheapest?->discountPercentage(),
             'has_price_range' => $this->hasPriceRange(),
             'is_in_stock' => $this->isInStock(),
+            'rating_avg' => $this->rating_avg,
+            'rating_count' => $this->rating_count ?? 0,
             'default_variant_id' => $this->purchasableVariant()?->id,
 
             // Volume & EU Unit Pricing (Directive 98/6/EC)

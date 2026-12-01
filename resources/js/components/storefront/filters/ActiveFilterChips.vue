@@ -50,6 +50,15 @@ const activeChips = computed<FilterChip[]>(() => {
         });
     }
 
+    if (f.min_rating) {
+        chips.push({
+            key: 'min_rating',
+            value: String(f.min_rating),
+            label: `Rated ${f.min_rating}★ & up`,
+            isMulti: false,
+        });
+    }
+
     if (f.min_price || f.max_price) {
         const min = formatMajorUnits(f.min_price || 0);
         const max = f.max_price ? formatMajorUnits(f.max_price) : 'Any';

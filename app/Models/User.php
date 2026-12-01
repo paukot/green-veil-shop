@@ -55,6 +55,12 @@ class User extends Authenticatable
         return $this->hasMany(Order::class)->latest();
     }
 
+    /** @return HasMany<Review, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
     /** @return HasMany<CartItem, $this> */
     public function cartItems(): HasMany
     {

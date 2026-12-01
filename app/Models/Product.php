@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property int|null $min_price_cents
  * @property-read Money|null $min_price
+ * @property float|null $rating_avg
+ * @property int $rating_count
  * @property float|null $volume
  * @property string $unit
  * @property int $unit_price_base_amount
@@ -62,6 +64,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Effect> $effects
  * @property-read Collection<int, Ingredient> $ingredients
  * @property-read Collection<int, Claim> $claims
+ * @property-read Collection<int, Review> $reviews
  */
 #[Fillable([
     'category_id',
@@ -109,6 +112,8 @@ class Product extends Model implements ImageVariantOwner
         return [
             'min_price_cents' => 'integer',
             'min_price' => MoneyCast::class.':min_price_cents',
+            'rating_avg' => 'float',
+            'rating_count' => 'integer',
             'volume' => 'decimal:2',
             'unit_price_base_amount' => 'integer',
             'pao_months' => 'integer',
@@ -161,6 +166,12 @@ class Product extends Model implements ImageVariantOwner
     public function promotions(): BelongsToMany
     {
         return $this->belongsToMany(Promotion::class, 'promotion_product');
+    }
+
+    /** @return HasMany<Review, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 
     /** @return BelongsToMany<SkinType, $this> */
@@ -246,6 +257,30 @@ class Product extends Model implements ImageVariantOwner
         $minPriceCents = $this->activeVariants()->min('price_cents');
 
         $this->forceFill(['min_price_cents' => $minPriceCents === null ? null : (int) $minPriceCents])->saveQuietly();
+    }
+
+    /**
+     * Recompute the cached average of approved reviews used by listings and the catalogue's
+     * "top rated" sort and rating filter.
+     */
+    public function refreshRating(): void
+    {
+        $stats = $this->reviews()
+            ->approved()
+            ->toBase()
+            ->selectRaw('COUNT(*) as review_count, AVG(rating) as average_rating')
+            ->first();
+
+        $count = (int) ($stats->review_count ?? 0);
+        $rating = [
+            'rating_count' => $count,
+            'rating_avg' => $count > 0 ? round((float) $stats->average_rating, 2) : null,
+        ];
+
+        // Written straight to the row: this instance may be stale (loaded before another review
+        // changed the rating), and a dirty check against stale values would skip the write.
+        static::query()->withTrashed()->whereKey($this->getKey())->toBase()->update($rating);
+        $this->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
     }
 
     /**

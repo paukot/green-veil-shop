@@ -38,6 +38,8 @@ class ProductCatalogService
                 'name',
                 'short_description',
                 'min_price_cents',
+                'rating_avg',
+                'rating_count',
                 'is_active',
                 'is_featured',
                 'sort_order',
@@ -153,12 +155,19 @@ class ProductCatalogService
             });
         }
 
+        // Rating: average of approved reviews, e.g. 4 for "4 stars & up"
+        if (isset($filters['min_rating']) && is_numeric($filters['min_rating'])) {
+            $query->where('rating_avg', '>=', (int) $filters['min_rating']);
+        }
+
         // Sorting
         $sort = $filters['sort'] ?? 'featured';
         match ($sort) {
             'price_asc' => $query->orderBy('min_price_cents', 'asc'),
             'price_desc' => $query->orderBy('min_price_cents', 'desc'),
             'newest' => $query->latest('id'),
+            // Unrated products go last; between equal averages, the better-established one wins.
+            'top_rated' => $query->orderByRaw('rating_avg IS NULL')->orderByDesc('rating_avg')->orderByDesc('rating_count')->latest('id'),
             'name_asc' => $query->orderBy('name', 'asc'),
             'name_desc' => $query->orderBy('name', 'desc'),
             default => $query->orderByDesc('is_featured')->orderBy('sort_order')->latest('id'),

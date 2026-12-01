@@ -30,6 +30,7 @@ class CatalogFilterRequest extends FormRequest
             'min_price' => ['nullable', 'numeric', 'min:0'],
             'max_price' => ['nullable', 'numeric', 'min:0'],
             'in_stock' => ['nullable'],
+            'min_rating' => ['nullable', 'integer', 'between:1,5'],
             'sort' => ['nullable', 'string', 'max:50'],
             'skin_type' => ['nullable', 'string', 'max:100'],
             'skin_types' => ['nullable', 'string', 'max:255'],
@@ -69,6 +70,7 @@ class CatalogFilterRequest extends FormRequest
             'min_price',
             'max_price',
             'in_stock',
+            'min_rating',
             'sort',
             'skin_type',
             'skin_types',
@@ -116,6 +118,7 @@ class CatalogFilterRequest extends FormRequest
             'min_price' => $this->query('min_price'),
             'max_price' => $this->query('max_price'),
             'in_stock' => $this->boolean('in_stock'),
+            'min_rating' => $this->filled('min_rating') ? $this->integer('min_rating') : null,
             'sort' => (string) $this->query('sort', 'featured'),
         ];
 

@@ -1,12 +1,15 @@
 <?php
 
+use App\Actions\Reviews\ModerateReview;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
+use App\Enums\ReviewStatus;
 use App\Models\Category;
 use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\PaymentOption;
 use App\Models\Product;
+use App\Models\Review;
 use App\Services\Cache\AppCache;
 
 describe('AppCache and reactive invalidation', function () {
@@ -85,6 +88,17 @@ describe('AppCache and reactive invalidation', function () {
         $val3 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter);
         expect($val3)->toBe('payload_2');
         expect($count)->toBe(2);
+    });
+
+    it('drops the cached featured product cards, but not the facets, when a review is published', function () {
+        $review = Review::factory()->create();
+        AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, fn () => 'facets_data');
+        AppCache::rememberForever(CacheKey::HomeFeaturedProducts, fn () => 'home_products');
+
+        app(ModerateReview::class)->execute($review, ReviewStatus::Approved);
+
+        expect(AppCache::has(CacheKey::HomeFeaturedProducts))->toBeFalse()
+            ->and(AppCache::has(CacheKey::CatalogFacetsGlobal))->toBeTrue();
     });
 
     it('invalidates catalog and home caches when a Product is saved', function () {

@@ -23,6 +23,11 @@ return new class extends Migration
             // can sort and filter by price without joining variants.
             $table->unsignedInteger('min_price_cents')->nullable();
 
+            // Average of approved reviews, kept in sync by Product::refreshRating() so the
+            // catalogue can sort by rating and filter "4 stars & up" without joining reviews.
+            $table->decimal('rating_avg', 3, 2)->nullable();
+            $table->unsignedInteger('rating_count')->default(0);
+
             // Volume & unit pricing (EU Directive 98/6/EC)
             $table->decimal('volume', 8, 2)->nullable();
             $table->string('unit', 16)->default('ml');
@@ -60,6 +65,7 @@ return new class extends Migration
             $table->foreign('manufactured_in')->references('code')->on('countries')->nullOnDelete();
             $table->index(['is_active', 'is_featured', 'sort_order', 'id'], 'products_active_featured_sort_idx');
             $table->index(['is_active', 'min_price_cents'], 'products_active_price_idx');
+            $table->index(['is_active', 'rating_avg', 'rating_count'], 'products_active_rating_idx');
             $table->index(['category_id', 'is_active', 'sort_order'], 'products_cat_active_sort_idx');
         });
     }

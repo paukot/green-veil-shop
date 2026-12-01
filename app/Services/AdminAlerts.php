@@ -3,16 +3,19 @@
 namespace App\Services;
 
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Reviews\ReviewResource;
 use App\Models\AdminUser;
 use App\Models\Order;
+use App\Models\Review;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Notifications for the admin panel's bell, sent to every active admin who can see orders.
+ * Notifications for the admin panel's bell, sent to every active admin who works in the area
+ * concerned: orders and problems to order staff, reviews to catalogue staff.
  *
- * The shop has no mail server, so this is how staff learn about paid orders and problems.
+ * The shop has no mail server, so this is how staff learn about paid orders, reviews and problems.
  */
 class AdminAlerts
 {
@@ -32,14 +35,31 @@ class AdminAlerts
         );
     }
 
+    public function reviewAwaitingModeration(Review $review): void
+    {
+        $this->send(
+            Notification::make()
+                ->title("New {$review->rating}★ review to moderate")
+                ->body("{$review->product->name}: “".str($review->title ?? $review->body)->limit(80).'”')
+                ->status('info')
+                ->actions([
+                    Action::make('moderate')
+                        ->label('Open reviews')
+                        ->url(ReviewResource::getUrl('index', panel: 'admin'))
+                        ->markAsRead(),
+                ]),
+            category: 'shop',
+        );
+    }
+
     public function problem(string $title, string $body): void
     {
         $this->send(Notification::make()->title($title)->body($body)->danger());
     }
 
-    private function send(Notification $notification): void
+    private function send(Notification $notification, string $category = 'orders'): void
     {
-        $recipients = $this->recipients();
+        $recipients = $this->recipients($category);
 
         if ($recipients->isNotEmpty()) {
             $notification->sendToDatabase($recipients);
@@ -47,13 +67,13 @@ class AdminAlerts
     }
 
     /** @return Collection<int, AdminUser> */
-    private function recipients(): Collection
+    private function recipients(string $category): Collection
     {
         return AdminUser::query()
             ->where('is_active', true)
             ->with('adminRole')
             ->get()
-            ->filter(fn (AdminUser $admin): bool => $admin->hasCategoryAccess('orders'))
+            ->filter(fn (AdminUser $admin): bool => $admin->hasCategoryAccess($category))
             ->values();
     }
 }

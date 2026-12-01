@@ -101,6 +101,9 @@ export type ProductCardData = {
         name: string;
     } | null;
     is_in_stock: boolean;
+    /** Average of published reviews; null until the first one is published. */
+    rating_avg: number | null;
+    rating_count: number;
     brand?: {
         id: number;
         name: string;
@@ -229,6 +232,8 @@ export type CatalogFilters = {
     min_price?: number | string | null;
     max_price?: number | string | null;
     in_stock?: boolean;
+    /** Lowest average rating to show, e.g. 4 for "4 stars & up". */
+    min_rating?: number | null;
     sort?: string;
 };
 
@@ -298,6 +303,8 @@ export type ProductDetail = {
     compare_at_price?: Money | null;
     discount_percentage?: number | null;
     has_price_range: boolean;
+    rating_avg: number | null;
+    rating_count: number;
     is_in_stock: boolean;
     default_variant_id: number | null;
     main_image?: string | null;
@@ -353,10 +360,40 @@ export type ProductDetail = {
     claims?: CosmeticLookupItem[];
 };
 
+/** A published review (App\\Http\\Resources\\ReviewResource). */
+export type ReviewItem = {
+    id: number;
+    rating: number;
+    title: string | null;
+    body: string;
+    /** First name and initial, e.g. "Sophie N." */
+    author: string;
+    verified_purchase: boolean;
+    variant_name?: string | null;
+    created_at: string | null;
+};
+
+export type ReviewSummary = {
+    average: number | null;
+    count: number;
+    /** Published reviews per star count, keyed 5 down to 1. */
+    histogram: Record<number, number>;
+};
+
+/** What the visitor can do: sign in, nothing (not bought), write one, or see theirs. */
+export type ReviewState = {
+    state: 'guest' | 'not_purchased' | 'eligible' | 'reviewed';
+    review: { rating: number; status: string; status_label: string } | null;
+};
+
 export type ProductDetailPageProps = {
     product: ProductDetail;
     relatedProducts?: ProductCardData[] | null;
     breadcrumbs: BreadcrumbItem[];
+    /** An Inertia scroll prop: "Show more" appends the next page to `data`. */
+    reviews: { data: ReviewItem[] };
+    reviewSummary: ReviewSummary;
+    reviewState: ReviewState;
 };
 
 /** One bag line, keyed by the variant bought (App\\Http\\Resources\\CartLineResource). */
@@ -598,6 +635,11 @@ export type AccountOrderDetailProps = {
     paymentOption?: OrderDetailData['paymentOption'];
     timeline: OrderTimelineEntry[];
     refunds: OrderRefundData[];
+    /** Per product id: 'can_review', or the status of the customer's review. Empty until delivered. */
+    reviewStates: Record<
+        number,
+        'can_review' | 'pending' | 'approved' | 'rejected'
+    >;
 };
 
 export type CustomerNotification = {

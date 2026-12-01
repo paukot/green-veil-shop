@@ -36,6 +36,7 @@ class DatabaseSeeder extends Seeder
             SliderItemSeeder::class,
             OrderSeeder::class,
             OrderItemSeeder::class,
+            ReviewSeeder::class,
         ]);
 
         // Seeders insert rows in bulk (no model events), so build the web image variants once here.

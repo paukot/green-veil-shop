@@ -19,6 +19,7 @@ use App\Models\PaymentOption;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
+use App\Models\Review;
 use App\Models\SkinType;
 use App\Models\SliderItem;
 use App\Models\StripeEvent;
@@ -29,6 +30,7 @@ use App\Observers\PaymentOptionObserver;
 use App\Observers\ProductObserver;
 use App\Observers\ProductVariantObserver;
 use App\Observers\PromotionObserver;
+use App\Observers\ReviewObserver;
 use App\Observers\SliderItemObserver;
 use App\Observers\TaxonomyObserver;
 use App\Payments\Contracts\PaymentGateway;
@@ -44,6 +46,7 @@ use App\Policies\PaymentOptionPolicy;
 use App\Policies\PaymentPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\PromotionPolicy;
+use App\Policies\ReviewPolicy;
 use App\Policies\SliderItemPolicy;
 use App\Policies\StripeEventPolicy;
 use App\Policies\UserPolicy;
@@ -108,6 +111,8 @@ class AppServiceProvider extends ServiceProvider
 
         // LoginRequest already limits attempts per email; this caps one IP spraying many emails.
         RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(20)->by((string) $request->ip()));
+        // A handful per hour: a customer reviews what they bought, not in bulk.
+        RateLimiter::for('reviews', fn (Request $request): Limit => Limit::perHour(10)->by($byUserOrIp($request)));
         RateLimiter::for('checkout-retry', fn (Request $request): Limit => Limit::perMinute(10)->by($byUserOrIp($request)));
     }
 
@@ -122,6 +127,7 @@ class AppServiceProvider extends ServiceProvider
         DeliveryOption::observe(DeliveryOptionObserver::class);
         PaymentOption::observe(PaymentOptionObserver::class);
         Promotion::observe(PromotionObserver::class);
+        Review::observe(ReviewObserver::class);
         SliderItem::observe(SliderItemObserver::class);
 
         Brand::observe(TaxonomyObserver::class);
@@ -150,6 +156,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Promotion::class, PromotionPolicy::class);
+        Gate::policy(Review::class, ReviewPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Payment::class, PaymentPolicy::class);
         Gate::policy(SliderItem::class, SliderItemPolicy::class);

@@ -14,6 +14,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderDocumentController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -76,6 +77,9 @@ Route::middleware('auth')->group(function () {
     // Customer Order History routes
     Route::get('/account/orders', [OrderController::class, 'index'])->name('account.orders.index');
     Route::get('/account/orders/{order:public_id}', [OrderController::class, 'show'])->name('account.orders.show');
+
+    // Reviews
+    Route::post('/products/{product:slug}/reviews', [ReviewController::class, 'store'])->name('products.reviews.store')->middleware('throttle:reviews');
 
     // Notifications (in-app; the shop sends no email)
     Route::get('/account/notifications', [NotificationController::class, 'index'])->name('account.notifications.index');

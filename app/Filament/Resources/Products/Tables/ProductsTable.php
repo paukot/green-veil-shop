@@ -56,6 +56,12 @@ class ProductsTable
                     ->money(config('shop.currency'), divideBy: 100)
                     ->placeholder('—')
                     ->sortable(),
+                TextColumn::make('rating_avg')
+                    ->label('Rating')
+                    ->formatStateUsing(fn (Product $record): string => number_format((float) $record->rating_avg, 1).'★ ('.$record->rating_count.')')
+                    ->placeholder('No reviews')
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('variants_count')
                     ->counts('variants')
                     ->label('Variants')
