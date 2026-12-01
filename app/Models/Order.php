@@ -35,12 +35,18 @@ use Illuminate\Support\Str;
  * @property int $discount_cents
  * @property int $shipping_cents
  * @property int $tax_cents
+ * @property int $shipping_tax_cents
+ * @property int $tax_rate_bps
+ * @property string|null $shipping_country
+ * @property string|null $invoice_number
+ * @property CarbonImmutable|null $invoiced_at
  * @property int $total_cents
  * @property int $refunded_cents
  * @property-read Money $subtotal
  * @property-read Money $discount
  * @property-read Money $shipping
  * @property-read Money $tax
+ * @property-read Money $shipping_tax
  * @property-read Money $total
  * @property-read Money $refunded
  * @property string $currency
@@ -64,9 +70,11 @@ use Illuminate\Support\Str;
 #[Fillable([
     'public_id', 'number', 'user_id', 'delivery_option_id', 'payment_option_id', 'promotion_id',
     'status', 'payment_status', 'stripe_session_id', 'stripe_payment_intent_id', 'stripe_charge_id',
-    'subtotal_cents', 'discount_cents', 'shipping_cents', 'tax_cents', 'total_cents', 'refunded_cents', 'currency',
+    'subtotal_cents', 'discount_cents', 'shipping_cents', 'tax_cents', 'shipping_tax_cents', 'tax_rate_bps',
+    'total_cents', 'refunded_cents', 'currency',
     'customer_name', 'customer_email', 'customer_phone',
-    'shipping_address', 'billing_address', 'notes', 'placed_at', 'paid_at', 'reservations_released_at',
+    'shipping_address', 'shipping_country', 'billing_address', 'notes', 'placed_at', 'paid_at', 'reservations_released_at',
+    'invoice_number', 'invoiced_at',
 ])]
 class Order extends Model
 {
@@ -109,6 +117,9 @@ class Order extends Model
             'discount' => MoneyCast::class.':discount_cents',
             'shipping' => MoneyCast::class.':shipping_cents',
             'tax' => MoneyCast::class.':tax_cents',
+            'shipping_tax_cents' => 'integer',
+            'tax_rate_bps' => 'integer',
+            'shipping_tax' => MoneyCast::class.':shipping_tax_cents',
             'total' => MoneyCast::class.':total_cents',
             'refunded' => MoneyCast::class.':refunded_cents',
             'shipping_address' => 'array',
@@ -116,6 +127,7 @@ class Order extends Model
             'placed_at' => 'immutable_datetime',
             'paid_at' => 'immutable_datetime',
             'reservations_released_at' => 'immutable_datetime',
+            'invoiced_at' => 'immutable_datetime',
         ];
     }
 
@@ -192,6 +204,12 @@ class Order extends Model
         $this->loadMissing('paymentOption');
 
         return $this->paymentOption->driver ?? 'stripe';
+    }
+
+    /** The VAT rate as a percentage for display, e.g. "23%" or "25.5%". */
+    public function formattedTaxRate(): string
+    {
+        return rtrim(rtrim(number_format($this->tax_rate_bps / 100, 2, '.', ''), '0'), '.').'%';
     }
 
     /** The amount that can still be refunded. */

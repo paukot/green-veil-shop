@@ -184,17 +184,32 @@ class Promotion extends Model
             return Money::zero($subtotal->currency);
         }
 
-        if ($this->applies_to_all_products) {
+        $eligibleProductIds = $this->eligibleProductIds();
+
+        if ($eligibleProductIds === null) {
             return $this->discountOn($subtotal);
         }
-
-        $eligibleProductIds = $this->relationLoaded('products')
-            ? $this->products->modelKeys()
-            : $this->products()->pluck('products.id')->all();
 
         $eligibleSubtotal = $cart->subtotalForProducts($eligibleProductIds);
 
         return $eligibleSubtotal->isPositive() ? $this->discountOn($eligibleSubtotal) : Money::zero($subtotal->currency);
+    }
+
+    /**
+     * The products the discount applies to, or null when it applies to the whole bag.
+     *
+     * @return list<int>|null
+     */
+    public function eligibleProductIds(): ?array
+    {
+        if ($this->applies_to_all_products) {
+            return null;
+        }
+
+        /** @var list<int> */
+        return array_map('intval', $this->relationLoaded('products')
+            ? $this->products->modelKeys()
+            : $this->products()->pluck('products.id')->all());
     }
 
     /** Whether any line of the bag is a product this promotion targets. */

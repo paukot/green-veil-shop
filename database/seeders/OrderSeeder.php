@@ -4,11 +4,14 @@ namespace Database\Seeders;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\PaymentOption;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\User;
+use App\Services\DocumentNumbers;
+use App\Services\Tax\TaxCalculator;
 use App\Support\Money;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -74,7 +77,7 @@ class OrderSeeder extends Seeder
         $bankOption = $paymentOptions->get('bank_transfer');
         $codOption = $paymentOptions->get('cod');
 
-        $promotions = Promotion::query()->get();
+        $promotions = Promotion::query()->with('products:id')->get();
 
         // Sample 300 variants to construct realistic orders quickly
         $variants = ProductVariant::query()
@@ -93,6 +96,8 @@ class OrderSeeder extends Seeder
         $paymentsBatch = [];
         $stripeEventsBatch = [];
         $transitionsBatch = [];
+        $invoiceCounters = [];
+        $taxCalculator = app(TaxCalculator::class);
 
         for ($i = 1; $i <= $orderCount; $i++) {
             // First order is the deterministic demo order for consistency
@@ -217,6 +222,30 @@ class OrderSeeder extends Seeder
             $shipping = $deliveryOption ? $deliveryOption->costFor($subtotal) : Money::zero();
             $total = $subtotal->subtract($discount)->add($shipping)->clampToZero();
 
+            // VAT inside the prices, worked out the way checkout does it
+            $shippingCountry = $shippingAddress['country'];
+            $eligibleProductIds = $promotion?->eligibleProductIds();
+            $tax = $taxCalculator->calculate(
+                array_map(fn (array $item): Money => Money::ofCents($item['line_total_cents']), $orderItems),
+                $discount,
+                $shipping,
+                Country::vatRateFor($shippingCountry),
+                array_map(fn (array $item): int => $eligibleProductIds === null || in_array($item['product_id'], $eligibleProductIds, true) ? $item['line_total_cents'] : 0, $orderItems),
+            );
+
+            foreach ($orderItems as $key => $item) {
+                $orderItems[$key]['discount_cents'] = $tax->discountFor($key)->cents;
+                $orderItems[$key]['tax_rate_bps'] = $tax->rateBps;
+                $orderItems[$key]['tax_cents'] = $tax->taxFor($key)->cents;
+            }
+
+            $invoiceNumber = null;
+            if ($paidAt !== null) {
+                $invoiceYear = (int) $paidAt->format('Y');
+                $invoiceCounters[$invoiceYear] = ($invoiceCounters[$invoiceYear] ?? 0) + 1;
+                $invoiceNumber = sprintf('GV-INV-%d-%06d', $invoiceYear, $invoiceCounters[$invoiceYear]);
+            }
+
             // Stripe Identifiers
             $isStripe = ($paymentOption->driver ?? '') === 'stripe';
             $stripeSessionId = $isStripe ? 'cs_test_'.Str::random(24) : null;
@@ -239,17 +268,22 @@ class OrderSeeder extends Seeder
                 'subtotal_cents' => $subtotal->cents,
                 'shipping_cents' => $shipping->cents,
                 'discount_cents' => $discount->cents,
-                'tax_cents' => 0,
+                'tax_cents' => $tax->total->cents,
+                'shipping_tax_cents' => $tax->shippingTax->cents,
+                'tax_rate_bps' => $tax->rateBps,
                 'total_cents' => $total->cents,
                 'currency' => $total->currency,
                 'customer_name' => $customerName,
                 'customer_email' => $customerEmail,
                 'customer_phone' => $customerPhone,
                 'shipping_address' => json_encode($shippingAddress),
+                'shipping_country' => $shippingCountry,
                 'billing_address' => json_encode($billingAddress),
                 'notes' => $isDemo ? 'Demo order with complete payment and audit logs.' : null,
                 'placed_at' => $placedAt->format('Y-m-d H:i:s'),
                 'paid_at' => $paidAt?->format('Y-m-d H:i:s'),
+                'invoice_number' => $invoiceNumber,
+                'invoiced_at' => $paidAt?->format('Y-m-d H:i:s'),
                 'created_at' => $placedAt->format('Y-m-d H:i:s'),
                 'updated_at' => ($paidAt ?? $placedAt)->format('Y-m-d H:i:s'),
             ]);
@@ -480,6 +514,14 @@ class OrderSeeder extends Seeder
 
         foreach (array_chunk($transitionsBatch, 500) as $chunk) {
             DB::table('order_status_transitions')->insert($chunk);
+        }
+
+        // Continue the invoice series after the seeded orders.
+        foreach ($invoiceCounters as $year => $lastNumber) {
+            DB::table('document_sequences')->updateOrInsert(
+                ['type' => DocumentNumbers::INVOICE, 'year' => $year],
+                ['last_number' => $lastNumber, 'created_at' => now(), 'updated_at' => now()],
+            );
         }
     }
 

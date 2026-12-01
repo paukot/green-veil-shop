@@ -12,6 +12,7 @@ use App\Http\Controllers\FavouriteController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderDocumentController;
 use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,9 @@ Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout.sho
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
 Route::get('/checkout/success', [CheckoutResultController::class, 'success'])->name('checkout.success');
 Route::get('/checkout/cancel', [CheckoutResultController::class, 'cancel'])->name('checkout.cancel');
+// Invoices and credit notes (account owner, or the guest session that placed the order)
+Route::get('/orders/{order:public_id}/invoice', [OrderDocumentController::class, 'invoice'])->name('orders.invoice')->middleware('throttle:30,1');
+Route::get('/orders/{order:public_id}/credit-notes/{refund}', [OrderDocumentController::class, 'creditNote'])->name('orders.credit-note')->scopeBindings()->middleware('throttle:30,1');
 Route::post('/checkout/retry/{order:public_id}', [CheckoutResultController::class, 'retry'])->name('checkout.retry')->middleware('throttle:checkout-retry');
 
 // Favourites routes

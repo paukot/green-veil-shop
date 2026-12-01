@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\CartLineResource;
 use App\Http\Resources\DeliveryOptionResource;
+use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
@@ -16,6 +17,7 @@ use App\Services\Cart\DatabaseCartStorage;
 use App\Services\Cart\PromotionResolution;
 use App\Services\Cart\PromotionResolver;
 use App\Services\Cart\SessionCartStorage;
+use App\Services\Tax\TaxCalculator;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -152,6 +154,37 @@ class CartService
             'delivery_options' => $this->deliveryOptionsData($subtotal),
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * The VAT inside the bag's goods for each destination, with the current discount applied.
+     *
+     * Checkout shows the amount for the country the shopper picks and adds the delivery's share
+     * itself (the same rounding as {@see Money::includedTax()}), so the figure matches what
+     * PlaceOrder will store.
+     *
+     * @param  list<string>  $countryCodes
+     * @return array{rates: array<string, int>, goods_tax: array<string, Money>}
+     */
+    public function vatByCountry(Request $request, array $countryCodes): array
+    {
+        $cart = $this->load($request);
+        $applied = $this->resolvePromotion($request, $cart)->applied;
+        $discount = $applied->discount ?? Money::zero();
+        $taxCalculator = app(TaxCalculator::class);
+
+        $rates = [];
+        $goodsTax = [];
+        $taxByRate = [];
+
+        foreach ($countryCodes as $code) {
+            $rate = Country::vatRateFor($code);
+            $taxByRate[$rate] ??= $taxCalculator->forCart($cart, $applied?->promotion, $discount, Money::zero(), $rate)->total;
+            $rates[$code] = $rate;
+            $goodsTax[$code] = $taxByRate[$rate];
+        }
+
+        return ['rates' => $rates, 'goods_tax' => $goodsTax];
     }
 
     /**

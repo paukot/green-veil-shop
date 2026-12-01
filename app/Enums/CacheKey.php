@@ -7,6 +7,7 @@ enum CacheKey: string
     // Countries
     case CountriesOptions = 'countries.options_list';
     case CountriesShipping = 'countries.shipping_list';
+    case CountriesVatRates = 'countries.vat_rates';
 
     // Shipping & Payments
     case DeliveryOptionsActive = 'shipping.delivery_options_active';

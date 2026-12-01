@@ -138,6 +138,7 @@ class OrderForm
                             ]),
 
                         Section::make('Amounts')
+                            ->description(fn (?Order $record): string => $record?->invoice_number ? "Invoice {$record->invoice_number}" : 'No invoice yet: issued once the order is paid.')
                             ->schema([
                                 Grid::make(5)
                                     ->schema([
@@ -151,7 +152,10 @@ class OrderForm
                                             ->label('Discount')
                                             ->disabled(),
                                         MoneyInput::make('tax_cents')
-                                            ->label('Tax')
+                                            ->label('VAT included')
+                                            ->helperText(fn (?Order $record): ?string => $record
+                                                ? $record->formattedTaxRate().' for '.($record->shipping_country ?? '—').', of which delivery '.$record->shipping_tax->format()
+                                                : null)
                                             ->disabled(),
                                         MoneyInput::make('total_cents')
                                             ->label('Total')

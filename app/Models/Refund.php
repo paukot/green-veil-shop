@@ -17,6 +17,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $payment_id
  * @property int $amount_cents
  * @property-read Money $amount
+ * @property int $tax_cents
+ * @property-read Money $tax
+ * @property string|null $credit_note_number
  * @property string $currency
  * @property string|null $reason
  * @property string|null $provider_refund_id
@@ -29,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read AdminUser|null $adminUser
  */
 #[Fillable([
-    'order_id', 'payment_id', 'amount_cents', 'currency', 'reason',
+    'order_id', 'payment_id', 'amount_cents', 'tax_cents', 'currency', 'credit_note_number', 'reason',
     'provider_refund_id', 'admin_user_id', 'restocked',
 ])]
 class Refund extends Model
@@ -42,6 +45,8 @@ class Refund extends Model
         return [
             'amount_cents' => 'integer',
             'amount' => MoneyCast::class.':amount_cents',
+            'tax_cents' => 'integer',
+            'tax' => MoneyCast::class.':tax_cents',
             'restocked' => 'boolean',
         ];
     }

@@ -11,10 +11,12 @@ import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { AccountOrderDetailProps } from '@/types/storefront';
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/OrderController';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
+import { invoice as invoiceDownload } from '@/routes/orders';
 import {
     CheckIcon,
     ChevronLeftIcon,
     InfoIcon,
+    FileDownIcon,
     PrinterIcon,
     RefreshCwIcon,
     XIcon,
@@ -144,6 +146,21 @@ function handlePrint() {
                     Print
                 </Button>
                 <Button
+                    v-if="order.invoice_number"
+                    as="a"
+                    :href="invoiceDownload.url(order.public_id)"
+                    variant="outline"
+                    size="sm"
+                >
+                    <template #icon>
+                        <FileDownIcon class="size-4" aria-hidden="true" />
+                    </template>
+                    Invoice
+                    <span class="sr-only"
+                        >{{ order.invoice_number }} (PDF)</span
+                    >
+                </Button>
+                <Button
                     v-if="order.status !== 'cancelled' && items.length > 0"
                     variant="outline"
                     size="sm"
@@ -257,6 +274,7 @@ function handlePrint() {
                     :shipping="order.shipping"
                     :total="order.total"
                     :tax="order.tax"
+                    :tax-rate-bps="order.tax_rate_bps"
                 />
             </div>
         </Card>
@@ -330,6 +348,10 @@ function handlePrint() {
             </Card>
         </div>
 
-        <OrderHistory :timeline="timeline" :refunds="refunds" />
+        <OrderHistory
+            :order-public-id="order.public_id"
+            :timeline="timeline"
+            :refunds="refunds"
+        />
     </div>
 </template>

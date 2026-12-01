@@ -46,6 +46,10 @@ class CheckoutController extends Controller
             'deliveryOptions' => $overview['delivery_options'],
             'paymentOptions' => PaymentOptionResource::collection($paymentOptions),
             'countries' => Country::getShippingOptions(),
+            'vat' => fn (): array => $this->cartService->vatByCountry(
+                $request,
+                array_column(Country::getShippingOptions(), 'value'),
+            ),
             'customer' => $user instanceof User ? [
                 'name' => $user->name,
                 'email' => $user->email,

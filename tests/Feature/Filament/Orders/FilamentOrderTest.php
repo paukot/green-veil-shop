@@ -213,3 +213,13 @@ test('order resource defines globally searchable attributes', function () {
     $attributes = OrderResource::getGloballySearchableAttributes();
     expect($attributes)->toContain('number', 'customer_name', 'customer_email');
 });
+
+test('staff download the invoice of a paid order from its page', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create(['invoice_number' => 'GV-INV-2026-000042']);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->callAction('downloadInvoice')
+        ->assertFileDownloaded('GV-INV-2026-000042.pdf');
+});

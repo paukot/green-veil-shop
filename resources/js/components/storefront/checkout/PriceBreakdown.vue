@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Badge from '@/components/ui/Badge.vue';
+import { formatTaxRate } from '@/lib/money';
 import type { Money } from '@/types/storefront';
 
 /**
@@ -14,6 +15,8 @@ const props = withDefaults(
         shipping?: Money | null;
         /** VAT included in the total, shown as a note when known. */
         tax?: Money | null;
+        /** The rate it was worked out at, in basis points. */
+        taxRateBps?: number | null;
         total: Money;
         totalLabel?: string;
         note?: string;
@@ -25,6 +28,7 @@ const props = withDefaults(
         promoCode: null,
         shipping: null,
         tax: null,
+        taxRateBps: null,
         totalLabel: 'Total',
         note: undefined,
         testIdPrefix: 'price',
@@ -83,8 +87,17 @@ const props = withDefaults(
                 <span
                     v-if="tax && tax.cents > 0"
                     class="text-xs text-ink-subtle"
+                    data-testid="price-vat"
                 >
-                    Incl. {{ tax.formatted }} VAT
+                    Incl. {{ tax.formatted }} VAT<template v-if="taxRateBps">
+                        ({{ formatTaxRate(taxRateBps) }})</template
+                    >
+                </span>
+                <span
+                    v-else-if="tax && taxRateBps === 0"
+                    class="text-xs text-ink-subtle"
+                >
+                    No VAT: shipped outside the EU
                 </span>
             </dt>
             <dd

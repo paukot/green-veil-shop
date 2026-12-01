@@ -40,6 +40,7 @@ class OrderFactory extends Factory
             'shipping_cents' => 499,
             'discount_cents' => 0,
             'tax_cents' => 0,
+            'tax_rate_bps' => 0,
             'total_cents' => 5499,
             'currency' => 'EUR',
             'customer_name' => $this->faker->name(),
@@ -52,6 +53,7 @@ class OrderFactory extends Factory
                 'postal_code' => 'D02 X285',
                 'country' => 'IE',
             ],
+            'shipping_country' => 'IE',
             'billing_address' => [
                 'line1' => '12 Rosewood Lane',
                 'line2' => null,
@@ -192,7 +194,8 @@ class OrderFactory extends Factory
 
             $order->updateQuietly([
                 'subtotal_cents' => $subtotalCents,
-                'total_cents' => $subtotalCents + $order->shipping_cents - $order->discount_cents + $order->tax_cents,
+                // Prices include VAT, so tax_cents is part of the total, not added to it.
+                'total_cents' => $subtotalCents + $order->shipping_cents - $order->discount_cents,
             ]);
         });
     }

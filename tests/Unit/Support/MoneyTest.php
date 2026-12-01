@@ -22,6 +22,19 @@ describe('Money', function () {
         expect($price->cents)->toBe(1000);
     });
 
+    it('finds the VAT contained in a tax-inclusive amount', function (int $gross, int $rateBps, int $expectedTax) {
+        expect(Money::ofCents($gross, 'EUR')->includedTax($rateBps)->cents)->toBe($expectedTax);
+    })->with([
+        '€12.30 at 23 % holds exactly €2.30' => [1230, 2300, 230],
+        '€1.00 at 23 % rounds 18.7 cents up' => [100, 2300, 19],
+        '€10.00 at 19 % rounds 159.66 cents up' => [1000, 1900, 160],
+        'Finland 25.5 % on €99.99' => [9999, 2550, 2032],
+        'an exact half cent rounds away from zero' => [3, 10000, 2],
+        'a refund (negative) mirrors the sale' => [-1230, 2300, -230],
+        'zero-rated export' => [5000, 0, 0],
+        'nothing to tax' => [0, 2300, 0],
+    ]);
+
     it('takes a percentage in basis points, rounding half away from zero', function (int $cents, int $basisPoints, int $expected) {
         expect(Money::ofCents($cents, 'EUR')->percentage($basisPoints)->cents)->toBe($expected);
     })->with([

@@ -89,6 +89,29 @@ final readonly class Money implements JsonSerializable, Stringable
     }
 
     /**
+     * The tax contained in this tax-inclusive amount at a rate in basis points:
+     * gross × rate / (1 + rate), rounded half away from zero.
+     *
+     * Integer arithmetic, so a €12.30 line at 23% is exactly €2.30 of VAT with no float drift.
+     */
+    public function includedTax(int $rateBasisPoints): self
+    {
+        if ($rateBasisPoints <= 0 || $this->cents === 0) {
+            return new self(0, $this->currency);
+        }
+
+        $numerator = abs($this->cents) * $rateBasisPoints;
+        $denominator = 10_000 + $rateBasisPoints;
+        $cents = intdiv($numerator, $denominator);
+
+        if (2 * ($numerator % $denominator) >= $denominator) {
+            $cents++;
+        }
+
+        return new self(($this->cents < 0 ? -1 : 1) * $cents, $this->currency);
+    }
+
+    /**
      * Split this amount in proportion to the given weights without losing or inventing a cent.
      *
      * Each share is rounded down, then the leftover cents go to the shares with the largest

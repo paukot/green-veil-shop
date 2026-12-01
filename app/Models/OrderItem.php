@@ -23,8 +23,13 @@ use Illuminate\Support\Carbon;
  * @property int $unit_price_cents
  * @property int $quantity
  * @property int $line_total_cents
+ * @property int $discount_cents
+ * @property int $tax_rate_bps
+ * @property int $tax_cents
  * @property-read Money $unit_price
  * @property-read Money $line_total
+ * @property-read Money $discount
+ * @property-read Money $tax
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Order|null $order
@@ -34,6 +39,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'order_id', 'product_id', 'product_variant_id', 'product_name', 'variant_name', 'sku',
     'product_image', 'unit_price_cents', 'quantity', 'line_total_cents',
+    'discount_cents', 'tax_rate_bps', 'tax_cents',
 ])]
 class OrderItem extends Model
 {
@@ -48,7 +54,24 @@ class OrderItem extends Model
             'line_total_cents' => 'integer',
             'unit_price' => MoneyCast::class.':unit_price_cents',
             'line_total' => MoneyCast::class.':line_total_cents',
+            'discount_cents' => 'integer',
+            'tax_rate_bps' => 'integer',
+            'tax_cents' => 'integer',
+            'discount' => MoneyCast::class.':discount_cents',
+            'tax' => MoneyCast::class.':tax_cents',
         ];
+    }
+
+    /** What the customer paid for the line: its total less its share of the order discount. */
+    public function amountPaid(): Money
+    {
+        return $this->line_total->subtract($this->discount)->clampToZero();
+    }
+
+    /** The amount paid without VAT. */
+    public function netAmount(): Money
+    {
+        return $this->amountPaid()->subtract($this->tax);
     }
 
     /** @return BelongsTo<Order, $this> */

@@ -13,7 +13,14 @@ import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { useCart } from '@/composables/useCart';
-import { CheckIcon, ClockIcon, InfoIcon, PrinterIcon } from '@lucide/vue';
+import {
+    CheckIcon,
+    ClockIcon,
+    FileDownIcon,
+    InfoIcon,
+    PrinterIcon,
+} from '@lucide/vue';
+import { invoice as invoiceDownload } from '@/routes/orders';
 
 defineOptions({
     layout: StorefrontLayout,
@@ -215,6 +222,8 @@ const { stop } = usePoll(
                     :discount="order.discount"
                     :shipping="order.shipping"
                     :total="order.total"
+                    :tax="order.tax"
+                    :tax-rate-bps="order.tax_rate_bps"
                     :total-label="isPaid ? 'Total paid' : 'Total due'"
                     :note="order.deliveryOption?.name"
                 />
@@ -287,6 +296,17 @@ const { stop } = usePoll(
                         <PrinterIcon class="size-4" aria-hidden="true" />
                     </template>
                     Print receipt
+                </Button>
+                <Button
+                    v-if="order.invoice_number"
+                    as="a"
+                    variant="outline"
+                    :href="invoiceDownload.url(order.public_id)"
+                >
+                    <template #icon>
+                        <FileDownIcon class="size-4" aria-hidden="true" />
+                    </template>
+                    Download invoice
                 </Button>
                 <Button :href="productsIndex.url()">Continue shopping</Button>
             </div>

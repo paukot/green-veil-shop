@@ -39,6 +39,10 @@ class CountriesTable
                     ->label('Shipping Available')
                     ->boolean()
                     ->sortable(),
+                TextColumn::make('vat_rate_bps')
+                    ->label('VAT')
+                    ->formatStateUsing(fn (int $state): string => rtrim(rtrim(number_format($state / 100, 2, '.', ''), '0'), '.').'%')
+                    ->sortable(),
                 TextColumn::make('sort_order')
                     ->label('Order')
                     ->sortable(),

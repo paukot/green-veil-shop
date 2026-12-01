@@ -1,14 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { formatDateTime } from '@/lib/utils';
+import { creditNote } from '@/routes/orders';
 import type { OrderRefundData, OrderTimelineEntry } from '@/types/storefront';
 
 const props = defineProps<{
+    orderPublicId: string;
     timeline: OrderTimelineEntry[];
     refunds: OrderRefundData[];
 }>();
 
-type HistoryRow = { key: string; title: string; at: string };
+type HistoryRow = {
+    key: string;
+    title: string;
+    at: string;
+    /** A credit note to download, for refund rows. */
+    document?: { label: string; url: string };
+};
 
 /** Status changes and refunds in one list, newest first. */
 const rows = computed<HistoryRow[]>(() =>
@@ -24,6 +32,15 @@ const rows = computed<HistoryRow[]>(() =>
                 key: `r${refund.id}`,
                 title: `Refund of ${refund.amount.formatted} issued`,
                 at: refund.created_at as string,
+                document: refund.credit_note_number
+                    ? {
+                          label: `Credit note ${refund.credit_note_number}`,
+                          url: creditNote.url({
+                              order: props.orderPublicId,
+                              refund: refund.id,
+                          }),
+                      }
+                    : undefined,
             })),
     ].sort((a, b) => b.at.localeCompare(a.at)),
 );
@@ -56,6 +73,13 @@ const rows = computed<HistoryRow[]>(() =>
                     class="text-xs text-ink-subtle tabular-nums"
                     >{{ formatDateTime(row.at) }}</time
                 >
+                <a
+                    v-if="row.document"
+                    :href="row.document.url"
+                    class="text-xs font-medium text-rose-800 underline-offset-4 hover:underline"
+                >
+                    {{ row.document.label }} (PDF)
+                </a>
             </li>
         </ol>
     </section>

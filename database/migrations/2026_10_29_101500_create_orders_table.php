@@ -26,7 +26,9 @@ return new class extends Migration
             $table->unsignedInteger('subtotal_cents');
             $table->unsignedInteger('discount_cents')->default(0);
             $table->unsignedInteger('shipping_cents')->default(0);
-            $table->unsignedInteger('tax_cents')->default(0);
+            $table->unsignedInteger('tax_cents')->default(0); // VAT included in the total, lines + delivery
+            $table->unsignedInteger('shipping_tax_cents')->default(0);
+            $table->unsignedSmallInteger('tax_rate_bps')->default(0); // the shipping country's rate when placed
             $table->unsignedInteger('total_cents');
             $table->unsignedInteger('refunded_cents')->default(0);
             $table->char('currency', 3);
@@ -36,12 +38,15 @@ return new class extends Migration
             $table->string('customer_email')->index();
             $table->string('customer_phone')->nullable();
             $table->json('shipping_address')->nullable();
+            $table->char('shipping_country', 2)->nullable()->index(); // for VAT reporting per destination
             $table->json('billing_address')->nullable();
             $table->text('notes')->nullable();
 
             $table->timestamp('placed_at')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->timestamp('reservations_released_at')->nullable();
+            $table->string('invoice_number')->nullable()->unique(); // gapless, issued once paid
+            $table->timestamp('invoiced_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 

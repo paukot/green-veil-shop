@@ -43,6 +43,14 @@ class ItemsRelationManager extends RelationManager
                     ->label('Line Total')
                     ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
+                TextColumn::make('discount_cents')
+                    ->label('Discount')
+                    ->money(config('shop.currency'), divideBy: 100)
+                    ->toggleable(),
+                TextColumn::make('tax_cents')
+                    ->label('VAT')
+                    ->money(config('shop.currency'), divideBy: 100)
+                    ->description(fn (OrderItem $record): string => rtrim(rtrim(number_format($record->tax_rate_bps / 100, 2, '.', ''), '0'), '.').'%'),
             ])
             ->paginated(false);
     }

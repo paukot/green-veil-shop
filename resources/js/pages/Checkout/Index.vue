@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     CheckboxField,
@@ -13,7 +13,7 @@ import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import AddressFormFields from '@/components/storefront/checkout/AddressFormFields.vue';
 import CheckoutOrderSummary from '@/components/storefront/checkout/CheckoutOrderSummary.vue';
-import { money } from '@/lib/money';
+import { includedTaxCents, money } from '@/lib/money';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -190,6 +190,28 @@ const calculatedTotal = computed<Money>(() =>
     ),
 );
 
+/** The destination's VAT rate; checkout re-prices VAT as soon as the country changes. */
+const taxRateBps = computed<number>(
+    () => props.vat.rates[form.shipping_address.country] ?? 0,
+);
+
+/** VAT in the total: the server-computed share in the goods plus the delivery's share. */
+const tax = computed<Money>(() => {
+    const goodsTax =
+        props.vat.goods_tax[form.shipping_address.country]?.cents ?? 0;
+    return money(
+        goodsTax +
+            includedTaxCents(deliveryCost.value?.cents ?? 0, taxRateBps.value),
+        props.summary.subtotal.currency,
+    );
+});
+
+// A promotion changes the discount each line carries, so fetch the VAT again.
+watch(
+    () => discount.value.cents,
+    () => router.reload({ only: ['vat'] }),
+);
+
 const generalErrors = computed(
     () => form.errors as Record<string, string | undefined>,
 );
@@ -353,6 +375,8 @@ function submit() {
                             :delivery-cost="deliveryCost"
                             :discount="discount"
                             :calculated-total="calculatedTotal"
+                            :tax="tax"
+                            :tax-rate-bps="taxRateBps"
                             :processing="form.processing"
                             :is-applying-promo="isApplyingPromo"
                             :promo-error="promoError"
@@ -720,6 +744,8 @@ function submit() {
                     :delivery-cost="deliveryCost"
                     :discount="discount"
                     :calculated-total="calculatedTotal"
+                    :tax="tax"
+                    :tax-rate-bps="taxRateBps"
                     :processing="form.processing"
                     :is-applying-promo="isApplyingPromo"
                     :promo-error="promoError"

@@ -9,6 +9,7 @@ use App\Events\OrderRefunded;
 use App\Models\AdminUser;
 use App\Models\Order;
 use App\Models\Refund;
+use App\Services\DocumentNumbers;
 use App\Support\Money;
 
 /**
@@ -23,6 +24,7 @@ class RecordRefund
     public function __construct(
         protected TransitionOrder $transitionOrder,
         protected ReleaseOrderReservations $releaseOrderReservations,
+        protected DocumentNumbers $documentNumbers,
     ) {}
 
     public function execute(
@@ -44,11 +46,18 @@ class RecordRefund
 
         $restocked = $restock && $this->releaseOrderReservations->execute($order);
 
+        // VAT goes back at the rate the order was taxed at. The last refund takes whatever VAT
+        // is left, so the credit notes add up to exactly the invoice's VAT.
+        $vatRemaining = $order->tax->subtract(Money::ofCents((int) $order->refunds()->sum('tax_cents'), $order->currency))->clampToZero();
+        $vat = $isFullRefund ? $vatRemaining : $amount->includedTax($order->tax_rate_bps)->min($vatRemaining);
+
         /** @var Refund $refund */
         $refund = $order->refunds()->create([
             'payment_id' => $capturedPayment?->id,
             'amount_cents' => $amount->cents,
+            'tax_cents' => $vat->cents,
             'currency' => $order->currency,
+            'credit_note_number' => $this->documentNumbers->next(DocumentNumbers::CREDIT_NOTE),
             'reason' => $reason,
             'provider_refund_id' => $providerRefundId,
             'admin_user_id' => $admin?->id,

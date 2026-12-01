@@ -269,7 +269,7 @@ class AppCache
     {
         return self::chain()
             ->tags([CacheTag::Catalog])
-            ->keys([CacheKey::CountriesOptions, CacheKey::CountriesShipping]);
+            ->keys([CacheKey::CountriesOptions, CacheKey::CountriesShipping, CacheKey::CountriesVatRates]);
     }
 
     /**
@@ -334,7 +334,8 @@ class AppCache
 
         return match ($keyEnum) {
             CacheKey::CountriesOptions,
-            CacheKey::CountriesShipping => [CacheTag::Catalog],
+            CacheKey::CountriesShipping,
+            CacheKey::CountriesVatRates => [CacheTag::Catalog],
             CacheKey::DeliveryOptionsActive => [CacheTag::Shipping],
             CacheKey::PaymentOptionsActive => [CacheTag::Settings],
             CacheKey::StorefrontNavigation => [CacheTag::Categories, CacheTag::Catalog],

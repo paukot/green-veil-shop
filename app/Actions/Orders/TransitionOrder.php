@@ -13,6 +13,7 @@ use App\Events\PaymentFailed;
 use App\Exceptions\InvalidOrderTransition;
 use App\Models\Order;
 use App\Models\OrderStatusTransition;
+use App\Services\DocumentNumbers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\DB;
  */
 class TransitionOrder
 {
+    public function __construct(
+        protected DocumentNumbers $documentNumbers,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes  Other columns written in the same update (paid_at, Stripe ids, refunded_cents).
      * @param  Model|null  $actor  Who made the change. Defaults to the signed-in customer; pass the admin from the panel. Null means the system.
@@ -55,6 +60,13 @@ class TransitionOrder
 
             if ($toPaymentStatus !== $fromPaymentStatus && ! $fromPaymentStatus->canTransitionTo($toPaymentStatus)) {
                 throw InvalidOrderTransition::forPaymentStatus($order, $fromPaymentStatus, $toPaymentStatus);
+            }
+
+            // An invoice is issued the moment money is captured, inside this transaction, so
+            // its number is never skipped or used twice.
+            if ($toPaymentStatus === PaymentStatus::Paid && $order->invoice_number === null) {
+                $attributes['invoice_number'] = $this->documentNumbers->next(DocumentNumbers::INVOICE);
+                $attributes['invoiced_at'] = now();
             }
 
             $order->fill([

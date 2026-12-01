@@ -30,6 +30,8 @@ class EditOrder extends EditRecord
                 )
                 ->visible(fn (Order $record): bool => filled($record->stripe_payment_intent_id) || filled($record->stripe_session_id)),
 
+            OrderActions::downloadInvoice(),
+
             OrderActions::confirmOfflinePayment(),
 
             OrderActions::markShipped(),

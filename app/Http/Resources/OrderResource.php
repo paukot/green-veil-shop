@@ -23,6 +23,8 @@ class OrderResource extends JsonResource
             'discount' => $this->discount,
             'shipping' => $this->shipping,
             'tax' => $this->tax,
+            'tax_rate_bps' => $this->tax_rate_bps,
+            'invoice_number' => $this->invoice_number,
             'total' => $this->total,
             'refunded' => $this->refunded,
             'currency' => $this->currency,

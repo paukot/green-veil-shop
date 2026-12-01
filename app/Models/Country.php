@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property bool $is_active
  * @property bool $is_shipping_available
+ * @property int $vat_rate_bps
  * @property int $sort_order
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
     'name',
     'is_active',
     'is_shipping_available',
+    'vat_rate_bps',
     'sort_order',
 ])]
 class Country extends Model
@@ -41,6 +43,7 @@ class Country extends Model
         return [
             'is_active' => 'boolean',
             'is_shipping_available' => 'boolean',
+            'vat_rate_bps' => 'integer',
             'sort_order' => 'integer',
         ];
     }
@@ -131,6 +134,33 @@ class Country extends Model
                 ->values()
                 ->all();
         }, [CacheTag::Catalog]);
+    }
+
+    /**
+     * VAT rates by country code, in basis points.
+     *
+     * @return array<string, int>
+     */
+    public static function vatRates(): array
+    {
+        /** @var array<string, int> */
+        return once(fn (): array => AppCache::remember(
+            CacheKey::CountriesVatRates,
+            fn (): array => static::query()->pluck('vat_rate_bps', 'code')->map(fn ($rate): int => (int) $rate)->all(),
+            [CacheTag::Catalog],
+        ));
+    }
+
+    /**
+     * The VAT rate for a destination. An unknown or missing country falls back to the shop's
+     * home country, which is also what shoppers see before they enter an address.
+     */
+    public static function vatRateFor(?string $code): int
+    {
+        $rates = static::vatRates();
+        $code = strtoupper((string) $code);
+
+        return $rates[$code] ?? $rates[strtoupper((string) config('shop.home_country'))] ?? 0;
     }
 
     /**

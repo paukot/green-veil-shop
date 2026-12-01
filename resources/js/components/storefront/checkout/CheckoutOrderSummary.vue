@@ -30,6 +30,9 @@ const props = withDefaults(
         deliveryCost: Money | null;
         discount: Money;
         calculatedTotal: Money;
+        /** VAT in the total for the chosen destination. */
+        tax?: Money | null;
+        taxRateBps?: number | null;
         processing: boolean;
         isApplyingPromo?: boolean;
         promoError?: string | null;
@@ -49,6 +52,8 @@ const props = withDefaults(
         isApplyingPromo: false,
         promoError: null,
         promoSuccess: null,
+        tax: null,
+        taxRateBps: null,
         showSubmit: true,
         bare: false,
     },
@@ -129,10 +134,12 @@ const emit = defineEmits<{
                 :promo-code="appliedPromotion?.code"
                 :shipping="deliveryCost"
                 :total="calculatedTotal"
+                :tax="tax"
+                :tax-rate-bps="taxRateBps"
                 :note="
                     selectedDelivery
                         ? `Delivery: ${selectedDelivery.name}`
-                        : 'Taxes included'
+                        : 'Prices include VAT'
                 "
             />
         </div>

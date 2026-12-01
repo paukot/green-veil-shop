@@ -12,6 +12,7 @@ use App\Exceptions\InvalidOrderTransition;
 use App\Filament\Forms\MoneyInput;
 use App\Models\AdminUser;
 use App\Models\Order;
+use App\Services\Documents\OrderDocuments;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -50,6 +51,16 @@ class OrderActions
             ->action(function (Order $record, MarkOfflinePaymentReceived $markOfflinePaymentReceived): void {
                 self::attempt(fn () => $markOfflinePaymentReceived->execute($record, self::admin()), 'Payment recorded');
             });
+    }
+
+    public static function downloadInvoice(): Action
+    {
+        return Action::make('downloadInvoice')
+            ->label('Invoice PDF')
+            ->icon('heroicon-o-document-arrow-down')
+            ->color('gray')
+            ->visible(fn (Order $record): bool => $record->invoice_number !== null)
+            ->action(fn (Order $record, OrderDocuments $documents) => $documents->downloadInvoice($record));
     }
 
     public static function refund(): Action

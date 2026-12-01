@@ -23,7 +23,10 @@ return new class extends Migration
             $table->string('product_image')->nullable();
             $table->unsignedInteger('unit_price_cents');
             $table->unsignedInteger('quantity');
-            $table->unsignedInteger('line_total_cents');
+            $table->unsignedInteger('line_total_cents'); // before the order discount
+            $table->unsignedInteger('discount_cents')->default(0); // this line's share of the order discount
+            $table->unsignedSmallInteger('tax_rate_bps')->default(0);
+            $table->unsignedInteger('tax_cents')->default(0); // VAT included in (line total - discount)
             $table->timestamps();
         });
     }

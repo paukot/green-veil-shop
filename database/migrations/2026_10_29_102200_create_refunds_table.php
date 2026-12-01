@@ -17,7 +17,9 @@ return new class extends Migration
             $table->foreignId('order_id')->constrained()->cascadeOnDelete();
             $table->foreignId('payment_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedInteger('amount_cents');
+            $table->unsignedInteger('tax_cents')->default(0); // VAT given back, at the order's rate
             $table->char('currency', 3);
+            $table->string('credit_note_number')->nullable()->unique();
             $table->string('reason')->nullable();
             $table->string('provider_refund_id')->nullable()->unique();
             $table->foreignId('admin_user_id')->nullable()->constrained()->nullOnDelete();

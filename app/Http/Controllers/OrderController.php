@@ -48,6 +48,7 @@ class OrderController extends Controller
             'timeline' => OrderStatusTransitionResource::collection($order->transitions),
             'refunds' => $order->refunds->map(fn (Refund $refund): array => [
                 'id' => $refund->id,
+                'credit_note_number' => $refund->credit_note_number,
                 'amount' => $refund->amount,
                 'created_at' => $refund->created_at?->toISOString(),
             ])->all(),

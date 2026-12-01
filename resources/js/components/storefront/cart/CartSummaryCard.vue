@@ -59,7 +59,7 @@ const estimatedShipping = computed<Money | null>(
             :shipping="estimatedShipping"
             :total="total"
             total-label="Estimated total"
-            note="Delivery is confirmed at checkout"
+            note="Prices include VAT. Delivery is confirmed at checkout."
         />
 
         <div class="flex flex-col gap-3">

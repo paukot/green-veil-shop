@@ -478,6 +478,11 @@ export type CheckoutPageProps = {
     canSaveAddress?: boolean;
     appliedPromotion?: AppliedPromotionData | null;
     availablePromotions?: AvailablePromotionData[];
+    /** VAT per shipping country: rate in basis points and the VAT inside the goods. */
+    vat: {
+        rates: Record<string, number>;
+        goods_tax: Record<string, Money>;
+    };
 };
 
 export type OrderDetailData = {
@@ -489,6 +494,8 @@ export type OrderDetailData = {
     discount: Money;
     shipping: Money;
     tax: Money;
+    tax_rate_bps: number;
+    invoice_number?: string | null;
     total: Money;
     refunded: Money;
     currency: string;
@@ -579,6 +586,7 @@ export type OrderTimelineEntry = {
 
 export type OrderRefundData = {
     id: number;
+    credit_note_number: string | null;
     amount: Money;
     created_at: string | null;
 };

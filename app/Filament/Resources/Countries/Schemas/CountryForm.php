@@ -44,6 +44,19 @@ class CountryForm
                                     ->label('Shipping Available')
                                     ->default(true)
                                     ->helperText('Selectable as destination during checkout.'),
+                                // Stored in basis points (2300), entered as a percentage (23).
+                                TextInput::make('vat_rate_bps')
+                                    ->label('VAT Rate')
+                                    ->numeric()
+                                    ->step(0.01)
+                                    ->minValue(0)
+                                    ->maxValue(50)
+                                    ->suffix('%')
+                                    ->default(0)
+                                    ->required()
+                                    ->helperText('Standard rate charged on orders shipped here. Use 0 outside the EU.')
+                                    ->formatStateUsing(fn (mixed $state): ?string => is_numeric($state) ? number_format((int) $state / 100, 2, '.', '') : null)
+                                    ->dehydrateStateUsing(fn (mixed $state): int => is_numeric($state) ? (int) round((float) $state * 100) : 0),
                                 TextInput::make('sort_order')
                                     ->label('Sort Order')
                                     ->numeric()

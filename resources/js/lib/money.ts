@@ -67,3 +67,20 @@ export function zeroMoney(currency: string = moneyCurrency): Money {
 export function multiplyCents(amount: Money, quantity: number): number {
     return amount.cents * quantity;
 }
+
+/**
+ * VAT contained in a tax-inclusive amount, in cents: cents × rate / (1 + rate), rounded half
+ * up. Mirrors Money::includedTax() on the server, so checkout shows what the order stores.
+ */
+export function includedTaxCents(cents: number, rateBps: number): number {
+    if (rateBps <= 0 || cents <= 0) return 0;
+    const numerator = cents * rateBps;
+    const denominator = 10_000 + rateBps;
+    const whole = Math.floor(numerator / denominator);
+    return 2 * (numerator % denominator) >= denominator ? whole + 1 : whole;
+}
+
+/** A VAT rate in basis points as a percentage label, e.g. 2300 → "23%", 2550 → "25.5%". */
+export function formatTaxRate(rateBps: number): string {
+    return `${Number((rateBps / 100).toFixed(2))}%`;
+}

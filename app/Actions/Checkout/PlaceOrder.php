@@ -5,6 +5,7 @@ namespace App\Actions\Checkout;
 use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\Order;
 use App\Models\PaymentOption;
@@ -13,6 +14,7 @@ use App\Models\Promotion;
 use App\Services\Cart\Cart;
 use App\Services\Cart\CartLine;
 use App\Services\CartService;
+use App\Services\Tax\TaxCalculator;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,7 @@ class PlaceOrder
     public function __construct(
         protected CartService $cartService,
         protected TransitionOrder $transitionOrder,
+        protected TaxCalculator $taxCalculator,
     ) {}
 
     /**
@@ -70,6 +73,9 @@ class PlaceOrder
 
             $shipping = $deliveryOption->costFor($subtotal);
 
+            $shippingCountry = strtoupper((string) ($data->shippingAddress['country'] ?? config('shop.home_country')));
+            $tax = $this->taxCalculator->forCart($cart, $promotion, $discount, $shipping, Country::vatRateFor($shippingCountry));
+
             foreach ($cart->lines as $line) {
                 if ($line->variant->track_inventory) {
                     $line->variant->decrement('stock_quantity', $line->quantity);
@@ -86,13 +92,16 @@ class PlaceOrder
                 'subtotal_cents' => $subtotal->cents,
                 'discount_cents' => $discount->cents,
                 'shipping_cents' => $shipping->cents,
-                'tax_cents' => 0,
+                'tax_cents' => $tax->total->cents,
+                'shipping_tax_cents' => $tax->shippingTax->cents,
+                'tax_rate_bps' => $tax->rateBps,
                 'total_cents' => $subtotal->subtract($discount)->add($shipping)->clampToZero()->cents,
                 'currency' => $subtotal->currency,
                 'customer_name' => $data->customerName,
                 'customer_email' => $data->customerEmail,
                 'customer_phone' => $data->customerPhone,
                 'shipping_address' => $data->shippingAddress,
+                'shipping_country' => $shippingCountry,
                 'billing_address' => $data->billingAddress,
                 'notes' => $data->notes,
                 'placed_at' => now(),
@@ -108,6 +117,9 @@ class PlaceOrder
                 'unit_price_cents' => $line->variant->price_cents,
                 'quantity' => $line->quantity,
                 'line_total_cents' => $line->lineTotal()->cents,
+                'discount_cents' => $tax->discountFor($line->variant->id)->cents,
+                'tax_rate_bps' => $tax->rateBps,
+                'tax_cents' => $tax->taxFor($line->variant->id)->cents,
             ], $cart->lines));
 
             if ($data->saveAddressToProfile && $data->user && $data->user->canAddAddress()) {
