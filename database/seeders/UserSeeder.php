@@ -9,6 +9,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
@@ -21,14 +22,16 @@ class UserSeeder extends Seeder
         $now = Carbon::now();
 
         // 1. Ensure standard test accounts exist
+        // The shared demo shopper; its sign-in details are public (config/demo.php).
         User::updateOrCreate(
-            ['email' => 'customer@example.com'],
-            ['name' => 'Storefront Customer', 'password' => $password, 'email_verified_at' => $now],
+            ['email' => config('demo.customer.email')],
+            ['name' => 'Storefront Customer', 'password' => Hash::make((string) config('demo.customer.password')), 'email_verified_at' => $now],
         );
 
+        // Owns part of the seeded order history; nobody signs in as it.
         User::updateOrCreate(
             ['email' => 'admin@example.com'],
-            ['name' => 'Admin Customer Profile', 'password' => $password, 'email_verified_at' => $now],
+            ['name' => 'Admin Customer Profile', 'password' => Hash::make(Str::random(32)), 'email_verified_at' => $now],
         );
 
         // 2. Generate 75 diverse customer accounts

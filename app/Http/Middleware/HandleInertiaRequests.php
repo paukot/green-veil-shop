@@ -92,11 +92,12 @@ class HandleInertiaRequests extends Middleware
                 'currency' => config('shop.currency'),
                 'locale' => str_replace('_', '-', (string) config('shop.locale')),
             ],
-            'demo_mode' => (bool) config('app.demo_mode', false),
-            'demo_notice' => (string) config(
-                'app.demo_notice',
-                'This website is for demonstration purposes only. Payments are not processed and orders will not be fulfilled.'
-            ),
+            // Null outside demo mode. Everything the banner and checkout hint say comes from config/demo.php.
+            'demo' => config('demo.enabled') ? [
+                'notice' => (string) config('demo.notice'),
+                'test_card' => config('demo.test_card'),
+                'resets' => 'Resets nightly at '.config('demo.reset_at').' '.config('app.timezone'),
+            ] : null,
             'navigation' => $navigation,
             'auth' => [
                 'user' => $user ? [

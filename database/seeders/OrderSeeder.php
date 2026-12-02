@@ -69,7 +69,7 @@ class OrderSeeder extends Seeder
 
         $users = User::query()->get();
         $adminUser = $users->firstWhere('email', 'admin@example.com');
-        $customerUser = $users->firstWhere('email', 'customer@example.com');
+        $customerUser = $users->firstWhere('email', config('demo.customer.email'));
 
         $deliveryOptions = DeliveryOption::query()->get()->keyBy('code');
         $standardDelivery = $deliveryOptions->get('standard') ?? $deliveryOptions->first();

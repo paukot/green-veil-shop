@@ -15,6 +15,7 @@ use App\Exceptions\InvalidOrderTransition;
 use App\Filament\Forms\MoneyInput;
 use App\Models\AdminUser;
 use App\Models\Order;
+use App\Payments\Stripe\StripeGateway;
 use App\Services\Documents\OrderDocuments;
 use App\Support\Money;
 use Filament\Actions\Action;
@@ -26,7 +27,9 @@ use Filament\Notifications\Notification;
  * Order actions shared by the orders table and the edit page.
  *
  * Each one goes through an action class, so the move is checked against the order's allowed
- * transitions and recorded in its history with the admin who made it.
+ * transitions and recorded in its history with the admin who made it. Each also needs its own
+ * ability: an admin with the whole orders area has them all, while the read-only demo role is
+ * granted `fulfil_order` alone.
  */
 class OrderActions
 {
@@ -48,11 +51,47 @@ class OrderActions
             ->color('success')
             ->requiresConfirmation()
             ->modalDescription('Record that the money for this order has arrived. An order awaiting payment moves on to processing.')
+            ->authorize(fn (): bool => self::allows('fulfil_order'))
             ->visible(fn (Order $record): bool => $record->paymentDriver()->isOffline()
                 && $record->payment_status->canTransitionTo(PaymentStatus::Paid))
             ->action(function (Order $record, MarkOfflinePaymentReceived $markOfflinePaymentReceived): void {
                 self::attempt(fn () => $markOfflinePaymentReceived->execute($record, AdminUser::current()), 'Payment recorded');
             });
+    }
+
+    public static function viewInStripe(): Action
+    {
+        $stripeBase = StripeGateway::dashboardUrl();
+
+        return Action::make('viewInStripe')
+            ->label('View in Stripe')
+            ->icon('heroicon-o-arrow-top-right-on-square')
+            ->color('gray')
+            ->url(
+                fn (Order $record): ?string => $record->stripe_payment_intent_id
+                    ? "{$stripeBase}payments/{$record->stripe_payment_intent_id}"
+                    : ($record->stripe_session_id ? "{$stripeBase}checkout/sessions/{$record->stripe_session_id}" : null),
+                shouldOpenInNewTab: true
+            )
+            ->visible(fn (Order $record): bool => filled($record->stripe_payment_intent_id) || filled($record->stripe_session_id));
+    }
+
+    /**
+     * Everything an admin can do from an order's own page, for the edit and view pages alike.
+     *
+     * @return list<Action>
+     */
+    public static function headerActions(): array
+    {
+        return [
+            self::viewInStripe(),
+            self::downloadInvoice(),
+            self::confirmOfflinePayment(),
+            self::markShipped(),
+            self::markDelivered(),
+            self::refund(),
+            self::cancel(),
+        ];
     }
 
     public static function downloadInvoice(): Action
@@ -73,6 +112,7 @@ class OrderActions
             ->color('warning')
             ->modalHeading(fn (Order $record): string => "Refund Order #{$record->number}")
             ->modalDescription('Process a full or partial refund. If this order was paid via Stripe, the refund is executed directly with the Stripe gateway.')
+            ->authorize(fn (): bool => self::allows('refund_order'))
             ->visible(fn (Order $record): bool => $record->payment_status->isCaptured()
                 && $record->refundableAmount()->isPositive())
             ->schema([
@@ -134,6 +174,7 @@ class OrderActions
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading('Cancel Order')
+            ->authorize(fn (): bool => self::allows('cancel_order'))
             ->modalDescription('Cancel this unpaid order? Its reserved stock and promotion use are given back. A paid order is closed with a refund instead.')
             ->visible(fn (Order $record): bool => $record->isCancellable())
             ->action(function (Order $record, CancelOrder $cancelOrder): void {
@@ -151,10 +192,16 @@ class OrderActions
             ->icon($icon)
             ->color($color)
             ->requiresConfirmation()
+            ->authorize(fn (): bool => self::allows('fulfil_order'))
             ->visible(fn (Order $record): bool => $record->status->canTransitionTo($to))
             ->action(function (Order $record, TransitionOrder $transitionOrder) use ($to, $successTitle): void {
                 self::attempt(fn () => $transitionOrder->execute($record, $to, actor: AdminUser::current()), $successTitle);
             });
+    }
+
+    private static function allows(string $ability): bool
+    {
+        return AdminUser::current()?->can($ability) ?? false;
     }
 
     /**

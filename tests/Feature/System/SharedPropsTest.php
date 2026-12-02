@@ -50,22 +50,18 @@ test('shared auth user does not expose sensitive admin or password fields', func
     );
 });
 
-test('shared demo mode props reflect configuration', function () {
-    config(['app.demo_mode' => true, 'app.demo_notice' => 'Custom demo notice for testing']);
+test('shared demo props carry the notice, test card and reset time only in demo mode', function () {
+    config(['demo.enabled' => true, 'demo.notice' => 'Custom demo notice for testing', 'demo.reset_at' => '04:15', 'app.timezone' => 'UTC']);
 
-    $response = $this->get('/');
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page
-        ->where('demo_mode', true)
-        ->where('demo_notice', 'Custom demo notice for testing')
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('demo.notice', 'Custom demo notice for testing')
+        ->where('demo.test_card.number', '4242 4242 4242 4242')
+        ->where('demo.resets', 'Resets nightly at 04:15 UTC')
     );
 
-    config(['app.demo_mode' => false]);
-    $responseInactive = $this->get('/');
-    $responseInactive->assertOk();
-    $responseInactive->assertInertia(fn ($page) => $page
-        ->where('demo_mode', false)
-    );
+    config(['demo.enabled' => false]);
+
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->where('demo', null));
 });
 
 test('the cart badge prices the bag from the catalogue, never from prices stored in the session', function () {

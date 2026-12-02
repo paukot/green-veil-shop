@@ -125,7 +125,8 @@ services:
                 max-size: '10m'
                 max-file: '3'
 
-    # Laravel scheduler (routes/console.php: orders:sweep-stale every 15 minutes).
+    # Laravel scheduler (routes/console.php): stale-order sweep every 15 minutes, daily pruning,
+    # and the nightly demo reset at DEMO_RESET_AT while APP_DEMO_MODE is on.
     scheduler:
         image: *app-image
         restart: unless-stopped

@@ -40,6 +40,14 @@ export type CustomerUser = {
     created_at?: string;
 };
 
+export type DemoInfo = {
+    notice: string;
+    /** Stripe's published test card. */
+    test_card: { number: string; expiry: string; cvc: string };
+    /** e.g. "Resets nightly at 03:30 UTC". */
+    resets: string;
+};
+
 export type SharedProps = {
     name: string;
     /** Absolute site URL without a trailing slash, for canonical and Open Graph links. */
@@ -48,8 +56,8 @@ export type SharedProps = {
         currency: string;
         locale: string;
     };
-    demo_mode?: boolean;
-    demo_notice?: string;
+    /** Null unless the shop runs as the public portfolio demo. */
+    demo: DemoInfo | null;
     navigation: CategoryNavigationItem[];
     auth: {
         user: CustomerUser | null;

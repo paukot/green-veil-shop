@@ -140,6 +140,14 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
     }
 
     /**
+     * The shared demo account, whose sign-in details are public: it may not change them.
+     */
+    public function isDemo(): bool
+    {
+        return $this->adminRole?->isDemo() ?? false;
+    }
+
+    /**
      * Map a granular action ability string (e.g. view_any_order) to its parent category.
      */
     public static function mapAbilityToCategory(string $ability): ?string

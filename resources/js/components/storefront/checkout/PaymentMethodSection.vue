@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { RadioCard, RadioCardGroup, TextareaField } from '@/components/form';
 import Badge from '@/components/ui/Badge.vue';
-import type { PaymentOptionItem } from '@/types/storefront';
+import type { PaymentOptionItem, SharedProps } from '@/types/storefront';
 
 defineProps<{
     options: PaymentOptionItem[];
@@ -10,6 +12,9 @@ defineProps<{
 
 const selectedId = defineModel<number>({ required: true });
 const notes = defineModel<string>('notes', { required: true });
+
+/** On the portfolio demo, card payments run in Stripe test mode with its test card. */
+const testCard = computed(() => usePage<SharedProps>().props.demo?.test_card);
 </script>
 
 <template>
@@ -32,6 +37,24 @@ const notes = defineModel<string>('notes', { required: true });
                     <Badge v-if="option.driver === 'stripe'" tone="brand">
                         Card · Apple Pay
                     </Badge>
+                </template>
+                <template #description>
+                    <span
+                        v-if="option.description"
+                        class="mt-1 block text-xs text-ink-subtle"
+                    >
+                        {{ option.description }}
+                    </span>
+                    <span
+                        v-if="testCard && option.driver === 'stripe'"
+                        class="mt-2 block rounded-md bg-clay-50 px-2 py-1.5 text-xs text-clay-900"
+                    >
+                        Demo: Stripe test mode. Pay with card
+                        <span class="font-semibold whitespace-nowrap">{{
+                            testCard.number
+                        }}</span
+                        >, {{ testCard.expiry }}, {{ testCard.cvc }}.
+                    </span>
                 </template>
             </RadioCard>
         </RadioCardGroup>

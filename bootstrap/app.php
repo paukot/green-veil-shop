@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
 
+        // The nightly demo reset puts the shop in maintenance; the health check keeps answering
+        // so the container is not reported unhealthy for doing its job.
+        $middleware->preventRequestsDuringMaintenance(except: ['/up']);
+
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

@@ -7,11 +7,11 @@ namespace App\Filament\Resources\Orders\Tables;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\Actions\OrderActions;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
-use App\Payments\Stripe\StripeGateway;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -21,8 +21,6 @@ class OrdersTable
 {
     public static function configure(Table $table): Table
     {
-        $stripeBase = StripeGateway::dashboardUrl();
-
         return $table
             // Row actions ask each order for its payment driver.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('paymentOption'))
@@ -67,22 +65,16 @@ class OrdersTable
             ->recordActions([
                 EditAction::make()
                     ->label('Manage'),
+                // Read-only roles (the demo admin) open the order's view page instead.
+                ViewAction::make()
+                    ->hidden(fn (Order $record): bool => OrderResource::canEdit($record)),
                 ActionGroup::make([
                     OrderActions::confirmOfflinePayment(),
                     OrderActions::markShipped(),
                     OrderActions::markDelivered(),
                     OrderActions::refund(),
                     OrderActions::cancel(),
-                    Action::make('viewInStripe')
-                        ->label('View in Stripe')
-                        ->icon('heroicon-o-arrow-top-right-on-square')
-                        ->url(
-                            fn (Order $record): ?string => $record->stripe_payment_intent_id
-                                ? "{$stripeBase}payments/{$record->stripe_payment_intent_id}"
-                                : ($record->stripe_session_id ? "{$stripeBase}checkout/sessions/{$record->stripe_session_id}" : null),
-                            shouldOpenInNewTab: true
-                        )
-                        ->visible(fn (Order $record): bool => filled($record->stripe_payment_intent_id) || filled($record->stripe_session_id)),
+                    OrderActions::viewInStripe(),
                 ]),
             ]);
     }

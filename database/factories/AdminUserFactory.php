@@ -59,6 +59,17 @@ class AdminUserFactory extends Factory
     }
 
     /**
+     * The public demo account: read-only apart from fulfilling orders.
+     */
+    public function demo(): static
+    {
+        return $this->state(fn () => [
+            'admin_role_id' => (AdminRole::query()->firstWhere('slug', AdminRole::DEMO_SLUG)
+                ?? AdminRole::factory()->demo()->create())->id,
+        ]);
+    }
+
+    /**
      * Admin user with specific role.
      */
     public function withRole(AdminRole $role): static

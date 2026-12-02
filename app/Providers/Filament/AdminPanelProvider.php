@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Pages\Auth\Login;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -33,7 +34,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('Green Veil')
             ->authGuard('admin')
             ->authPasswordBroker('admin_users')
-            ->login()
+            ->login(Login::class)
             ->profile(page: EditProfile::class, isSimple: false)
             ->databaseNotifications()
             ->databaseNotificationsPolling('60s')

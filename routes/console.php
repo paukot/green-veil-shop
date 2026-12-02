@@ -2,6 +2,27 @@
 
 declare(strict_types=1);
 
+use App\Models\StripeEvent;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('orders:sweep-stale')->everyFifteenMinutes();
+// Release stock held by unpaid orders. A slow run must not overlap the next one.
+Schedule::command('orders:sweep-stale')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
+// Housekeeping: handled Stripe events, failed jobs and read notifications older than they are useful.
+Schedule::command('model:prune', ['--model' => [StripeEvent::class]])->daily()->onOneServer();
+Schedule::command('queue:prune-failed', ['--hours' => 24 * 14])->daily()->onOneServer();
+Schedule::call(fn () => DatabaseNotification::query()
+    ->whereNotNull('read_at')
+    ->where('read_at', '<', now()->subDays(90))
+    ->delete())
+    ->name('notifications:prune-read')
+    ->daily()
+    ->onOneServer();
+
+// Portfolio demo: back to the seed data every night (config/demo.php).
+Schedule::command('app:demo-reset')
+    ->dailyAt((string) config('demo.reset_at'))
+    ->when(fn (): bool => (bool) config('demo.enabled'))
+    ->withoutOverlapping()
+    ->onOneServer();

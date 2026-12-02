@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\AdminRole;
+use App\Models\Order;
+use App\Models\User;
+use Database\Seeders\AdminRoleSeeder;
+
+it('refuses to touch the data when demo mode is off', function () {
+    config(['demo.enabled' => false]);
+    $order = Order::factory()->create();
+
+    $this->artisan('app:demo-reset')->assertFailed();
+
+    expect($order->fresh())->not->toBeNull();
+});
+
+it('empties the visitor data and seeds the demo again', function () {
+    config(['demo.enabled' => true]);
+    Order::factory()->count(2)->create();
+    User::factory()->create(['email' => 'visitor@example.com']);
+
+    $this->artisan('app:demo-reset', ['--seeder' => AdminRoleSeeder::class])->assertSuccessful();
+
+    expect(Order::count())->toBe(0);
+    expect(User::where('email', 'visitor@example.com')->exists())->toBeFalse();
+    expect(AdminRole::where('slug', AdminRole::DEMO_SLUG)->exists())->toBeTrue();
+    expect(app()->isDownForMaintenance())->toBeFalse();
+});

@@ -50,7 +50,7 @@ class ReviewSeeder extends Seeder
     public function run(): void
     {
         $moderatorId = AdminUser::query()->value('id');
-        $demoEmails = ['customer@example.com', 'admin@example.com'];
+        $demoEmails = [config('demo.customer.email'), 'admin@example.com'];
         $now = Carbon::now();
 
         // Plain rows: each joins a line to its order's customer and date.

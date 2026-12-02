@@ -77,12 +77,7 @@ const unreadNotifications = computed(
 const favouritesCount = computed(() =>
     favourites.badgeCount(page.props.favourites?.length),
 );
-const isDemoMode = computed(() => Boolean(page.props.demo_mode));
-const demoNotice = computed(
-    () =>
-        page.props.demo_notice ||
-        'This website is for demonstration purposes only. Payments are not processed and orders will not be fulfilled.',
-);
+const demo = computed(() => page.props.demo);
 
 const isFavouritesPage = computed(() =>
     page.url.startsWith(favouritesIndex.url()),
@@ -93,21 +88,25 @@ const isFavouritesPage = computed(() =>
     <aside
         aria-label="Announcement"
         :class="
-            isDemoMode
-                ? 'bg-clay-800 text-clay-50'
-                : 'bg-rose-950 text-cream-100'
+            demo ? 'bg-clay-800 text-clay-50' : 'bg-rose-950 text-cream-100'
         "
     >
         <Container
             class="flex min-h-8 items-center justify-center gap-2 py-2 text-center text-xs"
         >
-            <template v-if="isDemoMode">
+            <template v-if="demo">
                 <span
                     class="inline-flex h-6 shrink-0 items-center rounded-full bg-clay-950/40 px-2 font-semibold tracking-wider uppercase"
                 >
                     Demo
                 </span>
-                <span>{{ demoNotice }}</span>
+                <span>
+                    {{ demo.notice }}
+                    <span class="hidden md:inline">
+                        Test card {{ demo.test_card.number }}.
+                        {{ demo.resets }}.
+                    </span>
+                </span>
             </template>
             <span v-else>
                 Skincare, makeup & fragrance<template
