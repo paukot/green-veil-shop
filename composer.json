@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/blank-vue-starter-kit",
+    "name": "paukot/green-veil",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Cosmetics shop demo: Laravel 13, Inertia v3 + Vue 3, Filament 5 admin, Stripe Checkout with a webhook inbox.",
+    "keywords": ["laravel", "inertia", "vue", "filament", "stripe", "e-commerce"],
     "license": "MIT",
     "require": {
         "php": "^8.5",
@@ -85,11 +85,8 @@
         "test:type-coverage": [
             "pest --type-coverage --min=100 --memory-limit=1G"
         ],
-        "test:parallel": [
-            "@php artisan test --parallel"
-        ],
-        "test:unit": [
-            "pest --parallel"
+        "test:pest": [
+            "pest --parallel --exclude-testsuite=Browser"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
