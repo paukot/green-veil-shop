@@ -153,13 +153,14 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
     public static function mapAbilityToCategory(string $ability): ?string
     {
         return match (true) {
+            // Checked first: `_admin_user` would otherwise match the customers' `_user` suffix.
+            str_ends_with($ability, '_admin_user') || str_ends_with($ability, '_admin_role') || str_ends_with($ability, '_stripe_event') || str_ends_with($ability, '_pulse') => 'system',
             str_ends_with($ability, '_order') || str_ends_with($ability, '_order_item') => 'orders',
             str_ends_with($ability, '_product') || str_ends_with($ability, '_category') || str_ends_with($ability, '_promotion') || str_ends_with($ability, '_brand') || str_ends_with($ability, '_review') => 'shop',
             str_ends_with($ability, '_user') || str_ends_with($ability, '_customer') => 'customers',
             str_ends_with($ability, '_payment') => 'finance',
             str_ends_with($ability, '_slider_item') => 'marketing',
             str_ends_with($ability, '_delivery_option') || str_ends_with($ability, '_payment_option') || str_ends_with($ability, '_country') => 'settings',
-            str_ends_with($ability, '_admin_user') || str_ends_with($ability, '_admin_role') || str_ends_with($ability, '_stripe_event') => 'system',
             default => null,
         };
     }

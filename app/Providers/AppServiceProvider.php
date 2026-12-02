@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -73,17 +74,27 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Admin abilities resolve through the admin's role. Policies are discovered by name
+     * Admin abilities resolve through the admin's role, except abilities defined as a gate
+     * below, which decide for themselves. Policies are discovered by name
      * (App\Policies\{Model}Policy).
      */
     protected function configureAuthorization(): void
     {
         Gate::before(function (Authenticatable $user, string $ability, array $arguments = []) {
-            if ($user instanceof AdminUser && empty($arguments)) {
+            if ($user instanceof AdminUser && empty($arguments) && ! Gate::has($ability)) {
                 return $user->hasPermission($ability);
             }
 
             return null;
+        });
+
+        // Pulse checks the default guard's user, which is the storefront customer in a normal
+        // request, but its dashboard belongs to staff with access to the System area, who sign
+        // in on the admin guard. The nullable parameter lets the gate run for guests too.
+        Gate::define('viewPulse', function (?Authenticatable $defaultGuardUser = null): bool {
+            $admin = Auth::guard('admin')->user();
+
+            return $admin instanceof AdminUser && $admin->can('view_pulse');
         });
     }
 

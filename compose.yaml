@@ -43,6 +43,8 @@ x-app-environment: &app-environment
 
     # --- Application ---
     APP_DEMO_MODE: ${APP_DEMO_MODE:-true}
+    # Pulse's Servers card names the machine by this, not by each container's random hostname.
+    PULSE_SERVER_NAME: ${PULSE_SERVER_NAME:-green-veil}
     # Server-side rendering: the `ssr` service renders each first page load, so crawlers and
     # slow devices get real HTML. If it is down, Inertia falls back to client-side rendering.
     INERTIA_SSR_ENABLED: ${INERTIA_SSR_ENABLED:-true}
@@ -126,7 +128,8 @@ services:
                 max-file: '3'
 
     # Laravel scheduler (routes/console.php): stale-order sweep every 15 minutes, daily pruning,
-    # and the nightly demo reset at DEMO_RESET_AT while APP_DEMO_MODE is on.
+    # the nightly demo reset at DEMO_RESET_AT while APP_DEMO_MODE is on, and a Pulse server
+    # snapshot (`pulse:check --once`) every minute.
     scheduler:
         image: *app-image
         restart: unless-stopped

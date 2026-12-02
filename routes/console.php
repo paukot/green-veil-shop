@@ -20,6 +20,12 @@ Schedule::call(fn () => DatabaseNotification::query()
     ->daily()
     ->onOneServer();
 
+// Pulse's Servers card: one CPU, memory and disk snapshot a minute, instead of a pulse:check daemon.
+Schedule::command('pulse:check --once')
+    ->everyMinute()
+    ->when(fn (): bool => (bool) config('pulse.enabled'))
+    ->onOneServer();
+
 // Portfolio demo: back to the seed data every night (config/demo.php).
 Schedule::command('app:demo-reset')
     ->dailyAt((string) config('demo.reset_at'))

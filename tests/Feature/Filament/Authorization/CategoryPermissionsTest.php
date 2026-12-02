@@ -116,3 +116,14 @@ describe('Category-Level Role-Based Access Control', function () {
         expect(InventoryAlertsTable::canView())->toBeFalse();
     });
 });
+
+it('lets a role with only System access manage staff accounts, not customers', function () {
+    $systemAdmin = AdminUser::factory()
+        ->withRole(AdminRole::factory()->withCategories(['system'])->create())
+        ->create();
+
+    $this->actingAs($systemAdmin, 'admin');
+
+    $this->get('/admin/admin-users')->assertOk();
+    $this->get('/admin/users')->assertForbidden();
+});
