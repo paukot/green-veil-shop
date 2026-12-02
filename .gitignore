@@ -45,6 +45,7 @@ yarn-error.log
 /.pi
 /.mcp.json
 /AGENTS.md
+/.github/copilot-instructions.md
 /CLAUDE.md
 /boost.json
 /opencode.json
