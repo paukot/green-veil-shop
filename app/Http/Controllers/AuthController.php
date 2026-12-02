@@ -88,6 +88,10 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Account pages are stored encrypted in browser history; rotating the key on sign-out
+        // means the back button cannot show them again from history. Set on the new session.
+        Inertia::clearHistory();
+
         return redirect()->route('home')->with('success', 'You have been signed out.');
     }
 }

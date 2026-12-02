@@ -27,17 +27,11 @@ const props = defineProps<{
             <h2 class="font-serif text-2xl text-ink">
                 {{ title }}
             </h2>
-            <p
-                v-if="description"
-                class="text-sm text-ink-muted"
-            >
+            <p v-if="description" class="text-sm text-ink-muted">
                 {{ description }}
             </p>
         </div>
-        <div
-            v-if="$slots.actions"
-            class="flex flex-wrap justify-center gap-3"
-        >
+        <div v-if="$slots.actions" class="flex flex-wrap justify-center gap-3">
             <slot name="actions" />
         </div>
     </div>

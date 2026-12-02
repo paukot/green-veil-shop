@@ -20,7 +20,7 @@ import { index as productsIndex } from '@/routes/products';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import { index as cartIndex } from '@/routes/cart';
 import { index as favouritesIndex } from '@/routes/favourites';
-import { profile, rituals as accountRituals } from '@/routes/account';
+import { profile } from '@/routes/account';
 import { index as ordersIndex } from '@/routes/account/orders';
 import { cn } from '@/lib/utils';
 
@@ -154,7 +154,7 @@ const rowClass =
 
             <div class="flex flex-col border-t border-border pt-6">
                 <Link
-                    :href="user ? accountRituals.url() : favouritesIndex.url()"
+                    :href="favouritesIndex.url()"
                     :class="rowClass"
                     @click="close"
                 >
@@ -162,7 +162,7 @@ const rowClass =
                         class="size-6 text-rose-700"
                         aria-hidden="true"
                     />
-                    Favourites
+                    Wishlist
                     <Badge v-if="favouritesCount > 0" class="ml-auto">
                         {{ favouritesCount }}
                     </Badge>

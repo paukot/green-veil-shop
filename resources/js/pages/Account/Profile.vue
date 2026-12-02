@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/components/storefront/SeoHead';
+import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
-import AccountLayout from '@/layouts/AccountLayout.vue';
 import { formatMonthYear } from '@/lib/utils';
 import {
     updateProfile as updateProfileRoute,
     updatePassword as updatePasswordRoute,
 } from '@/actions/App/Http/Controllers/AccountController';
-
-defineOptions({
-    layout: AccountLayout,
-});
 
 interface ProfileProps {
     profile: {
@@ -64,7 +60,7 @@ const updatePassword = () => {
 </script>
 
 <template>
-    <Head title="Account Profile & Security" />
+    <SeoHead title="Account Profile & Security" noindex />
 
     <div class="flex flex-col gap-6">
         <!-- Personal Details Section -->

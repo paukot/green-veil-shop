@@ -39,6 +39,8 @@ const props = withDefaults(
         promoSuccess?: string | null;
         /** The mobile summary sits above the form, so it has no submit button of its own. */
         showSubmit?: boolean;
+        /** The checkout form the submit button belongs to; the summary sits outside it. */
+        formId?: string;
         /** Render without the card chrome (used inside the mobile accordion). */
         bare?: boolean;
     }>(),
@@ -161,6 +163,7 @@ const emit = defineEmits<{
         <Button
             v-if="showSubmit"
             type="submit"
+            :form="formId"
             size="lg"
             block
             :loading="processing"

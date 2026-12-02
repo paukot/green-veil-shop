@@ -52,10 +52,10 @@ describe('Favourites Toggle & Listing', function () {
             );
         });
 
-        it('redirects guests attempting to access account rituals to login', function () {
-            $response = $this->get(route('account.rituals'));
-
-            $response->assertRedirect(route('login'));
+        it('sends the old account wishlist address to the wishlist', function () {
+            $this->get('/account/saved-rituals')
+                ->assertStatus(301)
+                ->assertRedirect(route('favourites.index'));
         });
     });
 

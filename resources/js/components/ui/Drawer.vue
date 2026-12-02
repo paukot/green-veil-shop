@@ -79,7 +79,9 @@ onMounted(() => {
                 :class="
                     cn(
                         'pointer-events-none fixed inset-y-0 z-50 flex w-full flex-col outline-none',
-                        side === 'right' ? 'right-0 pl-12 sm:pl-0' : 'left-0 pr-12 sm:pr-0',
+                        side === 'right'
+                            ? 'right-0 pl-12 sm:pl-0'
+                            : 'left-0 pr-12 sm:pr-0',
                         size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-md',
                     )
                 "

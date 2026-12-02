@@ -1,20 +1,14 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import Container from '@/components/ui/Container.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import { computed, onMounted } from 'vue';
-import { Head, usePage } from '@inertiajs/vue3';
-import AccountLayout from '@/layouts/AccountLayout.vue';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+import { usePage } from '@inertiajs/vue3';
 import WishlistContent from '@/components/storefront/WishlistContent.vue';
 import type { CustomerUser, ProductCardData } from '@/types/storefront';
 import { useFavourites } from '@/composables/useFavourites';
 import { usePageLoading } from '@/composables/usePageLoading';
-
-defineOptions({
-    layout: (pageProps: { auth?: { user?: CustomerUser | null } }) =>
-        pageProps.auth?.user ? AccountLayout : StorefrontLayout,
-});
 
 const { isLoading } = usePageLoading();
 const page = usePage<{ auth: { user: CustomerUser | null } }>();
@@ -39,7 +33,7 @@ const displayedProducts = computed(() => {
 
 <template>
     <template v-if="user">
-        <Head title="Wishlist" />
+        <SeoHead title="Wishlist" noindex />
 
         <section class="flex flex-col gap-6" aria-labelledby="wishlist-heading">
             <div class="flex flex-col gap-2">
@@ -59,7 +53,7 @@ const displayedProducts = computed(() => {
     </template>
 
     <template v-else>
-        <Head title="Your Wishlist" />
+        <SeoHead title="Your Wishlist" noindex />
 
         <Section
             spacing="sm"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import type { SharedProps } from '@/types/storefront';
 import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon } from '@lucide/vue';
@@ -16,35 +16,49 @@ const toastMessage = ref('');
 const toastType = ref<'success' | 'info' | 'error'>('success');
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * What screen readers hear. These regions are always in the page: a live region added at the
+ * same moment as its text is often not announced, so the visible toast (which comes and goes)
+ * carries no role of its own.
+ */
+const politeAnnouncement = ref('');
+const assertiveAnnouncement = ref('');
+
+const DURATION_MS = { success: 4000, info: 4000, error: 5000 } as const;
+
+async function show(type: 'success' | 'info' | 'error', message: string) {
+    if (timer) {
+        clearTimeout(timer);
+    }
+
+    toastType.value = type;
+    toastMessage.value = message;
+    showToast.value = true;
+    timer = setTimeout(() => {
+        showToast.value = false;
+    }, DURATION_MS[type]);
+
+    // Clear first, so the same message flashed twice in a row is announced twice.
+    politeAnnouncement.value = '';
+    assertiveAnnouncement.value = '';
+    await nextTick();
+
+    if (type === 'error') {
+        assertiveAnnouncement.value = message;
+    } else {
+        politeAnnouncement.value = message;
+    }
+}
+
 watch(
     () => page.props.flash,
-    (newFlash) => {
-        if (timer) {
-            clearTimeout(timer);
-            timer = null;
-        }
-
-        if (newFlash?.success) {
-            toastMessage.value = newFlash.success;
-            toastType.value = 'success';
-            showToast.value = true;
-            timer = setTimeout(() => {
-                showToast.value = false;
-            }, 4000);
-        } else if (newFlash?.info) {
-            toastMessage.value = newFlash.info;
-            toastType.value = 'info';
-            showToast.value = true;
-            timer = setTimeout(() => {
-                showToast.value = false;
-            }, 4000);
-        } else if (newFlash?.error) {
-            toastMessage.value = newFlash.error;
-            toastType.value = 'error';
-            showToast.value = true;
-            timer = setTimeout(() => {
-                showToast.value = false;
-            }, 5000);
+    (flash) => {
+        if (flash?.success) {
+            void show('success', flash.success);
+        } else if (flash?.info) {
+            void show('info', flash.info);
+        } else if (flash?.error) {
+            void show('error', flash.error);
         }
     },
     { immediate: true, deep: true },
@@ -52,6 +66,13 @@ watch(
 </script>
 
 <template>
+    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {{ politeAnnouncement }}
+    </div>
+    <div class="sr-only" role="alert" aria-live="assertive" aria-atomic="true">
+        {{ assertiveAnnouncement }}
+    </div>
+
     <Transition
         enter-active-class="transition duration-300 ease-out"
         enter-from-class="translate-y-2 opacity-0"
@@ -61,7 +82,6 @@ watch(
         <div
             v-if="showToast"
             data-testid="toast"
-            aria-label="Notification"
             v-bind="$attrs"
             :class="
                 cn(
@@ -71,7 +91,6 @@ watch(
                         : 'bg-rose-950 text-cream-50',
                 )
             "
-            :role="toastType === 'error' ? 'alert' : 'status'"
         >
             <span
                 :class="

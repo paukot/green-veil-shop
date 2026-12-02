@@ -35,6 +35,11 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    // Bundle every dependency into bootstrap/ssr/ssr.js, so the production image can run the
+    // SSR server with Node alone, without shipping node_modules.
+    ssr: {
+        noExternal: true,
+    },
     server: {
         watch: {
             ignored: [
@@ -54,7 +59,6 @@ export default defineConfig({
             'bootstrap/ssr/**',
             'tailwind.config.js',
             'resources/js/actions/**',
-            'resources/js/components/ui/*',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
         ],
@@ -73,7 +77,6 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
-            'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],
         sortTailwindcss: {

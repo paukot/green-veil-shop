@@ -1,49 +1,36 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Head, Link, usePage, WhenVisible } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, usePage, WhenVisible } from '@inertiajs/vue3';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
-import { QuantityInput } from '@/components/form';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
-import FavouriteButton from '@/components/storefront/FavouriteButton.vue';
+import SeoHead from '@/components/storefront/SeoHead';
+import MobileBuyBar from '@/components/storefront/product/MobileBuyBar.vue';
 import ProductBenefitsBadges from '@/components/storefront/product/ProductBenefitsBadges.vue';
 import ProductDisclosureTabs from '@/components/storefront/product/ProductDisclosureTabs.vue';
 import ProductGallery from '@/components/storefront/product/ProductGallery.vue';
+import ProductPurchasePanel from '@/components/storefront/product/ProductPurchasePanel.vue';
 import ProductVariantSelector from '@/components/storefront/product/ProductVariantSelector.vue';
 import ProductReviews from '@/components/storefront/reviews/ProductReviews.vue';
 import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
 import { toCartLine, useCart } from '@/composables/useCart';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+import { useProductVariant } from '@/composables/useProductVariant';
 import { formatDiscount } from '@/lib/formatters';
 import { formatShort } from '@/lib/money';
+import { breadcrumbJsonLd, productJsonLd } from '@/lib/seo';
 import { index as productsIndex } from '@/routes/products';
-import type {
-    ProductDetailPageProps,
-    ProductVariantItem,
-} from '@/types/storefront';
-import {
-    CheckIcon,
-    SparklesIcon,
-    RabbitIcon,
-    RecycleIcon,
-    Share2Icon,
-    ShoppingBagIcon,
-    TruckIcon,
-} from '@lucide/vue';
+import type { ProductDetailPageProps, SharedProps } from '@/types/storefront';
+import { SparklesIcon, RabbitIcon, RecycleIcon, TruckIcon } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
-import Button from '@/components/ui/Button.vue';
 import Container from '@/components/ui/Container.vue';
-import IconButton from '@/components/ui/IconButton.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Price from '@/components/ui/Price.vue';
 import Section from '@/components/ui/Section.vue';
 import StarRating from '@/components/ui/StarRating.vue';
 
-defineOptions({
-    layout: StorefrontLayout,
-});
+const props = defineProps<ProductDetailPageProps>();
 
-const page = usePage();
+const page = usePage<SharedProps>();
 const freeShippingThreshold = computed(
     () => page.props.cart?.free_shipping_threshold ?? null,
 );
@@ -60,224 +47,75 @@ const promises = computed(() => [
     },
 ]);
 
-const props = defineProps<ProductDetailPageProps>();
-
-// What the shopper buys: the default variant until they pick another.
-const selectedVariant = ref<ProductVariantItem | null>(
-    props.product.variants?.find(
-        (v) => v.id === props.product.default_variant_id,
-    ) ??
-        props.product.variants?.[0] ??
-        null,
-);
-
-const activeImageIndex = ref(0);
-
-const currentPrice = computed(
-    () => selectedVariant.value?.price ?? props.product.price,
-);
-
-const currentComparePrice = computed(() =>
-    selectedVariant.value
-        ? (selectedVariant.value.compare_at_price ?? null)
-        : props.product.compare_at_price,
-);
-
-const isInStock = computed(
-    () => selectedVariant.value?.is_in_stock ?? props.product.is_in_stock,
-);
-
-/** Units the selected variant can still sell, or null when stock is not tracked. */
-const availableQuantity = computed(
-    () => selectedVariant.value?.available_quantity ?? null,
-);
-
-const unitPriceLabel = computed(
-    () =>
-        selectedVariant.value?.formatted_unit_price ??
-        props.product.formatted_unit_price,
-);
-
-// Gallery images compilation
-const allImages = computed(() => {
-    const list: Array<{
-        id: number | string;
-        path: string;
-        srcset?: string | null;
-        alt_text?: string | null;
-    }> = [];
-
-    if (props.product.main_image) {
-        list.push({
-            id: 'main',
-            path: props.product.main_image,
-            srcset: props.product.main_image_srcset,
-            alt_text: props.product.name,
-        });
-    }
-
-    if (props.product.images && props.product.images.length > 0) {
-        props.product.images.forEach((img) => {
-            if (img.path !== props.product.main_image) {
-                list.push(img);
-            }
-        });
-    }
-
-    // Add variant images if unique
-    if (props.product.variants) {
-        props.product.variants.forEach((v) => {
-            if (v.image && !list.some((item) => item.path === v.image)) {
-                list.push({
-                    id: `variant-${v.id}`,
-                    path: v.image,
-                    alt_text: `${props.product.name} - ${v.name}`,
-                });
-            }
-        });
-    }
-
-    return list;
-});
-
-function selectVariant(variant: ProductVariantItem) {
-    selectedVariant.value = variant;
-    if (!variant.image) return;
-
-    const foundIdx = allImages.value.findIndex(
-        (img) => img.path === variant.image,
-    );
-    if (foundIdx !== -1) {
-        activeImageIndex.value = foundIdx;
-    }
-}
-
-// Quantity & Cart state
-const quantity = ref(1);
-const maxQuantity = computed(() =>
-    availableQuantity.value === null
-        ? 99
-        : Math.max(1, availableQuantity.value),
-);
+const {
+    selectedVariant,
+    activeImageIndex,
+    currentPrice,
+    currentComparePrice,
+    isInStock,
+    availableQuantity,
+    unitPriceLabel,
+    images,
+    selectVariant,
+} = useProductVariant(() => props.product);
 
 const cart = useCart();
-const addedToCartNotice = ref(false);
+const quantity = ref(1);
+const justAdded = ref(false);
+const purchaseControls = ref<HTMLElement | null>(null);
 
-function addToCart() {
+function addToBag() {
     const variant = selectedVariant.value;
     if (!variant || !variant.is_in_stock) return;
 
     cart.addItem(toCartLine(props.product, variant), quantity.value, true);
 
-    addedToCartNotice.value = true;
+    justAdded.value = true;
     setTimeout(() => {
-        addedToCartNotice.value = false;
+        justAdded.value = false;
     }, 2000);
 }
 
-const shareCopied = ref(false);
-
-async function shareProduct() {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-        try {
-            await navigator.share({
-                title: `${props.product.name} · Green Veil`,
-                text:
-                    props.product.short_description ||
-                    `Discover ${props.product.name} at Green Veil.`,
-                url: window.location.href,
-            });
-            return;
-        } catch {
-            // fallback to clipboard
-        }
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(window.location.href);
-        shareCopied.value = true;
-        setTimeout(() => {
-            shareCopied.value = false;
-        }, 2200);
-    }
-}
-
-const showStickyBar = ref(false);
-const mainCtaRef = ref<HTMLElement | null>(null);
-
-let observer: IntersectionObserver | null = null;
-
-onMounted(() => {
-    if (typeof IntersectionObserver !== 'undefined' && mainCtaRef.value) {
-        /**
-         * The root is stretched far below the viewport, so the CTA only stops
-         * intersecting once it has scrolled past the top edge. A jump scroll
-         * (anchor link, back to top, fast fling) always crosses that edge and
-         * fires, whereas a viewport-sized root is skipped over entirely.
-         */
-        observer = new IntersectionObserver(
-            ([entry]) => {
-                showStickyBar.value = !entry.isIntersecting;
-            },
-            { rootMargin: '0px 0px 100000px 0px', threshold: 0 },
-        );
-        observer.observe(mainCtaRef.value);
-    }
-});
-
-onUnmounted(() => {
-    if (observer) {
-        observer.disconnect();
-    }
-});
+// Link previews always use the product's main photo, whichever shade is on screen.
+const productUrl = computed(
+    () => new URL(page.url, `${page.props.app_url}/`).pathname,
+);
+const jsonLd = computed(() => [
+    productJsonLd(
+        props.product,
+        `${page.props.app_url}${productUrl.value}`,
+        page.props.app_url,
+        props.reviews?.data ?? [],
+    ),
+    breadcrumbJsonLd(props.breadcrumbs, page.props.app_url),
+]);
+const priceMeta = computed(() =>
+    currentPrice.value
+        ? [
+              {
+                  property: 'product:price:amount',
+                  content: (currentPrice.value.cents / 100).toFixed(2),
+              },
+              {
+                  property: 'product:price:currency',
+                  content: currentPrice.value.currency,
+              },
+          ]
+        : [],
+);
 </script>
 
 <template>
-    <Head :title="`${product.name}`">
-        <meta
-            name="description"
-            :content="
-                product.short_description ||
-                product.description?.slice(0, 160) ||
-                'Beauty essentials by Green Veil.'
-            "
-        />
-        <meta property="og:title" :content="`${product.name} · Green Veil`" />
-        <meta
-            property="og:description"
-            :content="
-                product.short_description ||
-                product.description?.slice(0, 160) ||
-                'Beauty essentials by Green Veil.'
-            "
-        />
-        <meta property="og:type" content="product" />
-        <template v-if="currentPrice">
-            <meta
-                property="og:price:amount"
-                :content="(currentPrice.cents / 100).toFixed(2)"
-            />
-            <meta
-                property="og:price:currency"
-                :content="currentPrice.currency"
-            />
-        </template>
-        <meta
-            v-if="allImages[activeImageIndex]"
-            property="og:image"
-            :content="allImages[activeImageIndex].path"
-        />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" :content="`${product.name} · Green Veil`" />
-        <meta
-            name="twitter:description"
-            :content="
-                product.short_description ||
-                product.description?.slice(0, 160) ||
-                'Beauty essentials by Green Veil.'
-            "
-        />
-    </Head>
+    <SeoHead
+        :title="product.name"
+        :description="
+            product.short_description || product.description?.slice(0, 160)
+        "
+        :image="product.main_image"
+        type="product"
+        :json-ld="jsonLd"
+        :meta="priceMeta"
+    />
 
     <Breadcrumbs :items="breadcrumbs" />
 
@@ -287,7 +125,7 @@ onUnmounted(() => {
         >
             <ProductGallery
                 class="min-w-0 lg:col-span-7"
-                :images="allImages"
+                :images="images"
                 v-model:active-index="activeImageIndex"
                 :product-name="product.name"
                 :discount-percentage="product.discount_percentage"
@@ -423,71 +261,15 @@ onUnmounted(() => {
                     @select="selectVariant"
                 />
 
-                <!-- Purchase -->
-                <div ref="mainCtaRef" class="flex flex-col gap-4">
-                    <div class="flex items-center gap-2">
-                        <QuantityInput
-                            v-model="quantity"
-                            :max="maxQuantity"
-                            :disabled="!isInStock"
-                        />
-                        <Button
-                            class="min-w-0 flex-1"
-                            :variant="
-                                addedToCartNotice ? 'secondary' : 'primary'
-                            "
-                            :disabled="!isInStock"
-                            @click="addToCart"
-                        >
-                            <template #icon>
-                                <CheckIcon
-                                    v-if="addedToCartNotice"
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                                <ShoppingBagIcon
-                                    v-else
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </template>
-                            {{
-                                addedToCartNotice
-                                    ? 'Added to bag'
-                                    : isInStock
-                                      ? 'Add to bag'
-                                      : 'Sold out'
-                            }}
-                        </Button>
-                        <span class="sr-only" role="status" aria-live="polite">
-                            {{ addedToCartNotice ? 'Added to bag' : '' }}
-                        </span>
-                        <FavouriteButton
-                            :product-id="product.id"
-                            :product-name="product.name"
-                            variant="icon"
-                            class="border border-border-strong"
-                        />
-                        <IconButton
-                            :label="
-                                shareCopied ? 'Link copied' : 'Share product'
-                            "
-                            variant="outline"
-                            class="hidden sm:inline-flex"
-                            @click="shareProduct"
-                        >
-                            <CheckIcon
-                                v-if="shareCopied"
-                                class="size-4 text-success-700"
-                                aria-hidden="true"
-                            />
-                            <Share2Icon
-                                v-else
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                        </IconButton>
-                    </div>
+                <div ref="purchaseControls">
+                    <ProductPurchasePanel
+                        v-model:quantity="quantity"
+                        :product="product"
+                        :is-in-stock="isInStock"
+                        :available-quantity="availableQuantity"
+                        :just-added="justAdded"
+                        @add="addToBag"
+                    />
                 </div>
 
                 <ProductBenefitsBadges
@@ -559,43 +341,12 @@ onUnmounted(() => {
         </div>
     </Section>
 
-    <!-- Mobile buy bar -->
-    <Transition
-        enter-active-class="transition-transform duration-300 ease-out"
-        enter-from-class="translate-y-full"
-        leave-active-class="transition-transform duration-200 ease-in"
-        leave-to-class="translate-y-full"
-    >
-        <div
-            v-if="showStickyBar"
-            role="region"
-            aria-label="Quick add to bag"
-            class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface-raised/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur-md lg:hidden"
-        >
-            <Container class="flex h-16 items-center justify-between gap-4">
-                <div class="flex min-w-0 flex-col">
-                    <p class="truncate text-sm font-medium text-ink">
-                        {{ product.name }}
-                    </p>
-                    <p class="text-sm font-semibold text-ink tabular-nums">
-                        {{ currentPrice?.formatted }}
-                    </p>
-                </div>
-                <Button
-                    size="sm"
-                    :variant="addedToCartNotice ? 'secondary' : 'primary'"
-                    :disabled="!isInStock"
-                    @click="addToCart"
-                >
-                    {{
-                        addedToCartNotice
-                            ? 'Added'
-                            : isInStock
-                              ? 'Add to bag'
-                              : 'Sold out'
-                    }}
-                </Button>
-            </Container>
-        </div>
-    </Transition>
+    <MobileBuyBar
+        :product-name="product.name"
+        :price="currentPrice"
+        :is-in-stock="isInStock"
+        :just-added="justAdded"
+        :watch-target="purchaseControls"
+        @add="addToBag"
+    />
 </template>

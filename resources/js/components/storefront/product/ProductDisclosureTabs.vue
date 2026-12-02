@@ -52,7 +52,10 @@ async function onTabKeydown(event: KeyboardEvent, index: number) {
 
     event.preventDefault();
     const nextIndex = (index + delta + tabs.value.length) % tabs.value.length;
-    activeTab.value = tabs.value[nextIndex].key;
+    const nextTab = tabs.value[nextIndex];
+    if (!nextTab) return;
+
+    activeTab.value = nextTab.key;
     await nextTick();
     tabRefs.value[nextIndex]?.focus();
 }

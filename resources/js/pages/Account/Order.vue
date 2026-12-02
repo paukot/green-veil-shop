@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed, onUnmounted, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
-import AccountLayout from '@/layouts/AccountLayout.vue';
+import { Link } from '@inertiajs/vue3';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
@@ -35,8 +35,6 @@ import Modal from '@/components/ui/Modal.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import IconButton from '@/components/ui/IconButton.vue';
-
-defineOptions({ layout: AccountLayout });
 
 const props = defineProps<AccountOrderDetailProps>();
 const cart = useCart();
@@ -103,7 +101,7 @@ function handlePrint() {
 </script>
 
 <template>
-    <Head :title="`Order ${order.number}`" />
+    <SeoHead :title="`Order ${order.number}`" noindex />
 
     <div class="flex flex-col gap-6">
         <Button
@@ -368,8 +366,8 @@ function handlePrint() {
                     class="border-t border-border pt-3 text-sm text-ink-muted"
                 >
                     {{ deliveryOption.name }}
-                    <template v-if="deliveryOption.estimated_delivery_label">
-                        · {{ deliveryOption.estimated_delivery_label }}
+                    <template v-if="deliveryOption.delivery_label">
+                        · {{ deliveryOption.delivery_label }}
                     </template>
                 </p>
             </Card>

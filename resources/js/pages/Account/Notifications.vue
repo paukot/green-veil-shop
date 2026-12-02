@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import { BellIcon } from '@lucide/vue';
-import AccountLayout from '@/layouts/AccountLayout.vue';
 import Pagination from '@/components/storefront/Pagination.vue';
 import Button from '@/components/ui/Button.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -10,8 +10,6 @@ import { cn, formatDateTime } from '@/lib/utils';
 import type { AccountNotificationsPageProps } from '@/types/storefront';
 import { read, readAll } from '@/routes/account/notifications';
 import { index as ordersIndex } from '@/routes/account/orders';
-
-defineOptions({ layout: AccountLayout });
 
 const props = defineProps<AccountNotificationsPageProps>();
 
@@ -21,7 +19,7 @@ const hasUnread = computed(() =>
 </script>
 
 <template>
-    <Head title="Notifications" />
+    <SeoHead title="Notifications" noindex />
 
     <section
         class="flex flex-col gap-6"

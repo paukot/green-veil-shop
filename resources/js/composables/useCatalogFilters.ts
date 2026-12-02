@@ -1,4 +1,5 @@
 import { computed, ref, type Ref } from 'vue';
+import { countActiveFilters } from '@/lib/catalogFacets';
 import type { CatalogFilters } from '@/types/storefront';
 
 /**
@@ -12,32 +13,7 @@ export function useCatalogFilters(
     const getFilters =
         typeof filters === 'function' ? filters : () => filters.value;
 
-    const activeFilterCount = computed(() => {
-        const f = getFilters();
-        let count = 0;
-        if (f.category) count++;
-        if (f.min_price || f.max_price) count++;
-        if (f.in_stock) count++;
-        if (f.min_rating) count++;
-        if (f.sort && f.sort !== 'featured') count++;
-        if (f.q) count++;
-
-        const countFacet = (val?: string) =>
-            val ? val.split(',').filter(Boolean).length : 0;
-
-        count += countFacet(f.brands);
-        count += countFacet(f.skin_types);
-        count += countFacet(f.hair_types);
-        count += countFacet(f.effects);
-        count += countFacet(f.ingredients);
-        count += countFacet(f.claims);
-        count += countFacet(f.classifications);
-        count += countFacet(f.formula_types);
-        count += countFacet(f.genders);
-        count += countFacet(f.spf);
-        count += countFacet(f.manufactured_in);
-        return count;
-    });
+    const activeFilterCount = computed(() => countActiveFilters(getFilters()));
 
     return {
         mobileFilterOpen,

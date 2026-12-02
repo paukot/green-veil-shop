@@ -3,9 +3,10 @@
 # Stages:
 #   base       -> PHP runtime + the extensions the app needs (shared by every stage)
 #   vendor     -> Composer dependencies + application code
-#   assets     -> Vite build (Node is only ever installed here)
-#   build      -> app code + built assets + Filament caches, ready to copy
-#   production -> slim runtime: base + the built app, no Composer, Node or CLI clients
+#   assets     -> Vite client + SSR builds (npm and node_modules only ever live here)
+#   build      -> app code + built assets + SSR bundle + Filament caches, ready to copy
+#   production -> slim runtime: base + the built app + Node for the SSR bundle; no Composer,
+#                 npm or CLI clients
 
 ############################################
 # base
@@ -53,7 +54,7 @@ ARG VITE_APP_NAME=Laravel
 ENV VITE_APP_NAME=$VITE_APP_NAME
 
 RUN npm ci
-RUN DB_CONNECTION=sqlite CACHE_STORE=array SESSION_DRIVER=array NODE_OPTIONS=--max-old-space-size=512 npm run build
+RUN DB_CONNECTION=sqlite CACHE_STORE=array SESSION_DRIVER=array NODE_OPTIONS=--max-old-space-size=512 npm run build:ssr
 
 ############################################
 # build: everything the runtime needs, in one directory
@@ -61,6 +62,9 @@ RUN DB_CONNECTION=sqlite CACHE_STORE=array SESSION_DRIVER=array NODE_OPTIONS=--m
 FROM vendor AS build
 
 COPY --from=assets --chown=www-data:www-data /var/www/html/public/build ./public/build
+# The server-side rendering bundle: self-contained (vite.config.ts `ssr.noExternal`), so the
+# runtime needs Node itself but no node_modules. The `ssr` compose service runs it.
+COPY --from=assets --chown=www-data:www-data /var/www/html/bootstrap/ssr ./bootstrap/ssr
 
 # Pre-build Filament's component + icon caches into the image (optional optimization, never fatal).
 RUN DB_CONNECTION=sqlite CACHE_STORE=array SESSION_DRIVER=array php artisan filament:optimize || echo "filament:optimize skipped"
@@ -79,8 +83,10 @@ USER root
 # which the server's local-build fallback may not have.)
 COPY docker/entrypoint.d/ /etc/entrypoint.d/
 # Composer comes with the base image; the runtime installs nothing, so drop it.
+# Node (without npm) runs the Inertia SSR server in the `ssr` service, from the same image.
 RUN chmod -R 755 /etc/entrypoint.d/ \
-    && rm -f /usr/bin/composer /usr/local/bin/composer
+    && rm -f /usr/bin/composer /usr/local/bin/composer \
+    && apk add --no-cache nodejs
 
 USER www-data
 COPY --from=build --chown=www-data:www-data /var/www/html /var/www/html

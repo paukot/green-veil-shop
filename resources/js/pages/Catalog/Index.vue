@@ -1,16 +1,11 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed } from 'vue';
-import { Head } from '@inertiajs/vue3';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import CatalogListingLayout from '@/components/storefront/CatalogListingLayout.vue';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import { index as productsIndex } from '@/routes/products';
 import type { CatalogIndexProps } from '@/types/storefront';
-
-defineOptions({
-    layout: StorefrontLayout,
-});
 
 const props = defineProps<CatalogIndexProps>();
 
@@ -23,18 +18,11 @@ const pageTitle = computed(() => {
 </script>
 
 <template>
-    <Head :title="pageTitle">
-        <meta
-            name="description"
-            content="Explore our complete range of skincare, makeup, hair, body and fragrance from leading beauty brands."
-        />
-        <meta property="og:title" :content="pageTitle" />
-        <meta
-            property="og:description"
-            content="Explore our complete range of skincare, makeup, hair, body and fragrance from leading beauty brands."
-        />
-        <meta property="og:type" content="website" />
-    </Head>
+    <SeoHead
+        :title="pageTitle"
+        description="Explore our complete range of skincare, makeup, hair, body and fragrance from leading beauty brands."
+        :noindex="Boolean(filters.q)"
+    />
 
     <Section
         spacing="sm"

@@ -21,7 +21,8 @@ const props = withDefaults(
 );
 
 const isDiscounted = computed(
-    () => props.compareAt !== null && props.compareAt.cents > props.amount.cents,
+    () =>
+        props.compareAt !== null && props.compareAt.cents > props.amount.cents,
 );
 
 const sizeClasses = {
@@ -32,9 +33,7 @@ const sizeClasses = {
 </script>
 
 <template>
-    <p
-        :class="cn('flex flex-wrap items-baseline gap-2', props.class)"
-    >
+    <p :class="cn('flex flex-wrap items-baseline gap-2', props.class)">
         <span
             :class="
                 cn(

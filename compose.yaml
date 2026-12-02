@@ -43,8 +43,10 @@ x-app-environment: &app-environment
 
     # --- Application ---
     APP_DEMO_MODE: ${APP_DEMO_MODE:-true}
-    # No SSR server runs in this stack yet; server-side rendering will be wired later.
-    INERTIA_SSR_ENABLED: 'false'
+    # Server-side rendering: the `ssr` service renders each first page load, so crawlers and
+    # slow devices get real HTML. If it is down, Inertia falls back to client-side rendering.
+    INERTIA_SSR_ENABLED: ${INERTIA_SSR_ENABLED:-true}
+    INERTIA_SSR_URL: http://ssr:13714
 
 services:
     app:
@@ -141,6 +143,32 @@ services:
             - app-network
         healthcheck:
             test: ['CMD', 'healthcheck-schedule']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        logging:
+            driver: json-file
+            options:
+                max-size: '10m'
+                max-file: '3'
+
+    # Inertia SSR server (bootstrap/ssr/ssr.js, built into the image). Stateless: it receives
+    # a page object from the app and returns HTML, so it needs no volumes or database.
+    ssr:
+        image: *app-image
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            <<: *app-environment
+            AUTORUN_ENABLED: 'false'
+        command: ['node', '/var/www/html/bootstrap/ssr/ssr.js']
+        expose:
+            - '13714'
+        networks:
+            - app-network
+        healthcheck:
+            test: ['CMD', 'php', '/var/www/html/artisan', 'inertia:check-ssr']
             interval: 30s
             timeout: 5s
             retries: 3

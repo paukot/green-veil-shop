@@ -83,6 +83,33 @@ class CheckoutRequest extends FormRequest
         ];
     }
 
+    /**
+     * Field names as the checkout form labels them, so messages read "The address line 1
+     * field is required." rather than naming the nested input.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        $address = [
+            'line1' => 'address line 1',
+            'line2' => 'apartment, suite or unit',
+            'city' => 'city',
+            'postal_code' => 'postal code',
+            'country' => 'country',
+        ];
+
+        return [
+            'customer_name' => 'full name',
+            'customer_email' => 'email',
+            'customer_phone' => 'phone',
+            'delivery_option_id' => 'delivery method',
+            'payment_option_id' => 'payment method',
+            ...collect($address)->mapWithKeys(fn (string $label, string $field): array => ["shipping_address.{$field}" => $label])->all(),
+            ...collect($address)->mapWithKeys(fn (string $label, string $field): array => ["billing_address.{$field}" => "billing {$label}"])->all(),
+        ];
+    }
+
     public function toCheckoutData(): CheckoutData
     {
         /** @var array<string, string|null> $shipping */

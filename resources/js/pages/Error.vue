@@ -1,15 +1,11 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed } from 'vue';
-import { Head } from '@inertiajs/vue3';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+
 import { home } from '@/routes';
 import { index as productsIndex } from '@/routes/products';
 import Button from '@/components/ui/Button.vue';
 import Container from '@/components/ui/Container.vue';
-
-defineOptions({
-    layout: StorefrontLayout,
-});
 
 const props = defineProps<{
     status: number;
@@ -45,7 +41,7 @@ const description = computed(() => {
 </script>
 
 <template>
-    <Head :title="`${status} — ${title}`" />
+    <SeoHead :title="`${status} — ${title}`" noindex />
 
     <Container size="narrow" class="py-16 lg:py-24">
         <div class="flex flex-col items-center gap-6 text-center">

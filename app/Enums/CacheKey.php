@@ -29,6 +29,9 @@ enum CacheKey: string
     case CatalogFacetsCategoryPrefix = 'catalog.facets.category';
     case CatalogCategoriesList = 'catalog.categories_list';
 
+    // Search engines
+    case Sitemap = 'seo.sitemap';
+
     /**
      * Generate dynamic key with parameter.
      */

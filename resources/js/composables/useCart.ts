@@ -6,6 +6,7 @@ import {
 } from '@/actions/App/Http/Controllers/CartController';
 import { deleteJson, postJson } from '@/lib/api';
 import { createDebouncedSync } from '@/lib/debouncedSync';
+import { onStoredChange, readStoredList, writeStored } from '@/lib/storage';
 import { money, multiplyCents } from '@/lib/money';
 import type {
     AppliedPromotionData,
@@ -36,13 +37,14 @@ export type CartSyncResponse = {
 
 // v2: lines are keyed by variant and carry Money objects; v1 bags (keyed by product) are ignored.
 const STORAGE_KEY = 'green_veil_cart_v2';
-const SAVED_STORAGE_KEY = 'green_veil_saved_items_v2';
 const MAX_UNTRACKED_QUANTITY = 99;
 const DEBOUNCE_DELAY_MS = 600;
 
-// Module-level reactive singleton
-const items = ref<LocalCartItem[]>(loadFromStorage());
-const savedItems = ref<LocalCartItem[]>(loadSavedFromStorage());
+// Module-level reactive singleton. The bag starts empty, in the browser as on the server,
+// and are read from local storage only once the app has mounted (see hydrateFromStorage),
+// so the server-rendered markup and the browser's first render agree.
+const items = ref<LocalCartItem[]>([]);
+let isHydratedFromStorage = false;
 const appliedPromotion = ref<AppliedPromotionData | null>(null);
 const availablePromotions = ref<AvailablePromotionData[]>([]);
 const isUpdatingPromotion = ref(false);
@@ -54,60 +56,27 @@ const isDrawerOpen = ref(false);
 const hasLocalChanges = ref(false);
 
 function loadFromStorage(): LocalCartItem[] {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return [];
-    }
-    try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
+    return readStoredList<LocalCartItem>(STORAGE_KEY);
 }
 
 function saveToStorage(cartItems: LocalCartItem[]) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cartItems));
-    } catch {
-        // Storage quota full or disabled
-    }
+    writeStored(STORAGE_KEY, cartItems);
 }
 
-function loadSavedFromStorage(): LocalCartItem[] {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return [];
+/**
+ * Load the bag this browser saved and follow changes made in other tabs. Runs once, in the
+ * browser, before the first read of local state: the server has no storage to read.
+ */
+function hydrateFromStorage(): void {
+    if (isHydratedFromStorage || typeof window === 'undefined') {
+        return;
     }
-    try {
-        const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-}
 
-function saveSavedToStorage(savedList: LocalCartItem[]) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-        window.localStorage.setItem(
-            SAVED_STORAGE_KEY,
-            JSON.stringify(savedList),
-        );
-    } catch {
-        // Storage quota full or disabled
-    }
-}
+    isHydratedFromStorage = true;
+    items.value = loadFromStorage();
 
-// Multi-tab synchronization
-if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (event) => {
-        if (event.key === STORAGE_KEY) {
-            items.value = loadFromStorage();
-        }
+    onStoredChange(STORAGE_KEY, () => {
+        items.value = loadFromStorage();
     });
 }
 
@@ -322,9 +291,9 @@ export function useCart() {
         }
 
         const index = items.value.findIndex((i) => i.variant_id === variantId);
-        if (index === -1) return;
-
         const item = items.value[index];
+        if (!item) return;
+
         items.value[index] = withQuantity(
             item,
             Math.min(newQuantity, maxQuantityFor(item)),
@@ -424,13 +393,17 @@ export function useCart() {
     }
 
     /**
-     * Initialize/hydrate from a server payload on page load or cart page visit.
+     * Initialise from a server payload once the page has mounted: on every page through the
+     * storefront layout, and with the full bag on the bag and checkout pages. Loads the
+     * browser's saved bag first, so it must not be called during server rendering.
      */
     function initFromServer(
         serverItems: CartItemData[],
         serverAppliedPromotion?: AppliedPromotionData | null,
         serverAvailablePromotions?: AvailablePromotionData[],
     ) {
+        hydrateFromStorage();
+
         if (serverAppliedPromotion !== undefined) {
             appliedPromotion.value = serverAppliedPromotion;
         }
@@ -462,37 +435,6 @@ export function useCart() {
         isDrawerOpen.value = false;
     }
 
-    function saveForLater(variantId: number) {
-        const item = items.value.find((i) => i.variant_id === variantId);
-        if (!item) return;
-
-        removeItem(variantId);
-
-        if (!savedItems.value.some((i) => i.variant_id === variantId)) {
-            savedItems.value = [item, ...savedItems.value];
-            saveSavedToStorage(savedItems.value);
-        }
-    }
-
-    function moveToCart(variantId: number) {
-        const item = savedItems.value.find((i) => i.variant_id === variantId);
-        if (!item) return;
-
-        savedItems.value = savedItems.value.filter(
-            (i) => i.variant_id !== variantId,
-        );
-        saveSavedToStorage(savedItems.value);
-
-        addItem(item, item.quantity, true);
-    }
-
-    function removeSavedItem(variantId: number) {
-        savedItems.value = savedItems.value.filter(
-            (i) => i.variant_id !== variantId,
-        );
-        saveSavedToStorage(savedItems.value);
-    }
-
     return {
         items,
         count,
@@ -511,10 +453,6 @@ export function useCart() {
         isDrawerOpen,
         openDrawer,
         closeDrawer,
-        savedItems,
-        saveForLater,
-        moveToCart,
-        removeSavedItem,
         addItem,
         updateQuantity,
         removeItem,

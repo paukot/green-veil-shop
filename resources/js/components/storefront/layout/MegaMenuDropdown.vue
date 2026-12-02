@@ -10,6 +10,8 @@ import { cn, resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 
 const props = defineProps<{
     category: CategoryNavigationItem;
+    /** Opened with the department's menu button; hovering the department also shows it. */
+    open: boolean;
 }>();
 
 const layout = computed(() => getNavigationLayout(props.category));
@@ -17,14 +19,22 @@ const layout = computed(() => getNavigationLayout(props.category));
 
 <template>
     <!--
-        Full-width panel under the navigation bar. It opens on hover and on keyboard focus
-        (focus-within on the parent), and stays invisible to the tab order while closed.
+        Full-width panel under the navigation bar. It opens on hover, or from the department's
+        menu button (a disclosure, so Tab does not walk through every closed menu), and stays
+        out of the tab order while closed.
     -->
     <div
         v-if="category.children && category.children.length > 0"
         role="region"
         :aria-label="`${category.name} menu`"
-        class="invisible absolute inset-x-0 top-full z-50 border-t border-border bg-surface-raised opacity-0 shadow-lg transition-[opacity,visibility] duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+        :class="
+            cn(
+                'absolute inset-x-0 top-full z-50 border-t border-border bg-surface-raised shadow-lg transition-[opacity,visibility] duration-150',
+                open
+                    ? 'visible opacity-100'
+                    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100',
+            )
+        "
     >
         <Container class="grid grid-cols-12 gap-8 py-8">
             <div class="col-span-8 flex flex-col gap-6 xl:col-span-9">

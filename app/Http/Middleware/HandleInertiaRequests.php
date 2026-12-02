@@ -85,6 +85,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name', 'Green Veil'),
+            // Absolute base for canonical links, Open Graph URLs and structured data.
+            'app_url' => rtrim((string) config('app.url'), '/'),
             // Lets the storefront format amounts it computes itself exactly like the server does.
             'shop' => [
                 'currency' => config('shop.currency'),

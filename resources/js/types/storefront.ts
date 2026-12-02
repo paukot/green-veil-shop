@@ -42,6 +42,8 @@ export type CustomerUser = {
 
 export type SharedProps = {
     name: string;
+    /** Absolute site URL without a trailing slash, for canonical and Open Graph links. */
+    app_url: string;
     shop: {
         currency: string;
         locale: string;
@@ -57,7 +59,6 @@ export type SharedProps = {
     /** Null for guests. */
     notifications: { unread_count: number } | null;
     flash: FlashMessages;
-    [key: string]: unknown;
 };
 
 export type HeroSlide = {
@@ -560,7 +561,7 @@ export type OrderDetailData = {
     deliveryOption?: {
         name: string;
         code: string;
-        estimated_delivery_label?: string | null;
+        delivery_label?: string | null;
     } | null;
     paymentOption?: {
         name: string;

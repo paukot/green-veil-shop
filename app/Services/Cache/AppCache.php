@@ -200,7 +200,7 @@ class AppCache
     {
         return self::chain()
             ->tags([CacheTag::Catalog, CacheTag::Products])
-            ->keys([CacheKey::CatalogFacetsGlobal]);
+            ->keys([CacheKey::CatalogFacetsGlobal, CacheKey::Sitemap]);
     }
 
     /**
@@ -270,6 +270,7 @@ class AppCache
                 CacheKey::HomeFeaturedCategories,
                 CacheKey::CatalogFacetsGlobal,
                 CacheKey::CatalogCategoriesList,
+                CacheKey::Sitemap,
             ]);
     }
 
@@ -332,6 +333,7 @@ class AppCache
             CacheKey::HomeFeaturedProducts => [CacheTag::Home, CacheTag::Products],
             CacheKey::CatalogFacetsGlobal,
             CacheKey::CatalogFacetsCategoryPrefix => [CacheTag::Catalog, CacheTag::Taxonomies],
+            CacheKey::Sitemap => [CacheTag::Catalog, CacheTag::Categories],
         };
     }
 

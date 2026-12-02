@@ -1,21 +1,19 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
-import { Head, Link } from '@inertiajs/vue3';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+import { Link } from '@inertiajs/vue3';
 import type { CheckoutCancelPageProps } from '@/types/storefront';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
 import { index as cartIndex } from '@/routes/cart';
 import { CircleAlertIcon } from '@lucide/vue';
 
-defineOptions({ layout: StorefrontLayout });
-
 defineProps<CheckoutCancelPageProps>();
 </script>
 
 <template>
-    <Head :title="`Order ${order.number} Cancelled`" />
+    <SeoHead :title="`Order ${order.number} Cancelled`" noindex />
 
     <Container size="narrow" class="py-16 lg:py-24">
         <Card

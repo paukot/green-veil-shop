@@ -17,9 +17,13 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderDocumentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SeoController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Middleware\EncryptHistory;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/search', [ProductController::class, 'search'])->name('products.search')->middleware('throttle:search');
 Route::get('/products/{product:slug}', [ProductController::class, 'show'])->name('products.show');
@@ -48,6 +52,8 @@ Route::post('/checkout/retry/{order:public_id}', [CheckoutResultController::clas
 
 // Favourites routes
 Route::get('/favourites', [FavouriteController::class, 'index'])->name('favourites.index');
+// The wishlist used to have a second, account-only address; old links still land on it.
+Route::permanentRedirect('/account/saved-rituals', '/favourites');
 Route::middleware('throttle:favourites')->group(function () {
     Route::post('/favourites/sync', [FavouriteController::class, 'sync'])->name('favourites.sync');
     Route::post('/favourites/{product}', [FavouriteController::class, 'toggle'])->name('favourites.toggle');
@@ -61,7 +67,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'storeRegister'])->middleware('throttle:register');
 });
 
-Route::middleware('auth')->group(function () {
+// Signed-in pages (orders, addresses, profile) are encrypted in browser history, and logout
+// clears it, so the back button on a shared computer shows nothing after sign-out.
+Route::middleware(['auth', EncryptHistory::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
 
     // Customer Account routes
@@ -87,7 +95,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/account/notifications', [NotificationController::class, 'index'])->name('account.notifications.index');
     Route::post('/account/notifications/read-all', [NotificationController::class, 'readAll'])->name('account.notifications.read-all');
     Route::post('/account/notifications/{notification}/read', [NotificationController::class, 'read'])->name('account.notifications.read')->whereUuid('notification');
-
-    // Customer Saved Rituals routes
-    Route::get('/account/saved-rituals', [FavouriteController::class, 'index'])->name('account.rituals');
 });

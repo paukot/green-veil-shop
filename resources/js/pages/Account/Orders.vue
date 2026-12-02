@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import AccountLayout from '@/layouts/AccountLayout.vue';
+import SeoHead from '@/components/storefront/SeoHead';
+
 import { formatDate } from '@/lib/utils';
 import Pagination from '@/components/storefront/Pagination.vue';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
@@ -16,15 +16,13 @@ import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 
-defineOptions({ layout: AccountLayout });
-
 defineProps<AccountOrdersPageProps>();
 
 const { isLoading } = usePageLoading();
 </script>
 
 <template>
-    <Head title="Order History" />
+    <SeoHead title="Order History" noindex />
 
     <section class="flex flex-col gap-6" aria-labelledby="orders-heading">
         <div class="flex items-baseline justify-between gap-4">

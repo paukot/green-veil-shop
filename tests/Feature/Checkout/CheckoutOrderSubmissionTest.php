@@ -55,6 +55,12 @@ describe('Checkout Order Submission', function () {
             'shipping_address.postal_code',
             'shipping_address.country',
         ]);
+
+        // Shown to the shopper in the checkout's error summary, so the form's own labels.
+        $response->assertSessionHasErrors([
+            'customer_name' => 'The full name field is required.',
+            'shipping_address.line1' => 'The address line 1 field is required.',
+        ]);
     });
 
     it('rejects order submission when shipping country is not available for shipping', function () {

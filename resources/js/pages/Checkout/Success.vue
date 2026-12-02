@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed, onMounted, ref } from 'vue';
-import { Head, usePage, usePoll } from '@inertiajs/vue3';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+import { usePage, usePoll } from '@inertiajs/vue3';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
 import type { OrderDetailData, OrderTimelineEntry } from '@/types/storefront';
@@ -21,10 +21,6 @@ import {
     PrinterIcon,
 } from '@lucide/vue';
 import { invoice as invoiceDownload } from '@/routes/orders';
-
-defineOptions({
-    layout: StorefrontLayout,
-});
 
 const props = defineProps<{
     order: OrderDetailData;
@@ -73,7 +69,7 @@ const { stop } = usePoll(
 </script>
 
 <template>
-    <Head :title="`Order ${order.number} Confirmed`" />
+    <SeoHead :title="`Order ${order.number} Confirmed`" noindex />
 
     <Container size="narrow" class="py-12 lg:py-16">
         <Card padding="lg" class="flex flex-col gap-8">
@@ -272,16 +268,10 @@ const { stop } = usePoll(
                                 'Standard delivery'
                             }}
                             <template
-                                v-if="
-                                    order.deliveryOption
-                                        ?.estimated_delivery_label
-                                "
+                                v-if="order.deliveryOption?.delivery_label"
                             >
                                 ·
-                                {{
-                                    order.deliveryOption
-                                        .estimated_delivery_label
-                                }}
+                                {{ order.deliveryOption.delivery_label }}
                             </template>
                         </span>
                     </p>

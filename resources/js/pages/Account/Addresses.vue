@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
-import {
-    CheckboxField,
-    SelectField,
-    TextField,
-    type SelectOption,
-} from '@/components/form';
+import SeoHead from '@/components/storefront/SeoHead';
+import { computed, reactive, ref, toRef } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
+import { CheckboxField, TextField, type SelectOption } from '@/components/form';
+import AddressFormFields from '@/components/storefront/checkout/AddressFormFields.vue';
 import { MapPinIcon, PhoneIcon, PlusIcon } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
@@ -14,7 +11,6 @@ import Card from '@/components/ui/Card.vue';
 import Chip from '@/components/ui/Chip.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import Modal from '@/components/ui/Modal.vue';
-import AccountLayout from '@/layouts/AccountLayout.vue';
 import type { SavedAddressItem } from '@/types/storefront';
 import {
     store as storeAddressRoute,
@@ -22,8 +18,6 @@ import {
     destroy as destroyAddressRoute,
     defaultMethod as setDefaultAddressRoute,
 } from '@/routes/account/addresses';
-
-defineOptions({ layout: AccountLayout });
 
 interface AddressesProps {
     addresses: SavedAddressItem[];
@@ -63,6 +57,15 @@ const form = useForm<AddressFormData>({
     postal_code: '',
     country: defaultCountry,
     is_default: false,
+});
+
+/** The postal fields as one object for AddressFormFields, written straight through to the form. */
+const addressFields = reactive({
+    line1: toRef(form, 'line1'),
+    line2: toRef(form, 'line2'),
+    city: toRef(form, 'city'),
+    postal_code: toRef(form, 'postal_code'),
+    country: toRef(form, 'country'),
 });
 
 const labelPresets = ['Home', 'Work', 'Studio', 'Other'];
@@ -157,7 +160,7 @@ const formTitle = computed(() => {
 </script>
 
 <template>
-    <Head title="Saved Shipping Addresses" />
+    <SeoHead title="Saved Shipping Addresses" noindex />
 
     <section class="flex flex-col gap-6" aria-labelledby="addresses-heading">
         <div
@@ -344,48 +347,13 @@ const formTitle = computed(() => {
                     :error="form.errors.phone"
                 />
             </div>
-            <TextField
-                id="line1"
-                v-model="form.line1"
-                label="Address line 1"
-                required
-                placeholder="42 Willowbrook Lane"
-                :error="form.errors.line1"
+            <AddressFormFields
+                v-model="addressFields"
+                id-prefix="address"
+                error-prefix=""
+                :country-options="countries"
+                :errors="form.errors"
             />
-            <TextField
-                id="line2"
-                v-model="form.line2"
-                label="Address line 2"
-                subtext="optional"
-                placeholder="Apt 3B"
-                :error="form.errors.line2"
-            />
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <TextField
-                    id="city"
-                    v-model="form.city"
-                    label="City"
-                    required
-                    placeholder="Dublin"
-                    :error="form.errors.city"
-                />
-                <TextField
-                    id="postal_code"
-                    v-model="form.postal_code"
-                    label="Postal code"
-                    required
-                    placeholder="D02 X285"
-                    :error="form.errors.postal_code"
-                />
-                <SelectField
-                    id="country"
-                    v-model="form.country"
-                    label="Country"
-                    required
-                    :options="countries"
-                    :error="form.errors.country"
-                />
-            </div>
             <CheckboxField
                 id="is_default"
                 v-model="form.is_default"

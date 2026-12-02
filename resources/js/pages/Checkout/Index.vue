@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/components/storefront/SeoHead';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import {
     CheckboxField,
-    RadioCard,
-    RadioCardGroup,
+    FormErrorSummary,
+    provideErrorSummary,
     TextField,
-    TextareaField,
 } from '@/components/form';
 import type { SelectOption } from '@/components/form';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import AddressFormFields from '@/components/storefront/checkout/AddressFormFields.vue';
+import CheckoutMobileSummary from '@/components/storefront/checkout/CheckoutMobileSummary.vue';
 import CheckoutOrderSummary from '@/components/storefront/checkout/CheckoutOrderSummary.vue';
+import DeliveryMethodSection from '@/components/storefront/checkout/DeliveryMethodSection.vue';
+import PaymentMethodSection from '@/components/storefront/checkout/PaymentMethodSection.vue';
+import SavedAddressPicker from '@/components/storefront/checkout/SavedAddressPicker.vue';
 import { includedTaxCents, money } from '@/lib/money';
 import type {
-    AppliedPromotionData,
-    AvailablePromotionData,
     CheckoutPageProps,
     SavedAddressItem,
     Money,
@@ -25,24 +26,12 @@ import { store as checkoutStore } from '@/actions/App/Http/Controllers/CheckoutC
 import { index as cartIndex } from '@/routes/cart';
 import { login } from '@/routes';
 import { useCart } from '@/composables/useCart';
-import {
-    ChevronDownIcon,
-    PhoneIcon,
-    PlusIcon,
-    ShoppingBagIcon,
-    TriangleAlertIcon,
-} from '@lucide/vue';
-import Badge from '@/components/ui/Badge.vue';
+import { usePromotionCode } from '@/composables/usePromotionCode';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import { FormSection } from '@/components/form';
-import { cn } from '@/lib/utils';
-
-defineOptions({ layout: StorefrontLayout });
-
-const mobileSummaryOpen = ref(false);
 
 const props = defineProps<CheckoutPageProps>();
 
@@ -64,7 +53,8 @@ const defaultSavedAddress = computed<SavedAddressItem | null>(() => {
     }
     return (
         props.savedAddresses.find((a) => a.is_default) ??
-        props.savedAddresses[0]
+        props.savedAddresses[0] ??
+        null
     );
 });
 
@@ -149,10 +139,6 @@ const deliveryCost = computed<Money | null>(
     () => selectedDelivery.value?.cost ?? null,
 );
 
-const isApplyingPromo = ref(false);
-const promoError = ref<string | null>(null);
-const promoSuccess = ref<string | null>(null);
-
 const cart = useCart();
 
 onMounted(() => {
@@ -163,14 +149,18 @@ onMounted(() => {
     );
 });
 
-const activePromo = computed<AppliedPromotionData | null>(() => {
-    return cart.appliedPromotion.value ?? props.appliedPromotion ?? null;
-});
-
-const availablePromotions = computed<AvailablePromotionData[]>(() => {
-    return cart.availablePromotions.value.length > 0
-        ? cart.availablePromotions.value
-        : (props.availablePromotions ?? []);
+const {
+    appliedPromotion: activePromo,
+    availablePromotions,
+    isApplying: isApplyingPromo,
+    error: promoError,
+    success: promoSuccess,
+    applyCode,
+    applyOffer,
+    remove: removePromotion,
+} = usePromotionCode({
+    applied: () => props.appliedPromotion,
+    available: () => props.availablePromotions,
 });
 
 const discount = computed<Money>(
@@ -216,53 +206,46 @@ const generalErrors = computed(
     () => form.errors as Record<string, string | undefined>,
 );
 
-async function handleApplyPromo(code: string) {
-    if (!code || isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
+provideErrorSummary();
 
-    const res = await cart.applyPromotion({ code });
-    isApplyingPromo.value = false;
+/** The input behind a validation error, so the error summary can link to it. */
+function fieldIdForError(key: string): string | null {
+    const [group, field] = key.split('.');
 
-    if (res.success) {
-        promoSuccess.value = res.message || 'Promotion applied!';
-        setTimeout(() => {
-            promoSuccess.value = null;
-        }, 3500);
-    } else {
-        promoError.value = res.error || 'Invalid promotion code';
+    if (group === 'shipping_address' || group === 'billing_address') {
+        return `${group.replace('_address', '')}_${field}`;
     }
+
+    const ids: Record<string, string | null> = {
+        notes: 'order_notes',
+        delivery_option_id: null,
+        payment_option_id: null,
+        payment: null,
+        cart: null,
+        promotion: null,
+    };
+
+    return key in ids ? (ids[key] ?? null) : key;
 }
 
-async function handleApplyPromoOffer(promoId: number) {
-    if (isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
-
-    const res = await cart.applyPromotion({ promotion_id: promoId });
-    isApplyingPromo.value = false;
-
-    if (res.success) {
-        promoSuccess.value = res.message || 'Promotion applied!';
-        setTimeout(() => {
-            promoSuccess.value = null;
-        }, 3500);
-    } else {
-        promoError.value = res.error || 'Failed to apply promotion';
-    }
-}
-
-async function handleRemovePromo() {
-    if (isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
-
-    await cart.removePromotion();
-    isApplyingPromo.value = false;
-}
+/** Everything the order summary shows, shared by its mobile and desktop copies. */
+const summaryProps = computed(() => ({
+    items: props.items,
+    summary: props.summary,
+    appliedPromotion: activePromo.value,
+    availablePromotions: availablePromotions.value,
+    selectedDelivery: selectedDelivery.value,
+    selectedPayment: selectedPayment.value,
+    deliveryCost: deliveryCost.value,
+    discount: discount.value,
+    calculatedTotal: calculatedTotal.value,
+    tax: tax.value,
+    taxRateBps: taxRateBps.value,
+    processing: form.processing,
+    isApplyingPromo: isApplyingPromo.value,
+    promoError: promoError.value,
+    promoSuccess: promoSuccess.value,
+}));
 
 // A `location` visit after submitting is the hand-off to the payment provider, so the bag
 // is emptied locally. A new asset version also arrives as a `location` visit (a full
@@ -290,7 +273,7 @@ function submit() {
 </script>
 
 <template>
-    <Head title="Secure Checkout" />
+    <SeoHead title="Secure Checkout" noindex />
 
     <Container class="flex flex-col gap-8 py-8 lg:gap-12 lg:py-12">
         <div class="flex flex-col gap-4">
@@ -316,445 +299,229 @@ function submit() {
             </PageHeader>
         </div>
 
-        <form
+        <!--
+            The order summaries sit outside the checkout <form>: each holds its own promo-code
+            form, and HTML does not allow nested forms (a browser parsing the server-rendered
+            page drops the inner one). The desktop summary's button submits by form id.
+        -->
+        <div
             class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12"
-            aria-label="Checkout"
-            @submit.prevent="submit"
         >
             <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
-                <!-- Mobile order summary -->
-                <Card padding="none" class="overflow-hidden lg:hidden">
-                    <button
-                        type="button"
-                        class="flex h-16 w-full items-center justify-between gap-4 px-4"
-                        aria-controls="checkout-mobile-summary-panel"
-                        :aria-expanded="mobileSummaryOpen"
-                        @click="mobileSummaryOpen = !mobileSummaryOpen"
-                    >
-                        <span
-                            class="flex items-center gap-3 text-sm font-medium text-ink"
-                        >
-                            <ShoppingBagIcon
-                                class="size-4 text-rose-700"
-                                aria-hidden="true"
-                            />
-                            {{ mobileSummaryOpen ? 'Hide' : 'Show' }} order
-                            summary
-                            <ChevronDownIcon
-                                :class="
-                                    cn(
-                                        'size-4 text-ink-subtle transition-transform',
-                                        mobileSummaryOpen && 'rotate-180',
-                                    )
-                                "
-                                aria-hidden="true"
-                            />
-                        </span>
-                        <span
-                            class="text-base font-semibold text-ink tabular-nums"
-                        >
-                            {{ calculatedTotal.formatted }}
-                        </span>
-                    </button>
-                    <div
-                        v-show="mobileSummaryOpen"
-                        id="checkout-mobile-summary-panel"
-                        class="border-t border-border p-4"
-                    >
-                        <CheckoutOrderSummary
-                            id-prefix="mobile"
-                            test-id-suffix="-mobile"
-                            bare
-                            :show-submit="false"
-                            :items="items"
-                            :summary="summary"
-                            :applied-promotion="activePromo"
-                            :available-promotions="availablePromotions"
-                            :selected-delivery="selectedDelivery"
-                            :selected-payment="selectedPayment"
-                            :delivery-cost="deliveryCost"
-                            :discount="discount"
-                            :calculated-total="calculatedTotal"
-                            :tax="tax"
-                            :tax-rate-bps="taxRateBps"
-                            :processing="form.processing"
-                            :is-applying-promo="isApplyingPromo"
-                            :promo-error="promoError"
-                            :promo-success="promoSuccess"
-                            @apply-promo="handleApplyPromo"
-                            @apply-offer="handleApplyPromoOffer"
-                            @remove-promo="handleRemovePromo"
-                        />
-                    </div>
-                </Card>
-
-                <div
-                    v-if="
-                        generalErrors.payment ||
-                        generalErrors.cart ||
-                        generalErrors.promotion
-                    "
-                    class="flex items-start gap-3 rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-700"
-                    role="alert"
-                >
-                    <TriangleAlertIcon
-                        class="mt-1 size-4 shrink-0"
-                        aria-hidden="true"
+                <CheckoutMobileSummary :total="calculatedTotal">
+                    <CheckoutOrderSummary
+                        id-prefix="mobile"
+                        test-id-suffix="-mobile"
+                        bare
+                        :show-submit="false"
+                        v-bind="summaryProps"
+                        @apply-promo="applyCode"
+                        @apply-offer="applyOffer"
+                        @remove-promo="removePromotion"
                     />
-                    <div class="flex flex-col gap-1">
-                        <p v-if="generalErrors.payment">
-                            {{ generalErrors.payment }}
-                        </p>
-                        <p v-if="generalErrors.cart">
-                            {{ generalErrors.cart }}
-                        </p>
-                        <p v-if="generalErrors.promotion">
-                            {{ generalErrors.promotion }}
-                        </p>
-                    </div>
-                </div>
+                </CheckoutMobileSummary>
 
-                <Card padding="lg">
-                    <FormSection :step="1" title="Contact">
-                        <TextField
-                            id="customer_name"
-                            v-model="form.customer_name"
-                            label="Full name"
-                            required
-                            placeholder="Lady Catherine"
-                            :error="form.errors.customer_name"
-                        />
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <form
+                    id="checkout-form"
+                    class="flex flex-col gap-8"
+                    aria-label="Checkout"
+                    @submit.prevent="submit"
+                >
+                    <FormErrorSummary
+                        :errors="generalErrors"
+                        :field-id="fieldIdForError"
+                    />
+
+                    <Card padding="lg">
+                        <FormSection :step="1" title="Contact">
                             <TextField
-                                id="customer_email"
-                                v-model="form.customer_email"
-                                type="email"
-                                label="Email"
+                                id="customer_name"
+                                v-model="form.customer_name"
+                                label="Full name"
                                 required
-                                placeholder="catherine@example.com"
-                                :error="form.errors.customer_email"
+                                placeholder="Lady Catherine"
+                                :error="form.errors.customer_name"
                             />
-                            <TextField
-                                id="customer_phone"
-                                v-model="form.customer_phone"
-                                type="tel"
-                                label="Phone"
-                                subtext="for delivery updates"
-                                placeholder="+353 87 123 4567"
-                                :error="form.errors.customer_phone"
-                            />
-                        </div>
-                    </FormSection>
-                </Card>
-
-                <Card padding="lg">
-                    <FormSection :step="2" title="Shipping address">
-                        <div
-                            v-if="savedAddresses && savedAddresses.length > 0"
-                            class="flex flex-col gap-3"
-                            role="group"
-                            aria-label="Saved shipping addresses"
-                        >
-                            <p
-                                class="flex items-baseline justify-between gap-4 text-sm"
-                            >
-                                <span class="font-medium text-ink"
-                                    >Saved addresses</span
-                                >
-                                <span class="text-xs text-ink-subtle">
-                                    {{ savedAddresses.length }} of 3 saved
-                                </span>
-                            </p>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <button
-                                    v-for="address in savedAddresses"
-                                    :key="address.id"
-                                    type="button"
-                                    :aria-label="`${address.label} — ${address.recipient_name}, ${address.formatted}`"
-                                    :aria-pressed="
-                                        form.selected_address_id === address.id
-                                    "
-                                    :class="
-                                        cn(
-                                            'flex h-full flex-col gap-2 rounded-lg border p-4 text-left transition-colors',
-                                            form.selected_address_id ===
-                                                address.id
-                                                ? 'border-rose-700 bg-rose-50 ring-1 ring-rose-700'
-                                                : 'border-border-strong bg-surface-raised hover:border-cream-400',
-                                        )
-                                    "
-                                    @click="selectSavedAddress(address)"
-                                >
-                                    <span
-                                        class="flex flex-wrap items-center gap-2"
-                                    >
-                                        <Badge>{{ address.label }}</Badge>
-                                        <Badge
-                                            v-if="address.is_default"
-                                            tone="brand"
-                                        >
-                                            Default
-                                        </Badge>
-                                    </span>
-                                    <span class="text-sm font-medium text-ink">
-                                        {{ address.recipient_name }}
-                                    </span>
-                                    <span
-                                        class="line-clamp-2 text-xs text-ink-muted"
-                                    >
-                                        {{ address.formatted }}
-                                    </span>
-                                    <span
-                                        v-if="address.phone"
-                                        class="mt-auto flex items-center gap-2 text-xs text-ink-subtle"
-                                    >
-                                        <PhoneIcon
-                                            class="size-3"
-                                            aria-hidden="true"
-                                        />
-                                        {{ address.phone }}
-                                    </span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    :aria-pressed="
-                                        form.selected_address_id === null
-                                    "
-                                    :class="
-                                        cn(
-                                            'flex h-full min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors',
-                                            form.selected_address_id === null
-                                                ? 'border-rose-700 bg-rose-50'
-                                                : 'border-border-strong hover:border-cream-400',
-                                        )
-                                    "
-                                    @click="selectNewAddress"
-                                >
-                                    <span
-                                        class="flex size-8 items-center justify-center rounded-full bg-surface-sunken text-ink"
-                                    >
-                                        <PlusIcon
-                                            class="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <span class="text-sm font-medium text-ink">
-                                        Use a new address
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div
-                            v-if="form.selected_address_id !== null"
-                            class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4 sm:flex-row sm:items-start sm:justify-between"
-                        >
-                            <div class="flex flex-col gap-1 text-sm">
-                                <p class="font-medium text-ink">
-                                    {{ form.customer_name }}
-                                </p>
-                                <p class="text-ink-muted">
-                                    {{ form.shipping_address.line1
-                                    }}<template
-                                        v-if="form.shipping_address.line2"
-                                        >,
-                                        {{
-                                            form.shipping_address.line2
-                                        }}</template
-                                    >, {{ form.shipping_address.city }},
-                                    {{ form.shipping_address.postal_code }}
-                                    ({{ form.shipping_address.country }})
-                                </p>
-                                <p
-                                    v-if="form.customer_phone"
-                                    class="text-xs text-ink-subtle"
-                                >
-                                    Delivery updates to
-                                    {{ form.customer_phone }}
-                                </p>
-                            </div>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                @click="selectNewAddress"
-                            >
-                                Use a different address
-                            </Button>
-                        </div>
-
-                        <div v-else class="flex flex-col gap-4">
-                            <AddressFormFields
-                                id-prefix="shipping"
-                                error-prefix="shipping_address"
-                                v-model="form.shipping_address"
-                                :country-options="countryOptions"
-                                :errors="form.errors"
-                            />
-
-                            <div
-                                v-if="customer && canSaveAddress"
-                                class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4"
-                            >
-                                <CheckboxField
-                                    id="save_address_to_profile"
-                                    v-model="form.save_address_to_profile"
-                                    label="Save this address to my account"
-                                    description="Keep up to 3 addresses for faster checkout."
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <TextField
+                                    id="customer_email"
+                                    v-model="form.customer_email"
+                                    type="email"
+                                    label="Email"
+                                    required
+                                    placeholder="catherine@example.com"
+                                    :error="form.errors.customer_email"
                                 />
                                 <TextField
-                                    v-if="form.save_address_to_profile"
-                                    id="address_label"
-                                    v-model="form.address_label"
-                                    label="Label"
-                                    placeholder="Home, Office, Studio"
-                                    subtext="optional"
-                                    class="max-w-xs"
-                                    :error="form.errors.address_label"
+                                    id="customer_phone"
+                                    v-model="form.customer_phone"
+                                    type="tel"
+                                    label="Phone"
+                                    subtext="for delivery updates"
+                                    placeholder="+353 87 123 4567"
+                                    :error="form.errors.customer_phone"
                                 />
                             </div>
-                        </div>
+                        </FormSection>
+                    </Card>
 
-                        <div
-                            class="flex flex-col gap-4 border-t border-border pt-6"
-                        >
-                            <CheckboxField
-                                id="billing_same_as_shipping"
-                                v-model="form.billing_same_as_shipping"
-                                label="Billing address is the same as shipping"
+                    <Card padding="lg">
+                        <FormSection :step="2" title="Shipping address">
+                            <SavedAddressPicker
+                                v-if="
+                                    savedAddresses && savedAddresses.length > 0
+                                "
+                                :addresses="savedAddresses"
+                                :selected-id="form.selected_address_id"
+                                @select="selectSavedAddress"
+                                @new="selectNewAddress"
                             />
+
                             <div
-                                v-if="!form.billing_same_as_shipping"
-                                class="flex flex-col gap-4"
+                                v-if="form.selected_address_id !== null"
+                                class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4 sm:flex-row sm:items-start sm:justify-between"
                             >
-                                <h3 class="text-sm font-medium text-ink">
-                                    Billing address
-                                </h3>
+                                <div class="flex flex-col gap-1 text-sm">
+                                    <p class="font-medium text-ink">
+                                        {{ form.customer_name }}
+                                    </p>
+                                    <p class="text-ink-muted">
+                                        {{ form.shipping_address.line1
+                                        }}<template
+                                            v-if="form.shipping_address.line2"
+                                            >,
+                                            {{
+                                                form.shipping_address.line2
+                                            }}</template
+                                        >, {{ form.shipping_address.city }},
+                                        {{ form.shipping_address.postal_code }}
+                                        ({{ form.shipping_address.country }})
+                                    </p>
+                                    <p
+                                        v-if="form.customer_phone"
+                                        class="text-xs text-ink-subtle"
+                                    >
+                                        Delivery updates to
+                                        {{ form.customer_phone }}
+                                    </p>
+                                </div>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    @click="selectNewAddress"
+                                >
+                                    Use a different address
+                                </Button>
+                            </div>
+
+                            <div v-else class="flex flex-col gap-4">
                                 <AddressFormFields
-                                    id-prefix="billing"
-                                    error-prefix="billing_address"
-                                    v-model="form.billing_address"
+                                    id-prefix="shipping"
+                                    error-prefix="shipping_address"
+                                    v-model="form.shipping_address"
                                     :country-options="countryOptions"
                                     :errors="form.errors"
                                 />
+
+                                <div
+                                    v-if="customer && canSaveAddress"
+                                    class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4"
+                                >
+                                    <CheckboxField
+                                        id="save_address_to_profile"
+                                        v-model="form.save_address_to_profile"
+                                        label="Save this address to my account"
+                                        description="Keep up to 3 addresses for faster checkout."
+                                    />
+                                    <TextField
+                                        v-if="form.save_address_to_profile"
+                                        id="address_label"
+                                        v-model="form.address_label"
+                                        label="Label"
+                                        placeholder="Home, Office, Studio"
+                                        subtext="optional"
+                                        class="max-w-xs"
+                                        :error="form.errors.address_label"
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    </FormSection>
-                </Card>
 
-                <Card padding="lg">
-                    <FormSection :step="3" title="Delivery">
-                        <RadioCardGroup
-                            aria-label="Delivery method"
-                            :error="form.errors.delivery_option_id"
-                        >
-                            <RadioCard
-                                v-for="option in deliveryOptions"
-                                :key="option.id"
+                            <div
+                                class="flex flex-col gap-4 border-t border-border pt-6"
+                            >
+                                <CheckboxField
+                                    id="billing_same_as_shipping"
+                                    v-model="form.billing_same_as_shipping"
+                                    label="Billing address is the same as shipping"
+                                />
+                                <div
+                                    v-if="!form.billing_same_as_shipping"
+                                    class="flex flex-col gap-4"
+                                >
+                                    <h3 class="text-sm font-medium text-ink">
+                                        Billing address
+                                    </h3>
+                                    <AddressFormFields
+                                        id-prefix="billing"
+                                        error-prefix="billing_address"
+                                        v-model="form.billing_address"
+                                        :country-options="countryOptions"
+                                        :errors="form.errors"
+                                    />
+                                </div>
+                            </div>
+                        </FormSection>
+                    </Card>
+
+                    <Card padding="lg">
+                        <FormSection :step="3" title="Delivery">
+                            <DeliveryMethodSection
                                 v-model="form.delivery_option_id"
-                                :value="option.id"
-                                name="delivery_option"
-                                :title="option.name"
-                                :subtitle="option.delivery_label ?? undefined"
-                                :description="option.description"
-                            >
-                                <template #trailing>
-                                    <Badge
-                                        v-if="option.cost.cents === 0"
-                                        tone="success"
-                                        >Free</Badge
-                                    >
-                                    <span
-                                        v-else
-                                        class="text-sm font-semibold text-ink tabular-nums"
-                                    >
-                                        {{ option.cost.formatted }}
-                                    </span>
-                                </template>
-                            </RadioCard>
-                        </RadioCardGroup>
-                    </FormSection>
-                </Card>
+                                :options="deliveryOptions"
+                                :error="form.errors.delivery_option_id"
+                            />
+                        </FormSection>
+                    </Card>
 
-                <Card padding="lg">
-                    <FormSection :step="4" title="Payment">
-                        <RadioCardGroup
-                            aria-label="Payment method"
-                            :error="form.errors.payment_option_id"
-                        >
-                            <RadioCard
-                                v-for="option in paymentOptions"
-                                :key="option.id"
+                    <Card padding="lg">
+                        <FormSection :step="4" title="Payment">
+                            <PaymentMethodSection
                                 v-model="form.payment_option_id"
-                                :value="option.id"
-                                name="payment_option"
-                                align="start"
-                                :title="option.name"
-                                :description="option.description"
-                            >
-                                <template #badge>
-                                    <Badge
-                                        v-if="option.driver === 'stripe'"
-                                        tone="brand"
-                                    >
-                                        Card · Apple Pay
-                                    </Badge>
-                                </template>
-                            </RadioCard>
-                        </RadioCardGroup>
+                                v-model:notes="form.notes"
+                                :options="paymentOptions"
+                                :errors="form.errors"
+                            />
+                        </FormSection>
+                    </Card>
 
-                        <TextareaField
-                            id="order_notes"
-                            v-model="form.notes"
-                            label="Order notes"
-                            subtext="optional"
-                            :rows="3"
-                            placeholder="Delivery instructions or anything we should know…"
-                            :error="form.errors.notes"
-                        />
-                    </FormSection>
-                </Card>
-
-                <Button
-                    type="submit"
-                    size="lg"
-                    block
-                    class="lg:hidden"
-                    :loading="form.processing"
-                >
-                    {{
-                        selectedPayment?.driver === 'stripe'
-                            ? 'Continue to payment'
-                            : 'Place order'
-                    }}
-                    · {{ calculatedTotal.formatted }}
-                </Button>
+                    <Button
+                        type="submit"
+                        size="lg"
+                        block
+                        class="lg:hidden"
+                        :loading="form.processing"
+                    >
+                        {{
+                            selectedPayment?.driver === 'stripe'
+                                ? 'Continue to payment'
+                                : 'Place order'
+                        }}
+                        · {{ calculatedTotal.formatted }}
+                    </Button>
+                </form>
             </div>
 
             <div class="hidden lg:col-span-5 lg:block">
                 <CheckoutOrderSummary
                     id-prefix="desktop"
                     test-id-suffix="-desktop"
-                    :items="items"
-                    :summary="summary"
-                    :applied-promotion="activePromo"
-                    :available-promotions="availablePromotions"
-                    :selected-delivery="selectedDelivery"
-                    :selected-payment="selectedPayment"
-                    :delivery-cost="deliveryCost"
-                    :discount="discount"
-                    :calculated-total="calculatedTotal"
-                    :tax="tax"
-                    :tax-rate-bps="taxRateBps"
-                    :processing="form.processing"
-                    :is-applying-promo="isApplyingPromo"
-                    :promo-error="promoError"
-                    :promo-success="promoSuccess"
-                    @apply-promo="handleApplyPromo"
-                    @apply-offer="handleApplyPromoOffer"
-                    @remove-promo="handleRemovePromo"
+                    form-id="checkout-form"
+                    v-bind="summaryProps"
+                    @apply-promo="applyCode"
+                    @apply-offer="applyOffer"
+                    @remove-promo="removePromotion"
                 />
             </div>
-        </form>
+        </div>
     </Container>
 </template>

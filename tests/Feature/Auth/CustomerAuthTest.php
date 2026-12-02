@@ -168,5 +168,17 @@ describe('Customer Authentication', function () {
             $this->assertGuest();
             $response->assertRedirect(route('home'));
         });
+
+        it('encrypts account pages in browser history and clears that history on logout', function () {
+            $user = User::factory()->create();
+
+            actingAsCustomer($user)->get(route('account.orders.index'))
+                ->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('encryptHistory', true));
+
+            $this->post(route('logout'));
+
+            $this->get(route('home'))
+                ->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('clearHistory', true));
+        });
     });
 });

@@ -19,7 +19,7 @@ class SimpleDeliveryOptionResource extends JsonResource
         return [
             'code' => $this->code,
             'name' => $this->name,
-            'estimated_delivery_label' => $this->estimatedDeliveryLabel(),
+            'delivery_label' => $this->estimatedDeliveryLabel(),
         ];
     }
 }

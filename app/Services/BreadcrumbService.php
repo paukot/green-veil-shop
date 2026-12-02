@@ -15,7 +15,7 @@ class BreadcrumbService
     public function getCategoryBreadcrumbs(Category $category): array
     {
         $breadcrumbs = [
-            ['name' => 'Home', 'url' => '/'],
+            ['name' => 'Home', 'url' => route('home')],
         ];
 
         if ($category->parent) {
@@ -39,7 +39,7 @@ class BreadcrumbService
     public function getProductBreadcrumbs(Product $product): array
     {
         $breadcrumbs = [
-            ['name' => 'Home', 'url' => '/'],
+            ['name' => 'Home', 'url' => route('home')],
             ['name' => 'Products', 'url' => route('products.index')],
         ];
 
