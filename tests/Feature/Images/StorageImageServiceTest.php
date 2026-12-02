@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 use App\Services\StorageImageService;
 use Illuminate\Support\Facades\Storage;
-use Tests\TestCase;
-
-uses(TestCase::class);
 
 describe('StorageImageService', function () {
     it('returns remote http and https urls as is', function () {

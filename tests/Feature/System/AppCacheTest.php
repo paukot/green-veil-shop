@@ -6,12 +6,16 @@ use App\Actions\Reviews\ModerateReview;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use App\Enums\ReviewStatus;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\PaymentOption;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Models\Review;
+use App\Models\SkinType;
+use App\Models\SliderItem;
 use App\Services\Cache\AppCache;
 
 describe('AppCache and reactive invalidation', function () {
@@ -175,6 +179,32 @@ describe('AppCache and reactive invalidation', function () {
 
         expect(AppCache::has(CacheKey::CountriesOptions))->toBeFalse();
     });
+
+    it('drops the storefront data an admin edit makes stale', function (Closure $makeModel, string $change, CacheKey $staleKey) {
+        $model = $makeModel();
+        if ($change === 'restored') {
+            $model->delete();
+        }
+
+        AppCache::remember($staleKey, fn (): string => 'warm');
+        expect(AppCache::has($staleKey))->toBeTrue();
+
+        match ($change) {
+            'saved' => $model->touch(),
+            'deleted' => $model->delete(),
+            'restored' => $model->restore(),
+        };
+
+        expect(AppCache::has($staleKey))->toBeFalse();
+    })->with([
+        'promotion edited: home offers' => [fn () => Promotion::factory()->create(), 'saved', CacheKey::HomePromotions],
+        'promotion removed: home offers' => [fn () => Promotion::factory()->create(), 'deleted', CacheKey::HomePromotions],
+        'slide edited: hero slider' => [fn () => SliderItem::factory()->create(), 'saved', CacheKey::HomeHeroSlides],
+        'slide restored: hero slider' => [fn () => SliderItem::factory()->create(), 'restored', CacheKey::HomeHeroSlides],
+        'brand edited: catalogue filters' => [fn () => Brand::factory()->create(), 'saved', CacheKey::CatalogFacetsGlobal],
+        'skin type added: catalogue filters' => [fn () => SkinType::query()->create(['name' => 'Oily', 'slug' => 'oily']), 'saved', CacheKey::CatalogFacetsGlobal],
+        'product restored: featured products' => [fn () => Product::factory()->create(), 'restored', CacheKey::HomeFeaturedProducts],
+    ]);
 
     it('flushes caches via artisan app:cache-flush', function () {
         AppCache::remember(CacheKey::CountriesOptions, fn () => 'countries', [CacheTag::Catalog]);

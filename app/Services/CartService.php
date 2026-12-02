@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Http\Resources\CartLineResource;
-use App\Http\Resources\DeliveryOptionResource;
 use App\Models\Country;
 use App\Models\DeliveryOption;
 use App\Models\ProductVariant;
@@ -30,6 +28,9 @@ use Illuminate\Validation\ValidationException;
  *
  * Quantities live in a {@see CartStorage} (session for guests, database for customers) and are
  * always priced from the current variant rows, never from anything the browser sent.
+ *
+ * @phpstan-type CartSummary array{count: int, subtotal: Money, discount: Money, total: Money, free_shipping_threshold: Money|null, amount_until_free_shipping: Money, qualifies_for_free_shipping: bool}
+ * @phpstan-type CartOverview array{items: list<CartLine>, summary: CartSummary, applied_promotion: array<string, mixed>|null, available_promotions: list<array<string, mixed>>, delivery_options: list<DeliveryOption>, warnings: list<string>}
  */
 class CartService
 {
@@ -114,17 +115,11 @@ class CartService
     }
 
     /**
-     * The full bag as the cart page, mini cart and checkout show it.
+     * The full bag as the cart page, mini cart and checkout show it. Lines and delivery options
+     * stay domain objects; the HTTP layer (App\Http\Resources\CartResource) shapes them.
      *
      * @param  list<string>  $warnings  Notes to show the shopper, e.g. from a reconciliation.
-     * @return array{
-     *     items: list<array<string, mixed>>,
-     *     summary: array<string, mixed>,
-     *     applied_promotion: array<string, mixed>|null,
-     *     available_promotions: list<array<string, mixed>>,
-     *     delivery_options: list<array<string, mixed>>,
-     *     warnings: list<string>
-     * }
+     * @return CartOverview
      */
     public function overview(Request $request, array $warnings = []): array
     {
@@ -141,7 +136,7 @@ class CartService
         $freeShippingThreshold = $this->freeShippingThreshold();
 
         return [
-            'items' => array_values(CartLineResource::collection($cart->lines)->resolve()),
+            'items' => $cart->lines,
             'summary' => [
                 'count' => $cart->count(),
                 'subtotal' => $subtotal,
@@ -153,7 +148,7 @@ class CartService
             ],
             'applied_promotion' => $resolution->applied ? $this->appliedPromotionData($resolution->applied) : null,
             'available_promotions' => $this->availablePromotionsData($request, $cart, $resolution->applied?->promotion->id),
-            'delivery_options' => $this->deliveryOptionsData($subtotal),
+            'delivery_options' => array_values(DeliveryOption::getActiveOptions()->all()),
             'warnings' => $warnings,
         ];
     }
@@ -193,7 +188,7 @@ class CartService
      * Replace the bag with what the browser holds, reconciled against availability and stock.
      *
      * @param  array<int, array{variant_id: int, quantity: int}>  $items
-     * @return array<string, mixed>
+     * @return CartOverview
      */
     public function sync(Request $request, array $items): array
     {
@@ -433,16 +428,6 @@ class CartService
             ->min('free_threshold_cents');
 
         return $cents === null ? null : Money::ofCents((int) $cents);
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    public function deliveryOptionsData(Money $subtotal): array
-    {
-        return array_values(DeliveryOption::getActiveOptions()
-            ->map(fn (DeliveryOption $option): array => DeliveryOptionResource::make($option)->withSubtotal($subtotal)->resolve())
-            ->all());
     }
 
     /**

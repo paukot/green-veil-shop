@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Cart\ApplyPromotionRequest;
 use App\Http\Requests\Cart\SyncCartRequest;
+use App\Http\Resources\CartResource;
 use App\Services\CartService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class CartController extends Controller
 
     public function index(Request $request): Response
     {
-        $overview = $this->cartService->overview($request);
+        $overview = CartResource::make($this->cartService->overview($request))->resolve($request);
 
         return Inertia::render('Cart/Index', [
             'items' => $overview['items'],
@@ -33,7 +34,7 @@ class CartController extends Controller
 
     public function sync(SyncCartRequest $request): JsonResponse
     {
-        return response()->json($this->cartService->sync($request, $request->cartItems()));
+        return response()->json(CartResource::make($this->cartService->sync($request, $request->cartItems()))->resolve($request));
     }
 
     public function applyPromotion(ApplyPromotionRequest $request): JsonResponse

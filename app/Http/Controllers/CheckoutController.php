@@ -9,6 +9,7 @@ use App\Actions\Checkout\PlaceOrder;
 use App\Actions\Checkout\RecordPaymentSession;
 use App\Enums\PaymentDriver;
 use App\Http\Requests\Checkout\CheckoutRequest;
+use App\Http\Resources\CartResource;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
 use App\Models\Country;
@@ -31,7 +32,7 @@ class CheckoutController extends Controller
 
     public function show(Request $request): Response|RedirectResponse
     {
-        $overview = $this->cartService->overview($request);
+        $overview = CartResource::make($this->cartService->overview($request))->resolve($request);
 
         if ($overview['items'] === []) {
             return redirect()->route('cart.index')->with('info', 'Your shopping bag is empty.');

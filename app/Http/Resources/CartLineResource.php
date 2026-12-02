@@ -17,6 +17,17 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CartLineResource extends JsonResource
 {
     /**
+     * The bag's lines as plain rows, for an Inertia prop or a JSON body.
+     *
+     * @param  iterable<CartLine>  $lines
+     * @return list<array<string, mixed>>
+     */
+    public static function rows(iterable $lines): array
+    {
+        return array_values(static::collection($lines)->resolve());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array

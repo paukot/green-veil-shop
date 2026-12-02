@@ -32,3 +32,15 @@ it('keeps a replaced image\'s variants while another product still uses it', fun
 
     Storage::disk('public')->assertMissing('products/variants/shared-400.webp');
 });
+
+it('keeps an image\'s variants while a soft-deleted product, which may be restored, still uses it', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('products/variants/shared-400.webp', 'variant');
+    $binned = Product::factory()->create(['main_image' => 'products/shared.jpg']);
+    $live = Product::factory()->create(['main_image' => 'products/shared.jpg']);
+    $binned->delete();
+
+    $live->update(['main_image' => 'products/replacement.jpg']);
+
+    Storage::disk('public')->assertExists('products/variants/shared-400.webp');
+});

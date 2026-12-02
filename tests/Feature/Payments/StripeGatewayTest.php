@@ -9,12 +9,8 @@ use App\Models\Product;
 use App\Models\Promotion;
 use App\Payments\Stripe\StripeGateway;
 use App\Support\Money;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
-use Tests\TestCase;
-
-uses(TestCase::class, RefreshDatabase::class);
 
 test('creates checkout session with correct line items, amounts, metadata, expiry and idempotency key', function () {
     $delivery = DeliveryOption::factory()->create(['name' => 'Botanical Courier', 'price_cents' => 550]);
