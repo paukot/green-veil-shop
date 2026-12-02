@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Support\Carbon;
 
 /**
  * One entry in an order's lifecycle history. Rows are only ever inserted.
@@ -22,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $actor_type
  * @property int|null $actor_id
  * @property string|null $note
- * @property Carbon $created_at
+ * @property CarbonImmutable $created_at
  * @property-read Order $order
  * @property-read User|AdminUser|null $actor
  */
@@ -41,7 +43,7 @@ class OrderStatusTransition extends Model
             'to_status' => OrderStatus::class,
             'from_payment_status' => PaymentStatus::class,
             'to_payment_status' => PaymentStatus::class,
-            'created_at' => 'datetime',
+            'created_at' => 'immutable_datetime',
         ];
     }
 

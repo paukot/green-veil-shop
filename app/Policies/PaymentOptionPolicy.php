@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\PaymentOption;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class PaymentOptionPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any payment options.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_payment_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_any_payment_option', 'settings');
     }
 
     /**
@@ -21,7 +26,7 @@ class PaymentOptionPolicy
      */
     public function view(User|AdminUser $user, PaymentOption $paymentOption): bool
     {
-        return $user->can('view_payment_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_payment_option', 'settings');
     }
 
     /**
@@ -29,7 +34,7 @@ class PaymentOptionPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_payment_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'create_payment_option', 'settings');
     }
 
     /**
@@ -37,7 +42,7 @@ class PaymentOptionPolicy
      */
     public function update(User|AdminUser $user, PaymentOption $paymentOption): bool
     {
-        return $user->can('update_payment_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'update_payment_option', 'settings');
     }
 
     /**
@@ -45,6 +50,6 @@ class PaymentOptionPolicy
      */
     public function delete(User|AdminUser $user, PaymentOption $paymentOption): bool
     {
-        return $user->can('delete_payment_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'delete_payment_option', 'settings');
     }
 }

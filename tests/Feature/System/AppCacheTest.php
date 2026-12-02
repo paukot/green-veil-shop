@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Reviews\ModerateReview;
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
@@ -33,11 +35,11 @@ describe('AppCache and reactive invalidation', function () {
             return 'fresh_data_'.$invocations;
         };
 
-        $val1 = AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, $getter);
+        $val1 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter);
         expect($val1)->toBe('fresh_data_1');
         expect($invocations)->toBe(1);
 
-        $val2 = AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, $getter);
+        $val2 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter);
         expect($val2)->toBe('fresh_data_2');
         expect($invocations)->toBe(2);
 
@@ -52,17 +54,17 @@ describe('AppCache and reactive invalidation', function () {
             return 'cached_payload_'.$count;
         };
 
-        $val1 = AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
+        $val1 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
         expect($val1)->toBe('cached_payload_1');
         expect($count)->toBe(1);
 
-        $val2 = AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
+        $val2 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
         expect($val2)->toBe('cached_payload_1');
         expect($count)->toBe(1);
 
         AppCache::catalog()->flush();
 
-        $val3 = AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
+        $val3 = AppCache::remember(CacheKey::CatalogFacetsGlobal, $getter, [CacheTag::Catalog]);
         expect($val3)->toBe('cached_payload_2');
         expect($count)->toBe(2);
     });
@@ -90,10 +92,25 @@ describe('AppCache and reactive invalidation', function () {
         expect($count)->toBe(2);
     });
 
+    it('runs a failing callback once and lets its exception through', function () {
+        $calls = 0;
+
+        expect(function () use (&$calls) {
+            AppCache::remember(CacheKey::CatalogFacetsGlobal, function () use (&$calls) {
+                $calls++;
+
+                throw new RuntimeException('database is down');
+            });
+        })->toThrow(RuntimeException::class, 'database is down');
+
+        expect($calls)->toBe(1)
+            ->and(AppCache::has(CacheKey::CatalogFacetsGlobal))->toBeFalse();
+    });
+
     it('drops the cached featured product cards, but not the facets, when a review is published', function () {
         $review = Review::factory()->create();
-        AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, fn () => 'facets_data');
-        AppCache::rememberForever(CacheKey::HomeFeaturedProducts, fn () => 'home_products');
+        AppCache::remember(CacheKey::CatalogFacetsGlobal, fn () => 'facets_data');
+        AppCache::remember(CacheKey::HomeFeaturedProducts, fn () => 'home_products');
 
         app(ModerateReview::class)->execute($review, ReviewStatus::Approved);
 
@@ -102,8 +119,8 @@ describe('AppCache and reactive invalidation', function () {
     });
 
     it('invalidates catalog and home caches when a Product is saved', function () {
-        AppCache::rememberForever(CacheKey::CatalogFacetsGlobal, fn () => 'facets_data');
-        AppCache::rememberForever(CacheKey::HomeFeaturedProducts, fn () => 'home_products');
+        AppCache::remember(CacheKey::CatalogFacetsGlobal, fn () => 'facets_data');
+        AppCache::remember(CacheKey::HomeFeaturedProducts, fn () => 'home_products');
 
         expect(AppCache::has(CacheKey::CatalogFacetsGlobal))->toBeTrue();
         expect(AppCache::has(CacheKey::HomeFeaturedProducts))->toBeTrue();
@@ -115,8 +132,8 @@ describe('AppCache and reactive invalidation', function () {
     });
 
     it('invalidates category and navigation caches when a Category is saved', function () {
-        AppCache::rememberForever(CacheKey::StorefrontNavigation, fn () => 'nav_data');
-        AppCache::rememberForever(CacheKey::CatalogCategoriesList, fn () => 'cat_list');
+        AppCache::remember(CacheKey::StorefrontNavigation, fn () => 'nav_data');
+        AppCache::remember(CacheKey::CatalogCategoriesList, fn () => 'cat_list');
 
         expect(AppCache::has(CacheKey::StorefrontNavigation))->toBeTrue();
         expect(AppCache::has(CacheKey::CatalogCategoriesList))->toBeTrue();
@@ -160,8 +177,8 @@ describe('AppCache and reactive invalidation', function () {
     });
 
     it('flushes caches via artisan app:cache-flush', function () {
-        AppCache::rememberForever(CacheKey::CountriesOptions, fn () => 'countries', [CacheTag::Catalog]);
-        AppCache::rememberForever(CacheKey::DeliveryOptionsActive, fn () => 'shipping', [CacheTag::Shipping]);
+        AppCache::remember(CacheKey::CountriesOptions, fn () => 'countries', [CacheTag::Catalog]);
+        AppCache::remember(CacheKey::DeliveryOptionsActive, fn () => 'shipping', [CacheTag::Shipping]);
 
         expect(AppCache::has(CacheKey::CountriesOptions))->toBeTrue();
         expect(AppCache::has(CacheKey::DeliveryOptionsActive))->toBeTrue();

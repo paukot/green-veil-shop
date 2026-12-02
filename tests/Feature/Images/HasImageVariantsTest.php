@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Jobs\ProcessImageVariants;
 use App\Models\Product;
 use Illuminate\Support\Facades\Queue;

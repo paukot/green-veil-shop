@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
 use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
 use Filament\Widgets\ChartWidget;
 
@@ -18,7 +21,7 @@ class RevenueTrendChart extends ChartWidget
 
     public static function canView(): bool
     {
-        $user = filament()->auth()->user();
+        $user = AdminUser::current();
 
         return (bool) ($user?->hasCategoryAccess('finance') || $user?->hasCategoryAccess('orders'));
     }

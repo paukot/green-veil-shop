@@ -1,22 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Enums\DiscountType;
 use App\Enums\OrderStatus;
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\AppCache;
+use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Cart\Cart;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\PromotionFactory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -30,20 +37,21 @@ use Illuminate\Support\Carbon;
  * @property int $times_used
  * @property bool $is_active
  * @property bool $applies_to_all_products
- * @property Carbon|null $starts_at
- * @property Carbon|null $ends_at
+ * @property CarbonImmutable|null $starts_at
+ * @property CarbonImmutable|null $ends_at
  * @property string $name
  * @property string|null $description
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
     'code', 'discount_type', 'discount_value', 'minimum_order_cents',
     'usage_limit', 'usage_limit_per_user', 'times_used', 'is_active',
     'applies_to_all_products', 'starts_at', 'ends_at', 'name', 'description',
 ])]
-class Promotion extends Model
+#[ObservedBy([StorefrontCacheObserver::class])]
+class Promotion extends Model implements FeedsStorefrontCache
 {
     /** @use HasFactory<PromotionFactory> */
     use HasFactory, SoftDeletes;
@@ -57,8 +65,8 @@ class Promotion extends Model
             'minimum_order' => MoneyCast::class.':minimum_order_cents',
             'is_active' => 'boolean',
             'applies_to_all_products' => 'boolean',
-            'starts_at' => 'datetime',
-            'ends_at' => 'datetime',
+            'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
         ];
     }
 
@@ -226,7 +234,8 @@ class Promotion extends Model
      * @param  Builder<Promotion>  $query
      * @return Builder<Promotion>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         $now = now();
 
@@ -240,8 +249,14 @@ class Promotion extends Model
      * @param  Builder<Promotion>  $query
      * @return Builder<Promotion>
      */
-    public function scopeByCode(Builder $query, string $code): Builder
+    #[Scope]
+    protected function byCode(Builder $query, string $code): Builder
     {
         return $query->where('code', self::normalizeCode($code));
+    }
+
+    public function storefrontCaches(): array
+    {
+        return [AppCache::promotions()];
     }
 }

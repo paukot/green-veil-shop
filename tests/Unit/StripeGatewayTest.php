@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\DeliveryOption;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\Promotion;
 use App\Payments\Stripe\StripeGateway;
 use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -107,7 +110,7 @@ test('creates checkout session with correct line items, amounts, metadata, expir
     expect($result->redirectUrl)->toBe('https://checkout.stripe.com/c/pay/cs_test_mocked12345');
 });
 
-test('creates one-time coupon and attaches discount when discount is present on order', function () {
+test('attaches the discount as a fixed-amount coupon', function () {
     $delivery = DeliveryOption::factory()->create(['name' => 'Eco Standard', 'price_cents' => 400]);
 
     // Order with €10 discount on €50 subtotal + €4 delivery = €44.00
@@ -139,15 +142,15 @@ test('creates one-time coupon and attaches discount when discount is present on 
 
     $mockCoupons->shouldReceive('create')
         ->once()
-        ->withArgs(function (array $params, array $opts) use ($order) {
+        ->withArgs(function (array $params) {
+            expect($params['id'])->toBe('gv-discount-1000-eur');
             expect($params['amount_off'])->toBe(1000); // €10.00 in cents
             expect($params['currency'])->toBe('eur');
             expect($params['duration'])->toBe('once');
-            expect($opts['idempotency_key'])->toBe("order_coupon_{$order->public_id}_1000");
 
             return true;
         })
-        ->andReturn((object) ['id' => 'coupon_test_abc123']);
+        ->andReturn((object) ['id' => 'gv-discount-1000-eur']);
 
     $mockSessions->shouldReceive('create')
         ->once()
@@ -158,7 +161,7 @@ test('creates one-time coupon and attaches discount when discount is present on 
 
             // Discount attached via coupon
             expect($params['discounts'])->toBe([
-                ['coupon' => 'coupon_test_abc123'],
+                ['coupon' => 'gv-discount-1000-eur'],
             ]);
 
             return true;
@@ -172,6 +175,37 @@ test('creates one-time coupon and attaches discount when discount is present on 
     $result = $gateway->createCheckout($order);
 
     expect($result->successful)->toBeTrue();
+});
+
+test('reuses the coupon another order with the same promotion and amount already created', function () {
+    $promotion = Promotion::factory()->create(['code' => 'GLOW20']);
+    $order = Order::factory()->create([
+        'promotion_id' => $promotion->id,
+        'subtotal_cents' => 5000,
+        'discount_cents' => 1000,
+        'shipping_cents' => 0,
+        'total_cents' => 4000,
+        'currency' => 'EUR',
+    ]);
+    OrderItem::factory()->for($order)->create(['unit_price_cents' => 5000, 'quantity' => 1, 'line_total_cents' => 5000]);
+    $couponId = "gv-promo-{$promotion->id}-1000-eur";
+
+    $mockClient = Mockery::mock(StripeClient::class);
+    $mockClient->checkout = Mockery::mock();
+    $mockClient->checkout->sessions = Mockery::mock();
+    $mockClient->coupons = Mockery::mock();
+
+    $mockClient->coupons->shouldReceive('create')
+        ->once()
+        ->withArgs(fn (array $params): bool => $params['id'] === $couponId && $params['name'] === 'Discount (GLOW20)')
+        ->andThrow(InvalidRequestException::factory('Coupon already exists.', 400, null, null, null, 'resource_already_exists'));
+
+    $mockClient->checkout->sessions->shouldReceive('create')
+        ->once()
+        ->withArgs(fn (array $params): bool => $params['discounts'] === [['coupon' => $couponId]])
+        ->andReturn((object) ['id' => 'cs_test_reused', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_reused']);
+
+    expect((new StripeGateway($mockClient))->createCheckout($order)->successful)->toBeTrue();
 });
 
 test('returns failed checkout result when Stripe API throws an exception', function () {

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\DeliveryOptions;
 
 use App\Filament\Resources\DeliveryOptions\Pages\CreateDeliveryOption;

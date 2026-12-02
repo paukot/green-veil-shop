@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\Actions;
 
 use App\Actions\Orders\CancelOrder;
@@ -7,6 +9,7 @@ use App\Actions\Orders\MarkOfflinePaymentReceived;
 use App\Actions\Orders\RefundOrder;
 use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Exceptions\InvalidOrderTransition;
 use App\Filament\Forms\MoneyInput;
@@ -15,7 +18,6 @@ use App\Models\Order;
 use App\Services\Documents\OrderDocuments;
 use App\Support\Money;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -41,15 +43,15 @@ class OrderActions
     public static function confirmOfflinePayment(): Action
     {
         return Action::make('confirmOfflinePayment')
-            ->label(fn (Order $record): string => $record->paymentDriver() === 'cod' ? 'Cash Collected' : 'Transfer Received')
+            ->label(fn (Order $record): string => $record->paymentDriver() === PaymentDriver::CashOnDelivery ? 'Cash Collected' : 'Transfer Received')
             ->icon('heroicon-o-banknotes')
             ->color('success')
             ->requiresConfirmation()
             ->modalDescription('Record that the money for this order has arrived. An order awaiting payment moves on to processing.')
-            ->visible(fn (Order $record): bool => $record->paymentDriver() !== 'stripe'
+            ->visible(fn (Order $record): bool => $record->paymentDriver()->isOffline()
                 && $record->payment_status->canTransitionTo(PaymentStatus::Paid))
             ->action(function (Order $record, MarkOfflinePaymentReceived $markOfflinePaymentReceived): void {
-                self::attempt(fn () => $markOfflinePaymentReceived->execute($record, self::admin()), 'Payment recorded');
+                self::attempt(fn () => $markOfflinePaymentReceived->execute($record, AdminUser::current()), 'Payment recorded');
             });
     }
 
@@ -103,7 +105,7 @@ class OrderActions
                     $amount,
                     $data['reason'] ?? 'requested_by_customer',
                     restock: ! empty($data['restore_inventory']),
-                    admin: self::admin(),
+                    admin: AdminUser::current(),
                 );
 
                 if (! $result->successful) {
@@ -136,7 +138,7 @@ class OrderActions
             ->visible(fn (Order $record): bool => $record->isCancellable())
             ->action(function (Order $record, CancelOrder $cancelOrder): void {
                 self::attempt(
-                    fn () => $cancelOrder->execute($record, 'Cancelled by staff.', self::admin()),
+                    fn () => $cancelOrder->execute($record, 'Cancelled by staff.', AdminUser::current()),
                     'Order cancelled and inventory released',
                 );
             });
@@ -151,7 +153,7 @@ class OrderActions
             ->requiresConfirmation()
             ->visible(fn (Order $record): bool => $record->status->canTransitionTo($to))
             ->action(function (Order $record, TransitionOrder $transitionOrder) use ($to, $successTitle): void {
-                self::attempt(fn () => $transitionOrder->execute($record, $to, actor: self::admin()), $successTitle);
+                self::attempt(fn () => $transitionOrder->execute($record, $to, actor: AdminUser::current()), $successTitle);
             });
     }
 
@@ -170,12 +172,5 @@ class OrderActions
         }
 
         Notification::make()->title($successTitle)->success()->send();
-    }
-
-    private static function admin(): ?AdminUser
-    {
-        $user = Filament::auth()->user();
-
-        return $user instanceof AdminUser ? $user : null;
     }
 }

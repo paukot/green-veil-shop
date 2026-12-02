@@ -7,7 +7,11 @@ import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
 import OrderHistory from '@/components/storefront/OrderHistory.vue';
 import { useCart } from '@/composables/useCart';
-import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
+import {
+    formatDateTime,
+    resolveStorageUrl,
+    showPlaceholderOnError,
+} from '@/lib/utils';
 import type {
     AccountOrderDetailProps,
     OrderItemData,
@@ -147,8 +151,18 @@ function handlePrint() {
                 <p
                     class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
                 >
-                    <span>Placed {{ order.placed_at }}</span>
-                    <span v-if="order.paid_at">Paid {{ order.paid_at }}</span>
+                    <span v-if="order.placed_at">
+                        Placed
+                        <time :datetime="order.placed_at">{{
+                            formatDateTime(order.placed_at)
+                        }}</time>
+                    </span>
+                    <span v-if="order.paid_at">
+                        Paid
+                        <time :datetime="order.paid_at">{{
+                            formatDateTime(order.paid_at)
+                        }}</time>
+                    </span>
                 </p>
             </div>
             <div class="flex flex-wrap gap-2 print:hidden">

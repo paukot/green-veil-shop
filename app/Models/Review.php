@@ -1,15 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\ReviewStatus;
+use App\Observers\ReviewObserver;
+use Carbon\CarbonImmutable;
 use Database\Factories\ReviewFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -21,15 +26,16 @@ use Illuminate\Support\Carbon;
  * @property string $body
  * @property ReviewStatus $status
  * @property int|null $moderated_by
- * @property Carbon|null $moderated_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $moderated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read Product $product
  * @property-read User $user
  * @property-read OrderItem|null $orderItem
  * @property-read AdminUser|null $moderator
  */
 #[Fillable(['product_id', 'user_id', 'order_item_id', 'rating', 'title', 'body', 'status', 'moderated_by', 'moderated_at'])]
+#[ObservedBy([ReviewObserver::class])]
 class Review extends Model
 {
     /** @use HasFactory<ReviewFactory> */
@@ -78,7 +84,8 @@ class Review extends Model
      * @param  Builder<Review>  $query
      * @return Builder<Review>
      */
-    public function scopeApproved(Builder $query): Builder
+    #[Scope]
+    protected function approved(Builder $query): Builder
     {
         return $query->where('status', ReviewStatus::Approved);
     }
@@ -89,7 +96,8 @@ class Review extends Model
      * @param  Builder<Review>  $query
      * @return Builder<Review>
      */
-    public function scopePending(Builder $query): Builder
+    #[Scope]
+    protected function pending(Builder $query): Builder
     {
         return $query->where('status', ReviewStatus::Pending);
     }

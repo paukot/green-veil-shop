@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 arch('app does not leave debugging statements')
     ->expect(['dd', 'dump', 'ray'])
     ->not->toBeUsed();

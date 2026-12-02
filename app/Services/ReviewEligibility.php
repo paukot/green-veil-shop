@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\OrderStatus;
@@ -58,7 +60,7 @@ class ReviewEligibility
             return ['state' => 'reviewed', 'review' => [
                 'rating' => $review->rating,
                 'status' => $review->status->value,
-                'status_label' => $review->status->label(),
+                'status_label' => $review->status->getLabel(),
             ]];
         }
 

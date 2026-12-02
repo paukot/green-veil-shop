@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Observers\ProductVariantObserver;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Support\Money;
 use App\Traits\HasImageVariants;
+use Carbon\CarbonImmutable;
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -33,9 +38,9 @@ use Illuminate\Support\Carbon;
  * @property bool $is_default
  * @property string|null $image
  * @property int $sort_order
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  * @property-read Product|null $product
  */
 #[Fillable([
@@ -54,6 +59,7 @@ use Illuminate\Support\Carbon;
     'image',
     'sort_order',
 ])]
+#[ObservedBy([ProductVariantObserver::class])]
 class ProductVariant extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<ProductVariantFactory> */
@@ -92,7 +98,8 @@ class ProductVariant extends Model implements ImageVariantOwner
      * @param  Builder<ProductVariant>  $query
      * @return Builder<ProductVariant>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }

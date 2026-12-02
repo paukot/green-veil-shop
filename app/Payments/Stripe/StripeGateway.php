@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Payments\Stripe;
 
 use App\Models\Order;
@@ -9,6 +11,7 @@ use App\Payments\DTOs\RefundResult;
 use App\Support\Money;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
 use Throwable;
 
@@ -17,6 +20,21 @@ class StripeGateway implements PaymentGateway
     public function __construct(
         protected StripeClient $client,
     ) {}
+
+    /**
+     * Whether the shop talks to Stripe's test environment: a test secret key, or a local or
+     * testing app, which never holds live keys.
+     */
+    public static function isTestMode(): bool
+    {
+        return str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
+    }
+
+    /** A link into the matching Stripe dashboard, e.g. dashboardUrl("payments/pi_123"). */
+    public static function dashboardUrl(string $path = ''): string
+    {
+        return (self::isTestMode() ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/').ltrim($path, '/');
+    }
 
     public function createCheckout(Order $order): CheckoutResult
     {
@@ -90,21 +108,8 @@ class StripeGateway implements PaymentGateway
 
             $discountCents = $order->discount->toStripeAmount();
             if ($discountCents > 0) {
-                $discountName = ! empty($order->promotion->code)
-                    ? "Discount ({$order->promotion->code})"
-                    : 'Order Discount';
-
-                $coupon = $this->client->coupons->create([
-                    'amount_off' => $discountCents,
-                    'currency' => $currency,
-                    'duration' => 'once',
-                    'name' => $discountName,
-                ], [
-                    'idempotency_key' => "order_coupon_{$order->public_id}_{$discountCents}",
-                ]);
-
                 $params['discounts'] = [
-                    ['coupon' => $coupon->id],
+                    ['coupon' => $this->couponFor($order, $discountCents, $currency)],
                 ];
             }
 
@@ -114,6 +119,10 @@ class StripeGateway implements PaymentGateway
             $session = $this->client->checkout->sessions->create($params, [
                 'idempotency_key' => "order_{$order->public_id}_".hash('sha256', (string) json_encode($params)),
             ]);
+
+            if ($session->url === null) {
+                return CheckoutResult::failed('Stripe did not return a checkout page for this payment.');
+            }
 
             return CheckoutResult::success(
                 redirectUrl: $session->url,
@@ -133,6 +142,42 @@ class StripeGateway implements PaymentGateway
 
             return CheckoutResult::failed('An unexpected error occurred while preparing your payment session.');
         }
+    }
+
+    /**
+     * The Stripe coupon carrying the order's discount, shared by every order with the same
+     * promotion and amount instead of one throwaway coupon per order.
+     *
+     * Our cart works out the discount (targeted lines, minimums), so Stripe only ever sees a
+     * fixed amount off. Its ID is derived from what it does, so creating it twice is harmless:
+     * the second attempt finds it already exists and uses it.
+     *
+     * @throws ApiErrorException
+     */
+    private function couponFor(Order $order, int $discountCents, string $currency): string
+    {
+        $promotion = $order->promotion;
+        $couponId = $promotion !== null
+            ? "gv-promo-{$promotion->id}-{$discountCents}-{$currency}"
+            : "gv-discount-{$discountCents}-{$currency}";
+
+        try {
+            $this->client->coupons->create([
+                'id' => $couponId,
+                'amount_off' => $discountCents,
+                'currency' => $currency,
+                'duration' => 'once',
+                'name' => $promotion?->code !== null && $promotion->code !== ''
+                    ? "Discount ({$promotion->code})"
+                    : ($promotion->name ?? 'Order discount'),
+            ]);
+        } catch (InvalidRequestException $e) {
+            if ($e->getStripeCode() !== 'resource_already_exists') {
+                throw $e;
+            }
+        }
+
+        return $couponId;
     }
 
     public function expireCheckout(Order $order): bool

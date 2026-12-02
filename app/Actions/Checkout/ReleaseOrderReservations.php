@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Models\Order;
@@ -7,7 +9,7 @@ use App\Models\ProductVariant;
 use App\Models\Promotion;
 use Illuminate\Support\Facades\DB;
 
-class ReleaseOrderReservations
+final class ReleaseOrderReservations
 {
     /**
      * Return an order's reserved stock and promotion usage exactly once.

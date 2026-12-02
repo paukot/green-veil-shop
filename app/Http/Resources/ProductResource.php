@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
+use App\Models\Brand;
 use App\Models\Country;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -66,11 +69,11 @@ class ProductResource extends JsonResource
             'custom_characteristics' => $this->custom_characteristics,
 
             // Brand & Series
-            'brand' => $this->when($this->relationLoaded('brand') && $this->brand, fn () => [
-                'id' => $this->brand->id,
-                'name' => $this->brand->name,
-                'slug' => $this->brand->slug,
-                'logo_path' => $imageService->getImage($this->brand->logo_path),
+            'brand' => $this->whenLoaded('brand', fn (Brand $brand): array => [
+                'id' => $brand->id,
+                'name' => $brand->name,
+                'slug' => $brand->slug,
+                'logo_path' => $imageService->getImage($brand->logo_path),
             ]),
             'series' => $this->series,
 

@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Orders\CancelOrder;
 use App\Actions\Orders\ExpireOrder;
 use App\Actions\Orders\MarkOfflinePaymentReceived;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Exceptions\InvalidOrderTransition;
 use App\Models\Order;
@@ -89,7 +92,7 @@ describe('offline payments', function () {
         expect($order->payment_status)->toBe(PaymentStatus::Paid);
         expect($order->paid_at)->not->toBeNull();
         expect(Payment::where('order_id', $order->id)->sole())
-            ->driver->toBe('bank_transfer')
+            ->driver->toBe(PaymentDriver::BankTransfer)
             ->status->toBe(PaymentStatus::Paid);
     });
 

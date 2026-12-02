@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Models\Order;
 use App\Models\User;
 
-class ClaimGuestOrders
+final class ClaimGuestOrders
 {
     /**
      * Attach guest orders placed in the current session to the user who just signed in.

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Database\Seeders\Support\SeedImageCatalog;
 
 test('product photos are not reused across domains', function () {

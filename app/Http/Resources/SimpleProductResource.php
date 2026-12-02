@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
+use App\Models\Brand;
 use App\Models\Product;
 use App\Services\StorageImageService;
 use Illuminate\Http\Request;
@@ -35,10 +38,10 @@ class SimpleProductResource extends JsonResource
             'is_in_stock' => $this->isInStock(),
             'rating_avg' => $this->rating_avg,
             'rating_count' => $this->rating_count ?? 0,
-            'brand' => $this->when($this->relationLoaded('brand') && $this->brand, fn () => [
-                'id' => $this->brand->id,
-                'name' => $this->brand->name,
-                'slug' => $this->brand->slug,
+            'brand' => $this->whenLoaded('brand', fn (Brand $brand): array => [
+                'id' => $brand->id,
+                'name' => $brand->name,
+                'slug' => $brand->slug,
             ]),
             'volume' => $this->volume ? (float) $this->volume : null,
             'unit' => $this->unit,

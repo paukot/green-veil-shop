@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\Money;
@@ -22,7 +25,7 @@ class OrdersStatsOverview extends BaseWidget
 
     public static function canView(): bool
     {
-        $user = filament()->auth()->user();
+        $user = AdminUser::current();
 
         return (bool) ($user?->hasCategoryAccess('orders') || $user?->hasCategoryAccess('finance'));
     }

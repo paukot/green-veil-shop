@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\CartItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * A line in a signed-in customer's saved bag. Guest bags never reach this table.
@@ -17,8 +19,8 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property int $product_variant_id
  * @property int $quantity
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read ProductVariant|null $variant
  * @property-read User|null $user
  */

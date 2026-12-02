@@ -1,16 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\Schemas;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Forms\MoneyInput;
 use App\Models\Order;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -19,8 +23,7 @@ class OrderForm
 {
     public static function configure(Schema $schema): Schema
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return $schema
             ->columns(3)
@@ -80,9 +83,8 @@ class OrderForm
                             ->schema([
                                 Grid::make(2)
                                     ->schema([
-                                        TextInput::make('paymentOption.name')
+                                        TextEntry::make('paymentOption.name')
                                             ->label('Payment Method')
-                                            ->disabled()
                                             ->placeholder('—'),
                                         TextInput::make('payment_flow_stage')
                                             ->label('Payment Lifecycle Flow')
@@ -94,8 +96,8 @@ class OrderForm
                                                 }
 
                                                 $driver = $record->paymentDriver();
-                                                if ($driver !== 'stripe') {
-                                                    return strtoupper($driver).' - '.$record->payment_status->label();
+                                                if ($driver->isOffline()) {
+                                                    return $driver->getLabel().' - '.$record->payment_status->getLabel();
                                                 }
 
                                                 if ($record->payment_status === PaymentStatus::Paid) {
@@ -106,7 +108,7 @@ class OrderForm
                                                     return 'Awaiting Payment';
                                                 }
 
-                                                return $record->payment_status->label();
+                                                return $record->payment_status->getLabel();
                                             }),
                                         TextInput::make('stripe_session_id')
                                             ->label('Stripe Checkout Session ID')
@@ -192,9 +194,8 @@ class OrderForm
 
                         Section::make('Delivery')
                             ->schema([
-                                TextInput::make('deliveryOption.name')
+                                TextEntry::make('deliveryOption.name')
                                     ->label('Delivery Method')
-                                    ->disabled()
                                     ->placeholder('—'),
                             ]),
                     ]),

@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\Actions\OrderActions;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 
@@ -14,8 +17,7 @@ class EditOrder extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return [
             Action::make('viewInStripe')

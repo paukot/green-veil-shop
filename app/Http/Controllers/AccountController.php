@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Account\UpdatePasswordRequest;
@@ -25,7 +27,7 @@ class AccountController extends Controller
             'profile' => [
                 'name' => $user->name,
                 'email' => $user->email,
-                'created_at' => $user->created_at?->format('F Y') ?? 'Recently',
+                'created_at' => $user->created_at?->toISOString(),
             ],
         ]);
     }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Reviews\Pages;
 
 use App\Enums\ReviewStatus;
@@ -20,10 +22,10 @@ class ListReviews extends ListRecords
         $tabs = [];
 
         foreach (ReviewStatus::cases() as $status) {
-            $tabs[$status->value] = Tab::make($status === ReviewStatus::Pending ? 'To moderate' : $status->label())
+            $tabs[$status->value] = Tab::make($status === ReviewStatus::Pending ? 'To moderate' : $status->getLabel())
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', $status))
                 ->badge($status === ReviewStatus::Pending ? (ReviewResource::pendingCount() ?: null) : null)
-                ->badgeColor($status->color());
+                ->badgeColor($status->getColor());
         }
 
         return [...$tabs, 'all' => Tab::make('All')];

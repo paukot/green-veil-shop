@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Orders\RefundOrder;
 use App\Actions\Orders\TransitionOrder;
 use App\Enums\OrderStatus;

@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Payments\Tables;
 
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -16,8 +20,7 @@ class PaymentsTable
 {
     public static function configure(Table $table): Table
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return $table
             ->columns([
@@ -32,17 +35,10 @@ class PaymentsTable
                     ->placeholder('—'),
                 TextColumn::make('driver')
                     ->label('Gateway')
-                    ->badge()
-                    ->formatStateUsing(fn (string $state): string => strtoupper($state))
-                    ->color(fn (string $state): string => match ($state) {
-                        'stripe' => 'success',
-                        'bank_transfer' => 'info',
-                        default => 'gray',
-                    }),
+                    ->badge(),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
-                    ->color(fn (PaymentStatus $state): string => $state->color()),
+                    ->badge(),
                 TextColumn::make('amount_cents')
                     ->label('Amount')
                     ->money(config('shop.currency'), divideBy: 100)
@@ -75,10 +71,7 @@ class PaymentsTable
                 SelectFilter::make('status')
                     ->options(PaymentStatus::class),
                 SelectFilter::make('driver')
-                    ->options([
-                        'stripe' => 'Stripe',
-                        'bank_transfer' => 'Bank Transfer',
-                    ]),
+                    ->options(PaymentDriver::class),
             ])
             ->recordActions([
                 Action::make('inspect')
@@ -92,19 +85,19 @@ class PaymentsTable
                         Grid::make(2)->schema([
                             TextInput::make('order_number')
                                 ->label('Order Number')
-                                ->default($record->order->number)
+                                ->default($record->order?->number)
                                 ->disabled(),
                             TextInput::make('customer')
                                 ->label('Customer Name')
-                                ->default($record->order->customer_name)
+                                ->default($record->order?->customer_name)
                                 ->disabled(),
                             TextInput::make('gateway')
                                 ->label('Gateway Driver')
-                                ->default(strtoupper($record->driver))
+                                ->default($record->driver->getLabel())
                                 ->disabled(),
                             TextInput::make('payment_status')
                                 ->label('Payment Status')
-                                ->default($record->status->label())
+                                ->default($record->status->getLabel())
                                 ->disabled(),
                             TextInput::make('amount_formatted')
                                 ->label('Amount Charged')

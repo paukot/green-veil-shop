@@ -1,8 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
-enum PaymentStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasIcon;
+use Filament\Support\Contracts\HasLabel;
+use Filament\Support\Icons\Heroicon;
+
+enum PaymentStatus: string implements HasColor, HasIcon, HasLabel
 {
     case Unpaid = 'unpaid';
     case Paid = 'paid';
@@ -43,7 +50,7 @@ enum PaymentStatus: string
         return in_array($this, [self::Paid, self::PartiallyRefunded], true);
     }
 
-    public function label(): string
+    public function getLabel(): string
     {
         return match ($this) {
             self::Unpaid => 'Unpaid',
@@ -55,7 +62,7 @@ enum PaymentStatus: string
         };
     }
 
-    public function color(): string
+    public function getColor(): string
     {
         return match ($this) {
             self::Unpaid => 'danger',
@@ -64,6 +71,17 @@ enum PaymentStatus: string
             self::Expired => 'gray',
             self::PartiallyRefunded => 'warning',
             self::Refunded => 'gray',
+        };
+    }
+
+    public function getIcon(): Heroicon
+    {
+        return match ($this) {
+            self::Unpaid => Heroicon::OutlinedBanknotes,
+            self::Paid => Heroicon::OutlinedCheckCircle,
+            self::Failed => Heroicon::OutlinedExclamationTriangle,
+            self::Expired => Heroicon::OutlinedClock,
+            self::PartiallyRefunded, self::Refunded => Heroicon::OutlinedArrowUturnLeft,
         };
     }
 }

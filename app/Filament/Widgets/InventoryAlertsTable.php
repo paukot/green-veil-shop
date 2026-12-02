@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
+use App\Models\AdminUser;
 use App\Models\ProductVariant;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\ImageColumn;
@@ -15,7 +18,7 @@ class InventoryAlertsTable extends BaseWidget
 
     public static function canView(): bool
     {
-        return filament()->auth()->user()?->hasCategoryAccess('shop') ?? false;
+        return AdminUser::current()?->hasCategoryAccess('shop') ?? false;
     }
 
     protected int|string|array $columnSpan = [

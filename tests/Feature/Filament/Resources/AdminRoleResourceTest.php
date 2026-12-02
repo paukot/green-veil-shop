@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Resources\AdminRoles\Pages\CreateAdminRole;
 use App\Filament\Resources\AdminRoles\Pages\EditAdminRole;
 use App\Filament\Resources\AdminRoles\Pages\ListAdminRoles;

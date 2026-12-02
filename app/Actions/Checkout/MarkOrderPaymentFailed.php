@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Actions\Orders\TransitionOrder;
@@ -10,7 +12,7 @@ use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-class MarkOrderPaymentFailed
+final class MarkOrderPaymentFailed
 {
     public function __construct(
         protected TransitionOrder $transitionOrder,

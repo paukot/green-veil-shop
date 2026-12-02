@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Actions\Checkout\ReleaseOrderReservations;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Used when Stripe reports an expired Checkout Session and by the stale-order sweep.
  */
-class ExpireOrder
+final class ExpireOrder
 {
     public function __construct(
         protected TransitionOrder $transitionOrder,

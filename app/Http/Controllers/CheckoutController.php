@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Actions\Checkout\MarkOrderPaymentFailed;
 use App\Actions\Checkout\PlaceOrder;
 use App\Actions\Checkout\RecordPaymentSession;
+use App\Enums\PaymentDriver;
 use App\Http\Requests\Checkout\CheckoutRequest;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
@@ -91,8 +94,8 @@ class CheckoutController extends Controller
 
         $this->cartService->clear($request);
 
-        if ($driver === 'stripe' && $result->redirectUrl) {
-            $recordPaymentSession->execute($order, 'stripe', $result->sessionId);
+        if ($driver === PaymentDriver::Stripe && $result->redirectUrl) {
+            $recordPaymentSession->execute($order, $driver, $result->sessionId);
 
             return Inertia::location($result->redirectUrl);
         }

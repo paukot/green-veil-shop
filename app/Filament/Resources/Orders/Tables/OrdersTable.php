@@ -1,26 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\Tables;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\Actions\OrderActions;
 use App\Models\Order;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class OrdersTable
 {
     public static function configure(Table $table): Table
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return $table
+            // Row actions ask each order for its payment driver.
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('paymentOption'))
             ->columns([
                 TextColumn::make('number')
                     ->label('Order #')
@@ -35,12 +40,10 @@ class OrdersTable
                     ->toggleable(),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
-                    ->color(fn (OrderStatus $state) => $state->color()),
+                    ->badge(),
                 TextColumn::make('payment_status')
                     ->label('Payment')
-                    ->badge()
-                    ->color(fn (PaymentStatus $state) => $state->color()),
+                    ->badge(),
                 TextColumn::make('total_cents')
                     ->label('Total')
                     ->money(config('shop.currency'), divideBy: 100)

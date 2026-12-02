@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Listeners;
 
 use App\Enums\OrderStatus;
@@ -23,11 +25,11 @@ class AlertAdminsOfOrderActivity
 
         if ($event instanceof OrderPlaced) {
             // Stripe orders are announced once paid; offline ones need staff from the start.
-            if ($order->paymentDriver() !== 'stripe') {
+            if ($order->paymentDriver()->isOffline()) {
                 $this->adminAlerts->orderNeedsAttention(
                     $order,
                     "New order {$order->number}",
-                    "{$order->total->format()} by ".str_replace('_', ' ', $order->paymentDriver()).', awaiting staff.',
+                    "{$order->total->format()} by ".mb_strtolower($order->paymentDriver()->getLabel()).', awaiting staff.',
                     'info',
                 );
             }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use App\Models\Order;
@@ -34,8 +36,8 @@ class OrderResource extends JsonResource
             'shipping_address' => $this->shipping_address,
             'billing_address' => $this->billing_address,
             'notes' => $this->notes,
-            'placed_at' => $this->placed_at?->format('F j, Y, g:i a') ?? 'Recently',
-            'paid_at' => $this->paid_at?->format('F j, Y, g:i a'),
+            'placed_at' => $this->placed_at?->toISOString(),
+            'paid_at' => $this->paid_at?->toISOString(),
 
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'deliveryOption' => SimpleDeliveryOptionResource::make($this->whenLoaded('deliveryOption')),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\CartItem;
 use App\Models\DeliveryOption;
 use App\Models\PaymentOption;

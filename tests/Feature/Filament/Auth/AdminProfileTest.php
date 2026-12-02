@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Pages\Auth\EditProfile;
 use App\Models\AdminRole;
 use App\Models\AdminUser;

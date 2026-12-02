@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Actions\Checkout\ReconcileStripeCheckoutSession;
@@ -36,7 +38,7 @@ class CheckoutResultController extends Controller
 
         $order = Order::query()
             ->where('public_id', $publicId)
-            ->with(['items', 'deliveryOption', 'paymentOption'])
+            ->with(['items.product:id,slug', 'deliveryOption', 'paymentOption'])
             ->first();
 
         if (! $order) {

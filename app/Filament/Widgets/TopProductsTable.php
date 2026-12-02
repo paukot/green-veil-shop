@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
 use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\ImageColumn;
@@ -16,7 +19,7 @@ class TopProductsTable extends BaseWidget
 
     public static function canView(): bool
     {
-        $user = filament()->auth()->user();
+        $user = AdminUser::current();
 
         return (bool) ($user?->hasCategoryAccess('shop') || $user?->hasCategoryAccess('orders'));
     }

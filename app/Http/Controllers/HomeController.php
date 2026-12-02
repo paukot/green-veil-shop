@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Enums\CacheKey;
@@ -42,6 +44,7 @@ class HomeController extends Controller
             fn () => SimpleCategoryResource::collection(
                 Category::query()
                     ->active()
+                    ->ordered()
                     ->whereNull('parent_id')
                     ->take(6)
                     ->get()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import AccountLayout from '@/layouts/AccountLayout.vue';
+import { formatDate } from '@/lib/utils';
 import Pagination from '@/components/storefront/Pagination.vue';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
@@ -83,7 +84,11 @@ const { isLoading } = usePageLoading();
                     <p
                         class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
                     >
-                        <span>{{ order.placed_at }}</span>
+                        <time
+                            v-if="order.placed_at"
+                            :datetime="order.placed_at"
+                            >{{ formatDate(order.placed_at) }}</time
+                        >
                         <span>
                             {{ order.items_count }}
                             {{ order.items_count === 1 ? 'item' : 'items' }}

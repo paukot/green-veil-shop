@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Actions\Checkout\ReleaseOrderReservations;
@@ -9,7 +11,7 @@ use App\Models\Order;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
-class CancelOrder
+final class CancelOrder
 {
     public function __construct(
         protected TransitionOrder $transitionOrder,

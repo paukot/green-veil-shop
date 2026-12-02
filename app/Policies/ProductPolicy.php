@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\Product;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class ProductPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any products.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_product') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'view_any_product', 'shop');
     }
 
     /**
@@ -21,7 +26,7 @@ class ProductPolicy
      */
     public function view(User|AdminUser $user, Product $product): bool
     {
-        return $user->can('view_product') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'view_product', 'shop');
     }
 
     /**
@@ -29,7 +34,7 @@ class ProductPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_product') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'create_product', 'shop');
     }
 
     /**
@@ -37,7 +42,7 @@ class ProductPolicy
      */
     public function update(User|AdminUser $user, Product $product): bool
     {
-        return $user->can('update_product') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'update_product', 'shop');
     }
 
     /**
@@ -45,6 +50,6 @@ class ProductPolicy
      */
     public function delete(User|AdminUser $user, Product $product): bool
     {
-        return $user->can('delete_product') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'delete_product', 'shop');
     }
 }

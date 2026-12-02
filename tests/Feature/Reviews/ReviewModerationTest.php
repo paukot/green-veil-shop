@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Reviews\ModerateReview;
 use App\Enums\ReviewStatus;
 use App\Filament\Resources\Reviews\Pages\ListReviews;

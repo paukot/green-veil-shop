@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Exceptions\InvalidOrderTransition;
 use App\Models\AdminUser;
@@ -16,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * An order still awaiting payment moves on to processing. One that was already swept as
  * unpaid stays cancelled: its stock may be sold, so the money is refunded instead.
  */
-class MarkOfflinePaymentReceived
+final class MarkOfflinePaymentReceived
 {
     public function __construct(
         protected TransitionOrder $transitionOrder,
@@ -32,7 +35,7 @@ class MarkOfflinePaymentReceived
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $driver = $lockedOrder->paymentDriver();
 
-            if ($driver === 'stripe') {
+            if (! $driver->isOffline()) {
                 throw new InvalidOrderTransition("Order {$lockedOrder->number} is paid through Stripe, which confirms payment itself.");
             }
 
@@ -42,7 +45,7 @@ class MarkOfflinePaymentReceived
                 $lockedOrder,
                 status: $lockedOrder->status === OrderStatus::PendingPayment ? OrderStatus::Processing : null,
                 paymentStatus: PaymentStatus::Paid,
-                note: $driver === 'cod' ? 'Cash collected on delivery.' : 'Bank transfer received.',
+                note: $driver === PaymentDriver::CashOnDelivery ? 'Cash collected on delivery.' : 'Bank transfer received.',
                 attributes: ['paid_at' => $paidAt],
                 actor: $admin,
             );

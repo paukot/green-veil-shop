@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\AdminUsers\Schemas;
 
 use App\Models\AdminUser;

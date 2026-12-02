@@ -1,14 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 use Stripe\StripeClient;
 use Throwable;
 
-class ReconcileStripeCheckoutSession
+final class ReconcileStripeCheckoutSession
 {
     public function __construct(
         protected StripeClient $stripeClient,
@@ -24,7 +27,7 @@ class ReconcileStripeCheckoutSession
             return;
         }
 
-        if (empty($order->stripe_session_id) || ($order->paymentOption?->driver !== 'stripe')) {
+        if (empty($order->stripe_session_id) || $order->paymentDriver() !== PaymentDriver::Stripe) {
             return;
         }
 

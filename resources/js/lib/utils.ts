@@ -32,6 +32,19 @@ export function formatDateTime(dateString: string | null | undefined): string {
 }
 
 /**
+ * Formats an ISO date as month and year, e.g. "November 2026".
+ */
+export function formatMonthYear(dateString: string | null | undefined): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return new Intl.DateTimeFormat('en-IE', {
+        month: 'long',
+        year: 'numeric',
+    }).format(date);
+}
+
+/**
  * Normalizes an image or asset URL, prepending `/storage/` if not an absolute or full URL.
  */
 export function resolveStorageUrl(path?: string | null): string | undefined {

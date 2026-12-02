@@ -1,21 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int $order_id
- * @property string $driver
+ * @property PaymentDriver $driver
  * @property string|null $stripe_session_id
  * @property string|null $stripe_payment_intent_id
  * @property string|null $stripe_charge_id
@@ -24,9 +27,9 @@ use Illuminate\Support\Carbon;
  * @property-read Money $amount
  * @property string $currency
  * @property string|null $failure_reason
- * @property Carbon|null $paid_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
     'order_id', 'driver', 'stripe_session_id', 'stripe_payment_intent_id', 'stripe_charge_id',
@@ -40,10 +43,11 @@ class Payment extends Model
     protected function casts(): array
     {
         return [
+            'driver' => PaymentDriver::class,
             'status' => PaymentStatus::class,
             'amount_cents' => 'integer',
             'amount' => MoneyCast::class.':amount_cents',
-            'paid_at' => 'datetime',
+            'paid_at' => 'immutable_datetime',
         ];
     }
 
@@ -57,9 +61,9 @@ class Payment extends Model
      *
      * @param  array<string, mixed>  $attributes
      */
-    public static function recordAttempt(Order $order, string $driver, array $attributes = [], ?string $sessionId = null): self
+    public static function recordAttempt(Order $order, PaymentDriver $driver, array $attributes = [], ?string $sessionId = null): self
     {
-        $sessionId ??= $driver === 'stripe' ? $order->stripe_session_id : null;
+        $sessionId ??= $driver === PaymentDriver::Stripe ? $order->stripe_session_id : null;
         $values = [...$attributes, 'amount_cents' => $order->total_cents, 'currency' => $order->currency];
 
         if ($sessionId !== null) {

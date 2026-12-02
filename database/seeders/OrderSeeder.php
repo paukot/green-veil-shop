@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Models\Country;
 use App\Models\DeliveryOption;
@@ -17,6 +20,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 class OrderSeeder extends Seeder
 {
@@ -125,7 +129,7 @@ class OrderSeeder extends Seeder
                     $customerEmail = $guest['email'];
                     $customerPhone = $guest['phone'];
                 } else {
-                    $user = $users[$i % $users->count()];
+                    $user = $users->get($i % $users->count()) ?? throw new LogicException('Seeded customers missing.');
                     $customerName = $user->name;
                     $customerEmail = $user->email;
                     $customerPhone = '+48'.(500000000 + ($i * 739) % 400000000);
@@ -247,7 +251,8 @@ class OrderSeeder extends Seeder
             }
 
             // Stripe Identifiers
-            $isStripe = ($paymentOption->driver ?? '') === 'stripe';
+            $driver = $paymentOption->driver ?? PaymentDriver::Stripe;
+            $isStripe = $driver === PaymentDriver::Stripe;
             $stripeSessionId = $isStripe ? 'cs_test_'.Str::random(24) : null;
             $stripePaymentIntentId = $isStripe ? 'pi_test_'.Str::random(24) : null;
             $stripeChargeId = ($isStripe && $paymentStatus === PaymentStatus::Paid) ? 'ch_test_'.Str::random(24) : null;
@@ -294,12 +299,12 @@ class OrderSeeder extends Seeder
                 $orderItemsBatch[] = $item;
             }
 
-            array_push($transitionsBatch, ...self::historyFor($orderId, $status, $paymentStatus, $placedAt, $paidAt, $paymentOption->driver ?? 'stripe'));
+            array_push($transitionsBatch, ...self::historyFor($orderId, $status, $paymentStatus, $placedAt, $paidAt, $driver));
 
             // Payment record
             $paymentsBatch[] = [
                 'order_id' => $orderId,
-                'driver' => $paymentOption->driver ?? 'stripe',
+                'driver' => $driver->value,
                 'stripe_session_id' => $stripeSessionId,
                 'stripe_payment_intent_id' => $stripePaymentIntentId,
                 'status' => $paymentStatus->value,
@@ -531,7 +536,7 @@ class OrderSeeder extends Seeder
      *
      * @return list<array<string, mixed>>
      */
-    private static function historyFor(int $orderId, OrderStatus $status, PaymentStatus $paymentStatus, Carbon $placedAt, ?Carbon $paidAt, string $driver): array
+    private static function historyFor(int $orderId, OrderStatus $status, PaymentStatus $paymentStatus, Carbon $placedAt, ?Carbon $paidAt, PaymentDriver $driver): array
     {
         $row = fn (?OrderStatus $fromStatus, OrderStatus $toStatus, ?PaymentStatus $fromPayment, PaymentStatus $toPayment, Carbon $at, ?string $note = null): array => [
             'order_id' => $orderId,
@@ -558,9 +563,9 @@ class OrderSeeder extends Seeder
         }
 
         $history[] = $row(OrderStatus::PendingPayment, OrderStatus::Processing, PaymentStatus::Unpaid, PaymentStatus::Paid, $paidAt, match ($driver) {
-            'stripe' => 'Payment confirmed by Stripe.',
-            'cod' => 'Cash collected on delivery.',
-            default => 'Bank transfer received.',
+            PaymentDriver::Stripe => 'Payment confirmed by Stripe.',
+            PaymentDriver::CashOnDelivery => 'Cash collected on delivery.',
+            PaymentDriver::BankTransfer => 'Bank transfer received.',
         });
 
         if (in_array($status, [OrderStatus::Shipped, OrderStatus::Delivered], true)) {

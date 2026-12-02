@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -15,7 +18,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -59,9 +61,9 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $placed_at
  * @property CarbonImmutable|null $paid_at
  * @property CarbonImmutable|null $reservations_released_at
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  * @property-read Collection<int, OrderStatusTransition> $transitions
  * @property-read Collection<int, Refund> $refunds
  * @property-read Collection<int, Payment> $payments
@@ -199,11 +201,11 @@ class Order extends Model
      * The payment driver for this order: its payment option's, or Stripe, the default gateway,
      * when the option has since been deleted.
      */
-    public function paymentDriver(): string
+    public function paymentDriver(): PaymentDriver
     {
         $this->loadMissing('paymentOption');
 
-        return $this->paymentOption->driver ?? 'stripe';
+        return $this->paymentOption->driver ?? PaymentDriver::Stripe;
     }
 
     /** The VAT rate as a percentage for display, e.g. "23%" or "25.5%". */

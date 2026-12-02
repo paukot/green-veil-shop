@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Reviews\Actions;
 
 use App\Actions\Reviews\ModerateReview;
@@ -8,7 +10,6 @@ use App\Models\AdminUser;
 use App\Models\Review;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
-use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Livewire\Component;
@@ -50,7 +51,7 @@ class ReviewActions
             ->authorize('update')
             ->visible(fn (Review $record): bool => $record->status !== $status)
             ->action(function (Review $record, ModerateReview $moderateReview, Component $livewire) use ($status, $successTitle): void {
-                $moderateReview->execute($record, $status, self::admin());
+                $moderateReview->execute($record, $status, AdminUser::current());
 
                 Notification::make()->title($successTitle)->success()->send();
                 $livewire->dispatch('refresh-sidebar');
@@ -67,7 +68,7 @@ class ReviewActions
             ->authorizeIndividualRecords('update')
             ->deselectRecordsAfterCompletion()
             ->action(function (Collection $records, ModerateReview $moderateReview, Component $livewire) use ($status): void {
-                $records->each(fn (Review $review): Review => $moderateReview->execute($review, $status, self::admin()));
+                $records->each(fn (Review $review): Review => $moderateReview->execute($review, $status, AdminUser::current()));
 
                 Notification::make()
                     ->title(trans_choice('{1} :count review updated|[2,*] :count reviews updated', $records->count(), ['count' => $records->count()]))
@@ -75,12 +76,5 @@ class ReviewActions
                     ->send();
                 $livewire->dispatch('refresh-sidebar');
             });
-    }
-
-    private static function admin(): ?AdminUser
-    {
-        $user = Filament::auth()->user();
-
-        return $user instanceof AdminUser ? $user : null;
     }
 }

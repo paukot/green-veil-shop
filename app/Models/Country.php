@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use App\Services\Cache\AppCache;
+use Carbon\CarbonImmutable;
 use Database\Factories\CountryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -21,9 +24,9 @@ use Illuminate\Support\Carbon;
  * @property bool $is_shipping_available
  * @property int $vat_rate_bps
  * @property int $sort_order
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
     'code',
@@ -72,7 +75,8 @@ class Country extends Model
      * @param  Builder<Country>  $query
      * @return Builder<Country>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
@@ -81,7 +85,8 @@ class Country extends Model
      * @param  Builder<Country>  $query
      * @return Builder<Country>
      */
-    public function scopeShippingAvailable(Builder $query): Builder
+    #[Scope]
+    protected function shippingAvailable(Builder $query): Builder
     {
         return $query->where('is_active', true)->where('is_shipping_available', true);
     }
@@ -90,7 +95,8 @@ class Country extends Model
      * @param  Builder<Country>  $query
      * @return Builder<Country>
      */
-    public function scopeOrdered(Builder $query): Builder
+    #[Scope]
+    protected function ordered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('name');
     }

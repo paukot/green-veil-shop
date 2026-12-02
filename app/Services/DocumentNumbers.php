@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Issues invoice and credit note numbers: one series per document type and year, with no gaps.
@@ -40,7 +43,8 @@ class DocumentNumbers
                 ->where('type', $type)
                 ->where('year', $year)
                 ->lockForUpdate()
-                ->first(['id', 'last_number']);
+                ->first(['id', 'last_number'])
+                ?? throw new RuntimeException("The {$type} sequence for {$year} could not be created.");
 
             $number = (int) $sequence->last_number + 1;
 

@@ -1,9 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\RelationManagers;
 
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Models\OrderStatusTransition;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -42,13 +42,11 @@ class TransitionsRelationManager extends RelationManager
                 TextColumn::make('to_status')
                     ->label('Order')
                     ->badge()
-                    ->color(fn (OrderStatus $state): string => $state->color())
-                    ->description(fn (OrderStatusTransition $record): ?string => $record->statusChanged() ? 'from '.$record->from_status?->label() : null),
+                    ->description(fn (OrderStatusTransition $record): ?string => $record->statusChanged() ? 'from '.$record->from_status?->getLabel() : null),
                 TextColumn::make('to_payment_status')
                     ->label('Payment')
                     ->badge()
-                    ->color(fn (PaymentStatus $state): string => $state->color())
-                    ->description(fn (OrderStatusTransition $record): ?string => $record->paymentStatusChanged() ? 'from '.$record->from_payment_status?->label() : null),
+                    ->description(fn (OrderStatusTransition $record): ?string => $record->paymentStatusChanged() ? 'from '.$record->from_payment_status?->getLabel() : null),
                 TextColumn::make('actor')
                     ->label('By')
                     ->state(fn (OrderStatusTransition $record): string => $record->actorLabel()),

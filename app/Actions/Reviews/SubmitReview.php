@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Reviews;
 
 use App\Enums\ReviewStatus;
@@ -16,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  * Save a customer's review of a product they received. It waits for a moderator before it is
  * shown or counted in the product's rating.
  */
-class SubmitReview
+final class SubmitReview
 {
     public function __construct(
         protected ReviewEligibility $eligibility,

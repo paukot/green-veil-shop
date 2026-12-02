@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Reviews\Schemas;
 
-use App\Enums\ReviewStatus;
 use App\Models\Review;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -30,9 +31,7 @@ class ReviewInfolist
                     ->label('Verified purchase')
                     ->placeholder('Not linked to an order'),
                 TextEntry::make('status')
-                    ->badge()
-                    ->formatStateUsing(fn (ReviewStatus $state): string => $state->label())
-                    ->color(fn (ReviewStatus $state): string => $state->color()),
+                    ->badge(),
                 TextEntry::make('moderator.name')
                     ->label('Moderated by')
                     ->placeholder('—'),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\ReviewStatus;
 use App\Models\AdminRole;
 use App\Models\AdminUser;

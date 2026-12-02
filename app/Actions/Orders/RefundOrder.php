@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Models\AdminUser;
@@ -9,7 +11,7 @@ use App\Payments\PaymentManager;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
-class RefundOrder
+final class RefundOrder
 {
     public function __construct(
         protected PaymentManager $paymentManager,

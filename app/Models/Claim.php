@@ -1,12 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\AppCache;
+use App\Services\Cache\FeedsStorefrontCache;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -15,11 +22,12 @@ use Illuminate\Support\Carbon;
  * @property string|null $icon
  * @property string|null $description
  * @property int $sort_order
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 #[Fillable(['name', 'slug', 'icon', 'description', 'sort_order'])]
-class Claim extends Model
+#[ObservedBy([StorefrontCacheObserver::class])]
+class Claim extends Model implements FeedsStorefrontCache
 {
     /**
      * @return array<string, string>
@@ -43,8 +51,14 @@ class Claim extends Model
      * @param  Builder<Claim>  $query
      * @return Builder<Claim>
      */
-    public function scopeOrdered(Builder $query): Builder
+    #[Scope]
+    protected function ordered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('name');
+    }
+
+    public function storefrontCaches(): array
+    {
+        return [AppCache::taxonomies()];
     }
 }

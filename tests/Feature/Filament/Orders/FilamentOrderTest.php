@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\OrderResource;
@@ -69,7 +71,7 @@ test('admin can mark order as shipped and delivered via filament action', functi
 
     expect($order->fresh()->status)->toBe(OrderStatus::Delivered);
 
-    $history = $order->transitions()->get();
+    $history = $order->transitions()->with('actor')->get();
     expect($history->last()->actor?->is($admin))->toBeTrue();
     expect($history->pluck('to_status')->all())->toBe([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered]);
 });

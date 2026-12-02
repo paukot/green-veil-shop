@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\Promotion;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class PromotionPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any promotions.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_promotion') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'view_any_promotion', 'shop');
     }
 
     /**
@@ -21,7 +26,7 @@ class PromotionPolicy
      */
     public function view(User|AdminUser $user, Promotion $promotion): bool
     {
-        return $user->can('view_promotion') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'view_promotion', 'shop');
     }
 
     /**
@@ -29,7 +34,7 @@ class PromotionPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_promotion') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'create_promotion', 'shop');
     }
 
     /**
@@ -37,7 +42,7 @@ class PromotionPolicy
      */
     public function update(User|AdminUser $user, Promotion $promotion): bool
     {
-        return $user->can('update_promotion') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'update_promotion', 'shop');
     }
 
     /**
@@ -45,6 +50,6 @@ class PromotionPolicy
      */
     public function delete(User|AdminUser $user, Promotion $promotion): bool
     {
-        return $user->can('delete_promotion') && $user->hasCategoryAccess('shop');
+        return $this->allowsAdmin($user, 'delete_promotion', 'shop');
     }
 }

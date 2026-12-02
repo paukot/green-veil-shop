@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Reviews;
 
 use App\Enums\ReviewStatus;
@@ -11,7 +13,7 @@ use App\Observers\ReviewObserver;
 /**
  * Publish or turn down a review. The product's rating follows through {@see ReviewObserver}.
  */
-class ModerateReview
+final class ModerateReview
 {
     public function execute(Review $review, ReviewStatus $status, ?AdminUser $moderator = null): Review
     {

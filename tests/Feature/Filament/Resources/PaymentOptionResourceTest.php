@@ -1,5 +1,8 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Enums\PaymentDriver;
 use App\Filament\Resources\PaymentOptions\Pages\CreatePaymentOption;
 use App\Filament\Resources\PaymentOptions\Pages\EditPaymentOption;
 use App\Filament\Resources\PaymentOptions\Pages\ListPaymentOptions;
@@ -42,7 +45,7 @@ describe('PaymentOptionResource in Filament', function () {
             ->fillForm([
                 'name' => 'Cash On Delivery',
                 'code' => 'cod_test',
-                'driver' => 'cash_on_delivery',
+                'driver' => PaymentDriver::CashOnDelivery,
                 'description' => 'Pay when order arrives at your door',
                 'instructions' => 'Have exact cash ready.',
                 'is_active' => true,
@@ -54,7 +57,7 @@ describe('PaymentOptionResource in Filament', function () {
         $this->assertDatabaseHas('payment_options', [
             'code' => 'cod_test',
             'name' => 'Cash On Delivery',
-            'driver' => 'cash_on_delivery',
+            'driver' => 'cod',
             'is_active' => true,
         ]);
     });

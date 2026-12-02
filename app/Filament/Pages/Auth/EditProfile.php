@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Pages\Auth;
 
 use App\Models\AdminUser;
@@ -28,8 +30,8 @@ class EditProfile extends BaseEditProfile
                     ->label('Assigned Role')
                     ->state(function (): HtmlString {
                         $user = $this->getUser();
-                        $roleName = e($user instanceof AdminUser ? $user->adminRole->name : 'No Role');
-                        $perms = e($user instanceof AdminUser ? implode(', ', $user->adminRole->permissions) : 'none');
+                        $roleName = e($user instanceof AdminUser ? ($user->adminRole->name ?? 'No Role') : 'No Role');
+                        $perms = e($user instanceof AdminUser ? implode(', ', $user->adminRole->permissions ?? []) : 'none');
 
                         return new HtmlString("<span class=\"font-semibold text-primary-600 dark:text-primary-400\">{$roleName}</span> <span class=\"text-xs text-gray-500 dark:text-gray-400\">({$perms})</span>");
                     }),

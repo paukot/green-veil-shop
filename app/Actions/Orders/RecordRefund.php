@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Actions\Checkout\ReleaseOrderReservations;
@@ -19,7 +21,7 @@ use App\Support\Money;
  * through its webhook, so both leave the same trail: a refund row, the running total on the
  * order, a history entry and an {@see OrderRefunded} event. The caller must hold the order lock.
  */
-class RecordRefund
+final class RecordRefund
 {
     public function __construct(
         protected TransitionOrder $transitionOrder,

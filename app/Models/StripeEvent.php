@@ -1,21 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int|null $order_id
  * @property string $stripe_event_id
  * @property string $type
- * @property Carbon|null $processed_at
+ * @property CarbonImmutable|null $processed_at
  * @property array<string, mixed> $payload
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read Order|null $order
  */
 #[Fillable([
@@ -26,7 +28,7 @@ class StripeEvent extends Model
     protected function casts(): array
     {
         return [
-            'processed_at' => 'datetime',
+            'processed_at' => 'immutable_datetime',
             'payload' => 'array',
         ];
     }

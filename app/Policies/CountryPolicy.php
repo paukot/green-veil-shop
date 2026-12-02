@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\Country;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class CountryPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any countries.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_any_country', 'settings');
     }
 
     /**
@@ -21,7 +26,7 @@ class CountryPolicy
      */
     public function view(User|AdminUser $user, Country $country): bool
     {
-        return $user->can('view_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_country', 'settings');
     }
 
     /**
@@ -29,7 +34,7 @@ class CountryPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'create_country', 'settings');
     }
 
     /**
@@ -37,7 +42,7 @@ class CountryPolicy
      */
     public function update(User|AdminUser $user, Country $country): bool
     {
-        return $user->can('update_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'update_country', 'settings');
     }
 
     /**
@@ -45,7 +50,7 @@ class CountryPolicy
      */
     public function delete(User|AdminUser $user, Country $country): bool
     {
-        return $user->can('delete_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'delete_country', 'settings');
     }
 
     /**
@@ -53,7 +58,7 @@ class CountryPolicy
      */
     public function restore(User|AdminUser $user, Country $country): bool
     {
-        return $user->can('restore_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'restore_country', 'settings');
     }
 
     /**
@@ -61,6 +66,6 @@ class CountryPolicy
      */
     public function forceDelete(User|AdminUser $user, Country $country): bool
     {
-        return $user->can('force_delete_country') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'force_delete_country', 'settings');
     }
 }

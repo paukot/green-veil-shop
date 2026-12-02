@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Models\AdminUser;
@@ -53,8 +55,8 @@ describe('PaymentResource in Filament', function () {
         Livewire::actingAs($this->admin, 'admin')
             ->test(ListPayments::class)
             ->assertCanSeeTableRecords([$payment1, $payment2])
-            ->assertSee('STRIPE')
-            ->assertSee('BANK_TRANSFER')
+            ->assertSee('Stripe')
+            ->assertSee('Bank Transfer')
             ->assertSee('€45.00')
             ->assertSee('€75.00');
     });

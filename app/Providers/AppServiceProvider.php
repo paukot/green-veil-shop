@@ -1,58 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
-use App\Models\AdminRole;
 use App\Models\AdminUser;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Claim;
-use App\Models\Country;
-use App\Models\CustomerAddress;
-use App\Models\DeliveryOption;
-use App\Models\Effect;
-use App\Models\HairType;
-use App\Models\Ingredient;
 use App\Models\Order;
-use App\Models\Payment;
-use App\Models\PaymentOption;
-use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Models\Promotion;
-use App\Models\Review;
-use App\Models\SkinType;
-use App\Models\SliderItem;
-use App\Models\StripeEvent;
 use App\Models\User;
-use App\Observers\CategoryObserver;
-use App\Observers\DeliveryOptionObserver;
-use App\Observers\PaymentOptionObserver;
-use App\Observers\ProductObserver;
-use App\Observers\ProductVariantObserver;
-use App\Observers\PromotionObserver;
-use App\Observers\ReviewObserver;
-use App\Observers\SliderItemObserver;
-use App\Observers\TaxonomyObserver;
-use App\Payments\Contracts\PaymentGateway;
-use App\Payments\Stripe\StripeGateway;
-use App\Policies\AdminRolePolicy;
-use App\Policies\AdminUserPolicy;
-use App\Policies\CategoryPolicy;
-use App\Policies\CountryPolicy;
-use App\Policies\CustomerAddressPolicy;
-use App\Policies\DeliveryOptionPolicy;
-use App\Policies\OrderPolicy;
-use App\Policies\PaymentOptionPolicy;
-use App\Policies\PaymentPolicy;
-use App\Policies\ProductPolicy;
-use App\Policies\PromotionPolicy;
-use App\Policies\ReviewPolicy;
-use App\Policies\SliderItemPolicy;
-use App\Policies\StripeEventPolicy;
-use App\Policies\UserPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -76,8 +35,6 @@ class AppServiceProvider extends ServiceProvider
 
             return new StripeClient($secretKey);
         });
-
-        $this->app->bind(PaymentGateway::class, StripeGateway::class);
     }
 
     /**
@@ -87,7 +44,6 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthorization();
-        $this->configureModelObservers();
         $this->configureRateLimiting();
     }
 
@@ -117,29 +73,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register model observers for reactive cache invalidation.
-     */
-    protected function configureModelObservers(): void
-    {
-        Product::observe(ProductObserver::class);
-        ProductVariant::observe(ProductVariantObserver::class);
-        Category::observe(CategoryObserver::class);
-        DeliveryOption::observe(DeliveryOptionObserver::class);
-        PaymentOption::observe(PaymentOptionObserver::class);
-        Promotion::observe(PromotionObserver::class);
-        Review::observe(ReviewObserver::class);
-        SliderItem::observe(SliderItemObserver::class);
-
-        Brand::observe(TaxonomyObserver::class);
-        SkinType::observe(TaxonomyObserver::class);
-        HairType::observe(TaxonomyObserver::class);
-        Effect::observe(TaxonomyObserver::class);
-        Ingredient::observe(TaxonomyObserver::class);
-        Claim::observe(TaxonomyObserver::class);
-    }
-
-    /**
-     * Configure Gate authorization hooks and resource policies.
+     * Admin abilities resolve through the admin's role. Policies are discovered by name
+     * (App\Policies\{Model}Policy).
      */
     protected function configureAuthorization(): void
     {
@@ -150,22 +85,6 @@ class AppServiceProvider extends ServiceProvider
 
             return null;
         });
-
-        Gate::policy(Order::class, OrderPolicy::class);
-        Gate::policy(CustomerAddress::class, CustomerAddressPolicy::class);
-        Gate::policy(Product::class, ProductPolicy::class);
-        Gate::policy(Category::class, CategoryPolicy::class);
-        Gate::policy(Promotion::class, PromotionPolicy::class);
-        Gate::policy(Review::class, ReviewPolicy::class);
-        Gate::policy(User::class, UserPolicy::class);
-        Gate::policy(Payment::class, PaymentPolicy::class);
-        Gate::policy(SliderItem::class, SliderItemPolicy::class);
-        Gate::policy(DeliveryOption::class, DeliveryOptionPolicy::class);
-        Gate::policy(PaymentOption::class, PaymentOptionPolicy::class);
-        Gate::policy(Country::class, CountryPolicy::class);
-        Gate::policy(AdminUser::class, AdminUserPolicy::class);
-        Gate::policy(AdminRole::class, AdminRolePolicy::class);
-        Gate::policy(StripeEvent::class, StripeEventPolicy::class);
     }
 
     /**
@@ -176,6 +95,10 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         JsonResource::withoutWrapping();
+
+        // Outside production, lazy loading (N+1), writing unfillable attributes and reading
+        // columns that were not selected all throw, so they are caught in development and tests.
+        Model::shouldBeStrict(! app()->isProduction());
 
         // Short, stable type names in polymorphic columns (order history actors, notifications),
         // so renaming a class never orphans stored rows.

@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\PaymentOptions\Tables;
 
+use App\Enums\PaymentDriver;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -29,14 +32,7 @@ class PaymentOptionsTable
                     ->searchable(),
                 TextColumn::make('driver')
                     ->label('Driver')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'stripe' => 'success',
-                        'bank_transfer' => 'info',
-                        'cash_on_delivery' => 'warning',
-                        default => 'gray',
-                    })
-                    ->formatStateUsing(fn (string $state): string => strtoupper($state)),
+                    ->badge(),
                 IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean(),
@@ -54,11 +50,7 @@ class PaymentOptionsTable
                 TernaryFilter::make('is_active')
                     ->label('Active Status'),
                 SelectFilter::make('driver')
-                    ->options([
-                        'stripe' => 'Stripe',
-                        'bank_transfer' => 'Bank Transfer',
-                        'cash_on_delivery' => 'Cash on Delivery',
-                    ]),
+                    ->options(PaymentDriver::class),
             ])
             ->recordActions([
                 EditAction::make(),

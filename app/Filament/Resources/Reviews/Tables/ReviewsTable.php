@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Reviews\Tables;
 
-use App\Enums\ReviewStatus;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\Reviews\Actions\ReviewActions;
 use App\Models\Review;
@@ -48,9 +49,7 @@ class ReviewsTable
                     ->state(fn (Review $record): bool => $record->isVerifiedPurchase())
                     ->boolean(),
                 TextColumn::make('status')
-                    ->badge()
-                    ->formatStateUsing(fn (ReviewStatus $state): string => $state->label())
-                    ->color(fn (ReviewStatus $state): string => $state->color()),
+                    ->badge(),
                 TextColumn::make('created_at')
                     ->label('Written')
                     ->dateTime('M j, Y H:i')

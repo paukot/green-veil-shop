@@ -601,7 +601,8 @@ export type AccountOrderListItem = {
     payment_status: string;
     total: Money;
     currency: string;
-    placed_at: string;
+    /** ISO timestamp. */
+    placed_at: string | null;
     items_count: number;
     first_item_image?: string | null;
     delivery_name?: string | null;

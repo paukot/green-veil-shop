@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\DeliveryOption;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class DeliveryOptionPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any delivery options.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_delivery_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_any_delivery_option', 'settings');
     }
 
     /**
@@ -21,7 +26,7 @@ class DeliveryOptionPolicy
      */
     public function view(User|AdminUser $user, DeliveryOption $deliveryOption): bool
     {
-        return $user->can('view_delivery_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'view_delivery_option', 'settings');
     }
 
     /**
@@ -29,7 +34,7 @@ class DeliveryOptionPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_delivery_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'create_delivery_option', 'settings');
     }
 
     /**
@@ -37,7 +42,7 @@ class DeliveryOptionPolicy
      */
     public function update(User|AdminUser $user, DeliveryOption $deliveryOption): bool
     {
-        return $user->can('update_delivery_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'update_delivery_option', 'settings');
     }
 
     /**
@@ -45,6 +50,6 @@ class DeliveryOptionPolicy
      */
     public function delete(User|AdminUser $user, DeliveryOption $deliveryOption): bool
     {
-        return $user->can('delete_delivery_option') && $user->hasCategoryAccess('settings');
+        return $this->allowsAdmin($user, 'delete_delivery_option', 'settings');
     }
 }

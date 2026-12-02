@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Promotions\Tables;
 
 use App\Models\Promotion;
@@ -34,7 +36,7 @@ class PromotionsTable
                 TextColumn::make('discount_type')
                     ->label('Type')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->discount_type->label()),
+                    ->getStateUsing(fn ($record) => $record->discount_type->getLabel()),
                 TextColumn::make('discount_value')
                     ->label('Value')
                     ->getStateUsing(fn (Promotion $record): string => $record->formattedValue()),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Checkout\ReleaseOrderReservations;
 use App\Models\Order;
 use App\Models\OrderItem;

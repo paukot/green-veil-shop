@@ -1,19 +1,28 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\Order;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
+/**
+ * Orders are seen from two sides: a customer may view only their own, while admins act on any
+ * order their role covers.
+ */
 class OrderPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any orders.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_order') && $user->hasCategoryAccess('orders');
+        return $this->allowsAdmin($user, 'view_any_order', 'orders');
     }
 
     /**
@@ -25,7 +34,7 @@ class OrderPolicy
             return (int) $order->user_id === $user->id;
         }
 
-        return $user->can('view_order') && $user->hasCategoryAccess('orders');
+        return $this->allowsAdmin($user, 'view_order', 'orders');
     }
 
     /**
@@ -33,7 +42,7 @@ class OrderPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_order') && $user->hasCategoryAccess('orders');
+        return $this->allowsAdmin($user, 'create_order', 'orders');
     }
 
     /**
@@ -41,7 +50,7 @@ class OrderPolicy
      */
     public function update(User|AdminUser $user, Order $order): bool
     {
-        return $user->can('update_order') && $user->hasCategoryAccess('orders');
+        return $this->allowsAdmin($user, 'update_order', 'orders');
     }
 
     /**
@@ -49,6 +58,6 @@ class OrderPolicy
      */
     public function delete(User|AdminUser $user, Order $order): bool
     {
-        return $user->can('delete_order') && $user->hasCategoryAccess('orders');
+        return $this->allowsAdmin($user, 'delete_order', 'orders');
     }
 }

@@ -1,8 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 use App\Actions\Orders\TransitionOrder;
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasIcon;
+use Filament\Support\Contracts\HasLabel;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Where an order is in fulfilment. Payment progress lives in {@see PaymentStatus}.
@@ -10,7 +16,7 @@ use App\Actions\Orders\TransitionOrder;
  * Every change goes through {@see TransitionOrder}, which checks it against
  * {@see self::allowedTransitions()} and records it in the order's history.
  */
-enum OrderStatus: string
+enum OrderStatus: string implements HasColor, HasIcon, HasLabel
 {
     case PendingPayment = 'pending_payment';
     case Processing = 'processing';
@@ -50,7 +56,7 @@ enum OrderStatus: string
         return in_array($this, [self::Shipped, self::Delivered], true);
     }
 
-    public function label(): string
+    public function getLabel(): string
     {
         return match ($this) {
             self::PendingPayment => 'Pending Payment',
@@ -62,7 +68,7 @@ enum OrderStatus: string
         };
     }
 
-    public function color(): string
+    public function getColor(): string
     {
         return match ($this) {
             self::PendingPayment => 'warning',
@@ -71,6 +77,18 @@ enum OrderStatus: string
             self::Delivered => 'success',
             self::Cancelled => 'danger',
             self::Refunded => 'gray',
+        };
+    }
+
+    public function getIcon(): Heroicon
+    {
+        return match ($this) {
+            self::PendingPayment => Heroicon::OutlinedClock,
+            self::Processing => Heroicon::OutlinedCog6Tooth,
+            self::Shipped => Heroicon::OutlinedTruck,
+            self::Delivered => Heroicon::OutlinedCheckBadge,
+            self::Cancelled => Heroicon::OutlinedXCircle,
+            self::Refunded => Heroicon::OutlinedArrowUturnLeft,
         };
     }
 }

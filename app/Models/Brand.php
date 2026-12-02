@@ -1,17 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\AppCache;
+use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Traits\HasImageVariants;
+use Carbon\CarbonImmutable;
 use Database\Factories\BrandFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -23,9 +30,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property bool $is_active
  * @property int $sort_order
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
     'name',
@@ -37,7 +44,8 @@ use Illuminate\Support\Carbon;
     'is_active',
     'sort_order',
 ])]
-class Brand extends Model implements ImageVariantOwner
+#[ObservedBy([StorefrontCacheObserver::class])]
+class Brand extends Model implements FeedsStorefrontCache, ImageVariantOwner
 {
     /** @use HasFactory<BrandFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -68,8 +76,24 @@ class Brand extends Model implements ImageVariantOwner
      * @param  Builder<Brand>  $query
      * @return Builder<Brand>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
-        return $query->where('is_active', true)->orderBy('sort_order');
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * @param  Builder<Brand>  $query
+     * @return Builder<Brand>
+     */
+    #[Scope]
+    protected function ordered(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function storefrontCaches(): array
+    {
+        return [AppCache::taxonomies()];
     }
 }

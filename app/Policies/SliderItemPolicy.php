@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\SliderItem;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class SliderItemPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any hero slider items.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_slider_item') && $user->hasCategoryAccess('marketing');
+        return $this->allowsAdmin($user, 'view_any_slider_item', 'marketing');
     }
 
     /**
@@ -21,7 +26,7 @@ class SliderItemPolicy
      */
     public function view(User|AdminUser $user, SliderItem $sliderItem): bool
     {
-        return $user->can('view_slider_item') && $user->hasCategoryAccess('marketing');
+        return $this->allowsAdmin($user, 'view_slider_item', 'marketing');
     }
 
     /**
@@ -29,7 +34,7 @@ class SliderItemPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_slider_item') && $user->hasCategoryAccess('marketing');
+        return $this->allowsAdmin($user, 'create_slider_item', 'marketing');
     }
 
     /**
@@ -37,7 +42,7 @@ class SliderItemPolicy
      */
     public function update(User|AdminUser $user, SliderItem $sliderItem): bool
     {
-        return $user->can('update_slider_item') && $user->hasCategoryAccess('marketing');
+        return $this->allowsAdmin($user, 'update_slider_item', 'marketing');
     }
 
     /**
@@ -45,6 +50,6 @@ class SliderItemPolicy
      */
     public function delete(User|AdminUser $user, SliderItem $sliderItem): bool
     {
-        return $user->can('delete_slider_item') && $user->hasCategoryAccess('marketing');
+        return $this->allowsAdmin($user, 'delete_slider_item', 'marketing');
     }
 }

@@ -1,11 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Cache;
 
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use Illuminate\Support\Facades\Cache;
-use Throwable;
 
 class CacheFlushChain
 {
@@ -57,12 +58,8 @@ class CacheFlushChain
     public function flush(): void
     {
         // 1. Flush tagged stores
-        if (! empty($this->tags)) {
-            try {
-                Cache::tags($this->tags)->flush();
-            } catch (Throwable) {
-                // Ignore if tagging is unavailable
-            }
+        if ($this->tags !== [] && AppCache::supportsTags()) {
+            Cache::tags($this->tags)->flush();
         }
 
         // 2. Forget explicit keys

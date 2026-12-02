@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Exceptions;
 
 use App\Enums\OrderStatus;
@@ -17,12 +19,12 @@ class InvalidOrderTransition extends DomainException
 {
     public static function forStatus(Order $order, OrderStatus $from, OrderStatus $to): self
     {
-        return new self("Order {$order->number} cannot move from {$from->label()} to {$to->label()}.");
+        return new self("Order {$order->number} cannot move from {$from->getLabel()} to {$to->getLabel()}.");
     }
 
     public static function forPaymentStatus(Order $order, PaymentStatus $from, PaymentStatus $to): self
     {
-        return new self("Order {$order->number} payment cannot move from {$from->label()} to {$to->label()}.");
+        return new self("Order {$order->number} payment cannot move from {$from->getLabel()} to {$to->getLabel()}.");
     }
 
     public static function paidOrderCancellation(Order $order): self

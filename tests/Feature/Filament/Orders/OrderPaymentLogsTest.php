@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\Pages\EditOrder;
@@ -100,7 +102,7 @@ describe('OrderPaymentLogs in Filament', function () {
                 'pageClass' => EditOrder::class,
             ])
             ->assertCanSeeTableRecords([$payment])
-            ->assertSee('STRIPE')
+            ->assertSee('Stripe')
             ->assertSee('Paid')
             ->assertSee('pi_test_intent_ok');
     });

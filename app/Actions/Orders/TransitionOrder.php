@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
 use App\Enums\OrderStatus;
@@ -25,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  * together with any other columns the caller passes, appends a row to the order's history,
  * and dispatches the matching domain event once the transaction commits.
  */
-class TransitionOrder
+final class TransitionOrder
 {
     public function __construct(
         protected DocumentNumbers $documentNumbers,

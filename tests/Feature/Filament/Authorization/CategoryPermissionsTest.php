@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Widgets\InventoryAlertsTable;
 use App\Filament\Widgets\LatestOrdersTable;
 use App\Filament\Widgets\OrdersStatsOverview;

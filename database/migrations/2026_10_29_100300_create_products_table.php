@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -67,6 +69,11 @@ return new class extends Migration
             $table->index(['is_active', 'min_price_cents'], 'products_active_price_idx');
             $table->index(['is_active', 'rating_avg', 'rating_count'], 'products_active_rating_idx');
             $table->index(['category_id', 'is_active', 'sort_order'], 'products_cat_active_sort_idx');
+
+            // Catalogue search; SQLite (the test database) has no FULLTEXT and searches with LIKE.
+            if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                $table->fullText(['name', 'short_description', 'description'], 'products_search_fulltext');
+            }
         });
     }
 

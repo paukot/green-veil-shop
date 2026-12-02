@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Listeners;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentDriver;
 use App\Events\OrderCancelled;
 use App\Events\OrderDelivered;
 use App\Events\OrderPaid;
@@ -29,7 +32,7 @@ class NotifyCustomerOfOrderUpdate
 
         $notification = match (true) {
             // A card payment is announced once it is confirmed; an offline one starts here.
-            $event instanceof OrderPlaced => $order->paymentDriver() === 'stripe'
+            $event instanceof OrderPlaced => $order->paymentDriver() === PaymentDriver::Stripe
                 ? null
                 : OrderUpdate::for($order, 'placed', 'Order received', "Thank you! We have your order {$order->number} for {$order->total->format()}."),
             // Money that arrived after the order was cancelled is refunded by staff; a

@@ -1,19 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminRole;
 use App\Models\AdminUser;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class AdminRolePolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any admin roles.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_admin_role') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'view_any_admin_role', 'system');
     }
 
     /**
@@ -21,7 +26,7 @@ class AdminRolePolicy
      */
     public function view(User|AdminUser $user, AdminRole $adminRole): bool
     {
-        return $user->can('view_admin_role') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'view_admin_role', 'system');
     }
 
     /**
@@ -29,7 +34,7 @@ class AdminRolePolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_admin_role') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'create_admin_role', 'system');
     }
 
     /**
@@ -37,7 +42,7 @@ class AdminRolePolicy
      */
     public function update(User|AdminUser $user, AdminRole $adminRole): bool
     {
-        return $user->can('update_admin_role') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'update_admin_role', 'system');
     }
 
     /**
@@ -50,6 +55,6 @@ class AdminRolePolicy
             return false;
         }
 
-        return $user->can('delete_admin_role') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'delete_admin_role', 'system');
     }
 }

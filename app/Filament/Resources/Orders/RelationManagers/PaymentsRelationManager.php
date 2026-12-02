@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\RelationManagers;
 
-use App\Enums\PaymentStatus;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -21,8 +23,7 @@ class PaymentsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return $table
             ->recordTitleAttribute('id')
@@ -30,12 +31,10 @@ class PaymentsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('driver')
                     ->label('Gateway')
-                    ->badge()
-                    ->formatStateUsing(fn (string $state): string => strtoupper($state)),
+                    ->badge(),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge()
-                    ->color(fn (PaymentStatus $state): string => $state->color()),
+                    ->badge(),
                 TextColumn::make('amount_cents')
                     ->label('Amount')
                     ->money(config('shop.currency'), divideBy: 100)

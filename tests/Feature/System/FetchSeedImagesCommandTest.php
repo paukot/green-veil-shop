@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Database\Seeders\Support\SeedImageCatalog;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;

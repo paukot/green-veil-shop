@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Actions\Orders\TransitionOrder;
@@ -14,13 +16,14 @@ use App\Models\Promotion;
 use App\Services\Cart\Cart;
 use App\Services\Cart\CartLine;
 use App\Services\CartService;
+use App\Services\Tax\TaxBreakdown;
 use App\Services\Tax\TaxCalculator;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class PlaceOrder
+final class PlaceOrder
 {
     public function __construct(
         protected CartService $cartService,
@@ -44,43 +47,18 @@ class PlaceOrder
                 ]);
             }
 
-            $deliveryOption = DeliveryOption::query()
-                ->whereKey($data->deliveryOptionId)
-                ->where('is_active', true)
-                ->first();
-
-            if (! $deliveryOption) {
-                throw ValidationException::withMessages([
-                    'delivery_option_id' => ['The selected delivery option is unavailable.'],
-                ]);
-            }
-
-            $paymentOption = PaymentOption::query()
-                ->whereKey($data->paymentOptionId)
-                ->where('is_active', true)
-                ->first();
-
-            if (! $paymentOption) {
-                throw ValidationException::withMessages([
-                    'payment_option_id' => ['The selected payment option is unavailable.'],
-                ]);
-            }
+            $deliveryOption = $this->activeOption(DeliveryOption::class, $data->deliveryOptionId, 'delivery_option_id', 'delivery');
+            $paymentOption = $this->activeOption(PaymentOption::class, $data->paymentOptionId, 'payment_option_id', 'payment');
 
             $cart = $this->lockCart($quantities);
             $subtotal = $cart->subtotal();
-
             [$discount, $promotion] = $this->claimPromotion($request, $data, $cart);
-
             $shipping = $deliveryOption->costFor($subtotal);
 
             $shippingCountry = strtoupper((string) ($data->shippingAddress['country'] ?? config('shop.home_country')));
             $tax = $this->taxCalculator->forCart($cart, $promotion, $discount, $shipping, Country::vatRateFor($shippingCountry));
 
-            foreach ($cart->lines as $line) {
-                if ($line->variant->track_inventory) {
-                    $line->variant->decrement('stock_quantity', $line->quantity);
-                }
-            }
+            $this->reserveStock($cart);
 
             $order = Order::create([
                 'user_id' => $data->user?->id,
@@ -107,34 +85,8 @@ class PlaceOrder
                 'placed_at' => now(),
             ]);
 
-            $order->items()->createMany(array_map(fn (CartLine $line): array => [
-                'product_id' => $line->variant->product_id,
-                'product_variant_id' => $line->variant->id,
-                'product_name' => $line->product()->name,
-                'variant_name' => $line->variant->name,
-                'sku' => $line->variant->sku,
-                'product_image' => $line->variant->image ?? $line->product()->main_image,
-                'unit_price_cents' => $line->variant->price_cents,
-                'quantity' => $line->quantity,
-                'line_total_cents' => $line->lineTotal()->cents,
-                'discount_cents' => $tax->discountFor($line->variant->id)->cents,
-                'tax_rate_bps' => $tax->rateBps,
-                'tax_cents' => $tax->taxFor($line->variant->id)->cents,
-            ], $cart->lines));
-
-            if ($data->saveAddressToProfile && $data->user && $data->user->canAddAddress()) {
-                $data->user->addresses()->create([
-                    'label' => $data->addressLabel ?: 'Home',
-                    'recipient_name' => $data->customerName,
-                    'phone' => $data->customerPhone,
-                    'line1' => (string) ($data->shippingAddress['line1'] ?? ''),
-                    'line2' => $data->shippingAddress['line2'] ?? null,
-                    'city' => (string) ($data->shippingAddress['city'] ?? ''),
-                    'postal_code' => (string) ($data->shippingAddress['postal_code'] ?? ''),
-                    'country' => strtoupper((string) ($data->shippingAddress['country'] ?? 'IE')),
-                    'is_default' => false,
-                ]);
-            }
+            $this->snapshotLines($order, $cart, $tax);
+            $this->saveAddressToProfile($data);
 
             if ($request->hasSession()) {
                 $request->session()->forget(CartService::PROMOTION_SESSION_KEY);
@@ -144,6 +96,78 @@ class PlaceOrder
 
             return $order;
         });
+    }
+
+    /**
+     * The chosen delivery or payment option, if the shop still offers it.
+     *
+     * @template TOption of DeliveryOption|PaymentOption
+     *
+     * @param  class-string<TOption>  $model
+     * @return TOption
+     *
+     * @throws ValidationException
+     */
+    private function activeOption(string $model, int $id, string $field, string $kind): DeliveryOption|PaymentOption
+    {
+        /** @var TOption|null $option */
+        $option = $model::query()->whereKey($id)->where('is_active', true)->first();
+
+        return $option ?? throw ValidationException::withMessages([
+            $field => ["The selected {$kind} option is unavailable."],
+        ]);
+    }
+
+    /** Take the bought quantities out of stock; the rows are already locked by lockCart(). */
+    private function reserveStock(Cart $cart): void
+    {
+        foreach ($cart->lines as $line) {
+            if ($line->variant->track_inventory) {
+                $line->variant->decrement('stock_quantity', $line->quantity);
+            }
+        }
+    }
+
+    /**
+     * Copy each line onto the order as it is now: names, SKU, prices and its share of the
+     * discount and VAT, so the order reads the same after the catalogue changes.
+     */
+    private function snapshotLines(Order $order, Cart $cart, TaxBreakdown $tax): void
+    {
+        $order->items()->createMany(array_map(fn (CartLine $line): array => [
+            'product_id' => $line->variant->product_id,
+            'product_variant_id' => $line->variant->id,
+            'product_name' => $line->product()->name,
+            'variant_name' => $line->variant->name,
+            'sku' => $line->variant->sku,
+            'product_image' => $line->variant->image ?? $line->product()->main_image,
+            'unit_price_cents' => $line->variant->price_cents,
+            'quantity' => $line->quantity,
+            'line_total_cents' => $line->lineTotal()->cents,
+            'discount_cents' => $tax->discountFor($line->variant->id)->cents,
+            'tax_rate_bps' => $tax->rateBps,
+            'tax_cents' => $tax->taxFor($line->variant->id)->cents,
+        ], $cart->lines));
+    }
+
+    /** Keep a new delivery address on the customer's account when they asked to. */
+    private function saveAddressToProfile(CheckoutData $data): void
+    {
+        if (! $data->saveAddressToProfile || ! $data->user || ! $data->user->canAddAddress()) {
+            return;
+        }
+
+        $data->user->addresses()->create([
+            'label' => $data->addressLabel ?: 'Home',
+            'recipient_name' => $data->customerName,
+            'phone' => $data->customerPhone,
+            'line1' => (string) ($data->shippingAddress['line1'] ?? ''),
+            'line2' => $data->shippingAddress['line2'] ?? null,
+            'city' => (string) ($data->shippingAddress['city'] ?? ''),
+            'postal_code' => (string) ($data->shippingAddress['postal_code'] ?? ''),
+            'country' => strtoupper((string) ($data->shippingAddress['country'] ?? config('shop.home_country'))),
+            'is_default' => false,
+        ]);
     }
 
     /**

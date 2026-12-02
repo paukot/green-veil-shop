@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Http\Resources\OrderItemResource;
@@ -10,6 +12,7 @@ use App\Http\Resources\SimpleDeliveryOptionResource;
 use App\Http\Resources\SimpleOrderResource;
 use App\Models\Order;
 use App\Models\Refund;
+use App\Models\User;
 use App\Services\ReviewEligibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +25,7 @@ class OrderController extends Controller
 
     public function index(Request $request): Response
     {
+        /** @var User $user Signed in: the route requires it. */
         $user = $request->user();
 
         $orders = Order::query()

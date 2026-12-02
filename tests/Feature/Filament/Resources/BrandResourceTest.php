@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
+use App\Models\AdminRole;
 use App\Models\AdminUser;
 use App\Models\Brand;
 use App\Models\Product;
@@ -11,6 +14,14 @@ use Livewire\Livewire;
 describe('Filament Brand Management', function () {
     beforeEach(function () {
         $this->admin = AdminUser::factory()->superAdmin()->create();
+    });
+
+    it('is closed to staff whose role does not cover the shop', function () {
+        $orderStaff = AdminUser::factory()->withRole(AdminRole::factory()->withCategories(['orders'])->create())->create();
+
+        $this->actingAs($orderStaff, 'admin')
+            ->get('/admin/brands')
+            ->assertForbidden();
     });
 
     it('can render the brand list page and see brand records', function () {

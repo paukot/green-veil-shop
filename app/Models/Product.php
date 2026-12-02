@@ -1,13 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Casts\MoneyCast;
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\AppCache;
+use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Support\Money;
 use App\Traits\HasImageVariants;
+use Carbon\CarbonImmutable;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +24,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -52,9 +59,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property string|null $meta_title
  * @property string|null $meta_description
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  * @property-read Category|null $category
  * @property-read Brand|null $brand
  * @property-read Collection<int, ProductVariant> $variants
@@ -96,7 +103,8 @@ use Illuminate\Support\Carbon;
     'meta_title',
     'meta_description',
 ])]
-class Product extends Model implements ImageVariantOwner
+#[ObservedBy([StorefrontCacheObserver::class])]
+class Product extends Model implements FeedsStorefrontCache, ImageVariantOwner
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -208,7 +216,8 @@ class Product extends Model implements ImageVariantOwner
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
@@ -217,7 +226,8 @@ class Product extends Model implements ImageVariantOwner
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    public function scopeFeatured(Builder $query): Builder
+    #[Scope]
+    protected function featured(Builder $query): Builder
     {
         return $query->where('is_featured', true);
     }
@@ -256,7 +266,7 @@ class Product extends Model implements ImageVariantOwner
         /** @var int|string|null $minPriceCents */
         $minPriceCents = $this->activeVariants()->min('price_cents');
 
-        $this->forceFill(['min_price_cents' => $minPriceCents === null ? null : (int) $minPriceCents])->saveQuietly();
+        $this->writeCachedColumns(['min_price_cents' => $minPriceCents === null ? null : (int) $minPriceCents]);
     }
 
     /**
@@ -274,13 +284,24 @@ class Product extends Model implements ImageVariantOwner
         $count = (int) ($stats->review_count ?? 0);
         $rating = [
             'rating_count' => $count,
-            'rating_avg' => $count > 0 ? round((float) $stats->average_rating, 2) : null,
+            'rating_avg' => $stats !== null && $count > 0 ? round((float) $stats->average_rating, 2) : null,
         ];
 
-        // Written straight to the row: this instance may be stale (loaded before another review
-        // changed the rating), and a dirty check against stale values would skip the write.
-        static::query()->withTrashed()->whereKey($this->getKey())->toBase()->update($rating);
-        $this->forceFill($rating)->syncOriginalAttributes(array_keys($rating));
+        $this->writeCachedColumns($rating);
+    }
+
+    /**
+     * Store recomputed summary columns straight to the row, without model events.
+     *
+     * Not through save(): this instance may be stale (loaded before another variant or review
+     * changed the value), and a dirty check against stale values would silently skip the write.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function writeCachedColumns(array $values): void
+    {
+        static::query()->withTrashed()->whereKey($this->getKey())->toBase()->update($values);
+        $this->forceFill($values)->syncOriginalAttributes(array_keys($values));
     }
 
     /**
@@ -310,5 +331,10 @@ class Product extends Model implements ImageVariantOwner
         }
 
         return $unitPrice->format().' / '.($this->unit_price_base_amount ?: 100).' '.($this->unit ?: 'ml');
+    }
+
+    public function storefrontCaches(): array
+    {
+        return [AppCache::catalog(), AppCache::home()];
     }
 }

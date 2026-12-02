@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Cache;
 
 use App\Enums\CacheKey;
 use App\Enums\CacheTag;
 use Closure;
+use Illuminate\Cache\TaggableStore;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
-use Throwable;
 
 class AppCache
 {
@@ -82,32 +85,8 @@ class AppCache
 
         $ttl = $ttlSeconds ?? self::getTtl();
         $resolvedKey = $key instanceof CacheKey ? $key->value : $key;
-        $resolvedTags = self::resolveTagsForKey($key, $tags);
 
-        if (! empty($resolvedTags)) {
-            try {
-                return Cache::tags($resolvedTags)->remember($resolvedKey, $ttl, $callback);
-            } catch (Throwable) {
-                return Cache::remember($resolvedKey, $ttl, $callback);
-            }
-        }
-
-        return Cache::remember($resolvedKey, $ttl, $callback);
-    }
-
-    /**
-     * Alias for remember() bounded to the default TTL (5 minutes).
-     * Ensures data is never retained indefinitely in any case.
-     *
-     * @template T
-     *
-     * @param  Closure(): T  $callback
-     * @param  list<CacheTag|string>|CacheTag|string  $tags
-     * @return T
-     */
-    public static function rememberForever(CacheKey|string $key, Closure $callback, array|CacheTag|string $tags = [], ?int $ttlSeconds = null): mixed
-    {
-        return self::remember($key, $callback, $tags, $ttlSeconds);
+        return self::store($key, $tags)->remember($resolvedKey, $ttl, $callback);
     }
 
     /**
@@ -122,17 +101,8 @@ class AppCache
         }
 
         $resolvedKey = $key instanceof CacheKey ? $key->value : $key;
-        $resolvedTags = self::resolveTagsForKey($key, $tags);
 
-        if (! empty($resolvedTags)) {
-            try {
-                return Cache::tags($resolvedTags)->get($resolvedKey, $default);
-            } catch (Throwable) {
-                return Cache::get($resolvedKey, $default);
-            }
-        }
-
-        return Cache::get($resolvedKey, $default);
+        return self::store($key, $tags)->get($resolvedKey, $default);
     }
 
     /**
@@ -147,17 +117,8 @@ class AppCache
         }
 
         $resolvedKey = $key instanceof CacheKey ? $key->value : $key;
-        $resolvedTags = self::resolveTagsForKey($key, $tags);
 
-        if (! empty($resolvedTags)) {
-            try {
-                return Cache::tags($resolvedTags)->has($resolvedKey);
-            } catch (Throwable) {
-                return Cache::has($resolvedKey);
-            }
-        }
-
-        return Cache::has($resolvedKey);
+        return self::store($key, $tags)->has($resolvedKey);
     }
 
     /**
@@ -170,15 +131,30 @@ class AppCache
         $resolvedKey = $key instanceof CacheKey ? $key->value : $key;
         $resolvedTags = self::resolveTagsForKey($key, $tags);
 
-        if (! empty($resolvedTags)) {
-            try {
-                Cache::tags($resolvedTags)->forget($resolvedKey);
-            } catch (Throwable) {
-                // Ignore
-            }
+        // Clear both copies: entries written before tags were available live untagged.
+        if ($resolvedTags !== [] && self::supportsTags()) {
+            Cache::tags($resolvedTags)->forget($resolvedKey);
         }
 
         return Cache::forget($resolvedKey);
+    }
+
+    /** Whether the cache store can group entries by tag (Redis, array; not file or database). */
+    public static function supportsTags(): bool
+    {
+        return Cache::getStore() instanceof TaggableStore;
+    }
+
+    /**
+     * The store an entry lives in: tagged when the key has tags and the store supports them.
+     *
+     * @param  list<CacheTag|string>|CacheTag|string  $tags
+     */
+    protected static function store(CacheKey|string $key, array|CacheTag|string $tags): Repository
+    {
+        $resolvedTags = self::resolveTagsForKey($key, $tags);
+
+        return $resolvedTags !== [] && self::supportsTags() ? Cache::tags($resolvedTags) : Cache::store();
     }
 
     /**
@@ -224,6 +200,16 @@ class AppCache
     {
         return self::chain()
             ->tags([CacheTag::Catalog, CacheTag::Products])
+            ->keys([CacheKey::CatalogFacetsGlobal]);
+    }
+
+    /**
+     * Flush the filter facets built from brands, skin types and the other taxonomies.
+     */
+    public static function taxonomies(): CacheFlushChain
+    {
+        return self::chain()
+            ->tags([CacheTag::Taxonomies, CacheTag::Catalog])
             ->keys([CacheKey::CatalogFacetsGlobal]);
     }
 

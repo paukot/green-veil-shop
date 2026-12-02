@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
 import AccountLayout from '@/layouts/AccountLayout.vue';
+import { formatMonthYear } from '@/lib/utils';
 import {
     updateProfile as updateProfileRoute,
     updatePassword as updatePasswordRoute,
@@ -17,7 +18,8 @@ interface ProfileProps {
     profile: {
         name: string;
         email: string;
-        created_at: string;
+        /** ISO timestamp the account was created. */
+        created_at: string | null;
     };
 }
 
@@ -78,8 +80,11 @@ const updatePassword = () => {
                     Personal Information
                 </h2>
                 <p class="text-sm text-ink-muted">
-                    Update your client account name and email address. Member
-                    since {{ profile.created_at }}.
+                    Update your client account name and email address.
+                    <template v-if="profile.created_at">
+                        Member since
+                        {{ formatMonthYear(profile.created_at) }}.
+                    </template>
                 </p>
             </div>
 
