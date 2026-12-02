@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Models\AdminUser;
 use App\Models\User;
 use App\Policies\Concerns\ChecksAdminPermissions;
+use Illuminate\Database\Eloquent\Builder;
 
 class AdminUserPolicy
 {
@@ -57,7 +58,7 @@ class AdminUserPolicy
         if ($adminUser->isSuperAdmin()) {
             $count = AdminUser::query()
                 ->where('is_active', true)
-                ->whereHas('adminRole', fn ($q) => $q->where('slug', 'admin'))
+                ->whereHas('adminRole', fn (Builder $q) => $q->where('slug', 'admin'))
                 ->count();
 
             if ($count <= 1) {

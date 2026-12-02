@@ -23,7 +23,7 @@ class FavouriteService
             return Favourite::query()
                 ->where('user_id', $user->id)
                 ->pluck('product_id')
-                ->map(fn ($id) => (int) $id)
+                ->map(fn (mixed $id) => (int) $id)
                 ->all();
         }
 
@@ -158,8 +158,8 @@ class FavouriteService
     public function syncFavourites(Request $request, array $productIds): array
     {
         $sanitizedIds = collect($productIds)
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn ($id) => $id > 0)
+            ->map(fn (mixed $id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
             ->unique()
             ->values()
             ->all();
@@ -168,12 +168,12 @@ class FavouriteService
             ->whereIn('id', $sanitizedIds)
             ->where('is_active', true)
             ->pluck('id')
-            ->map(fn ($id) => (int) $id)
+            ->map(fn (mixed $id) => (int) $id)
             ->values()
             ->all();
 
         $validIdSet = array_flip($validIds);
-        $reconciledIds = array_values(array_filter($sanitizedIds, fn ($id) => isset($validIdSet[$id])));
+        $reconciledIds = array_values(array_filter($sanitizedIds, fn (int $id) => isset($validIdSet[$id])));
 
         $user = $request->user();
         if (! ($user instanceof User)) {

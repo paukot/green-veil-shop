@@ -20,6 +20,7 @@ use App\Services\Cart\SessionCartStorage;
 use App\Services\Tax\TaxCalculator;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -95,7 +96,7 @@ class CartService
             ->whereKey($variantIds)
             ->where('is_active', true)
             ->whereHas('product', fn (Builder $query) => $query->where('is_active', true))
-            ->with(['product' => fn ($query) => $query->with(['category:id,slug,name', 'brand:id,slug,name'])]);
+            ->with(['product' => fn (BelongsTo $query) => $query->with(['category:id,slug,name', 'brand:id,slug,name'])]);
     }
 
     /**

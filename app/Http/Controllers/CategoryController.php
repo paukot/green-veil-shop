@@ -10,6 +10,7 @@ use App\Http\Resources\SimpleProductResource;
 use App\Models\Category;
 use App\Services\BreadcrumbService;
 use App\Services\ProductCatalogService;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,7 +29,7 @@ class CategoryController extends Controller
 
         $category->load([
             'parent:id,slug,name',
-            'children' => fn ($query) => $query->where('is_active', true)
+            'children' => fn (HasMany $query) => $query->where('is_active', true)
                 ->orderBy('sort_order')
                 ->select(['id', 'parent_id', 'slug', 'name', 'image']),
         ]);

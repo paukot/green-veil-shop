@@ -36,7 +36,7 @@ class PromotionsTable
                 TextColumn::make('discount_type')
                     ->label('Type')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->discount_type->getLabel()),
+                    ->getStateUsing(fn (Promotion $record) => $record->discount_type->getLabel()),
                 TextColumn::make('discount_value')
                     ->label('Value')
                     ->getStateUsing(fn (Promotion $record): string => $record->formattedValue()),

@@ -143,7 +143,7 @@ class StripePayloadSanitizer
             'metadata' => array_filter($dataObject['metadata'] ?? []),
         ];
 
-        return array_filter($sanitized, fn ($val) => ! empty($val) || $val === 0);
+        return array_filter($sanitized, fn (mixed $val) => ! empty($val) || $val === 0);
     }
 
     /**

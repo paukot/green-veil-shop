@@ -38,7 +38,7 @@ class VariantsRelationManager extends RelationManager
 
     protected static ?string $title = 'Product Variants (Shades, Volumes, Scents)';
 
-    public const VARIANT_TYPES = [
+    public const array VARIANT_TYPES = [
         'color' => 'Color / Shade',
         'size' => 'Volume / Size',
         'scent' => 'Fragrance / Scent',

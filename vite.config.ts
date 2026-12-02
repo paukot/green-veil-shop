@@ -40,6 +40,14 @@ export default defineConfig({
     ssr: {
         noExternal: true,
     },
+    // `vp test`: unit tests for the storefront's plain TypeScript (sync logic, money). They
+    // stub the few browser APIs they touch, so they run in Node without a DOM library.
+    test: {
+        include: ['resources/js/**/*.test.ts'],
+        environment: 'node',
+        restoreMocks: true,
+        unstubGlobals: true,
+    },
     server: {
         watch: {
             ignored: [

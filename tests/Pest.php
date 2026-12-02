@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\GuestOrderSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 /*
@@ -29,7 +30,12 @@ pest()->extend(TestCase::class)
         config()->set('inertia.ssr.enabled', false);
         Http::preventStrayRequests();
     })
-    ->in('Feature');
+    ->in('Feature', 'Browser');
+
+// Browser tests load the built assets (npm run build), never a running Vite dev server: the
+// browser may not be able to reach it, and CI has none.
+pest()->beforeEach(fn () => Vite::useHotFile(storage_path('framework/browser-tests.hot')))
+    ->in('Browser');
 
 /*
 |--------------------------------------------------------------------------

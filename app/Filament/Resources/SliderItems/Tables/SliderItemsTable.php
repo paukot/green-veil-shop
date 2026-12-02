@@ -40,7 +40,7 @@ class SliderItemsTable
                     ->label('URL')
                     ->limit(30)
                     ->placeholder('—')
-                    ->url(fn ($record) => $record->url, shouldOpenInNewTab: true)
+                    ->url(fn (SliderItem $record) => $record->url, shouldOpenInNewTab: true)
                     ->toggleable(),
                 IconColumn::make('is_active')
                     ->label('Active')

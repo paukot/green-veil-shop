@@ -15,6 +15,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -80,7 +81,7 @@ class AdminUsersTable
                         if ($record->isSuperAdmin()) {
                             $activeSuperAdmins = AdminUser::query()
                                 ->where('is_active', true)
-                                ->whereHas('adminRole', fn ($q) => $q->where('slug', 'admin'))
+                                ->whereHas('adminRole', fn (Builder $q) => $q->where('slug', 'admin'))
                                 ->count();
 
                             return $activeSuperAdmins > 1;
@@ -103,7 +104,7 @@ class AdminUsersTable
                                     if ($admin->isSuperAdmin()) {
                                         $count = AdminUser::query()
                                             ->where('is_active', true)
-                                            ->whereHas('adminRole', fn ($q) => $q->where('slug', 'admin'))
+                                            ->whereHas('adminRole', fn (Builder $q) => $q->where('slug', 'admin'))
                                             ->count();
 
                                         return $count > 1;

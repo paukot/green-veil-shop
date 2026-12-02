@@ -1,6 +1,6 @@
 name: CI/CD
 
-# Pipeline: five independent checks and the Docker image build run in parallel.
+# Pipeline: six independent checks and the Docker image build run in parallel.
 # Only when all of them pass on master is that exact image (tagged with the
 # commit SHA in GHCR) deployed, so production always runs the tested artifact.
 #
@@ -8,6 +8,7 @@ name: CI/CD
 #   phpstan ───┤
 #   pest ──────┤
 #   pest-mysql ┼──> deploy (master only) ──> retag :latest ──> smoke test /up
+#   browser ───┤
 #   frontend ──┤
 #   docker ────┘  (build, smoke-test, push ghcr.io/<repo>:<sha>)
 #
@@ -97,6 +98,10 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress --error-format=github
 
+      # Every parameter, return and property in app/ declares its type.
+      - name: Check type coverage
+        run: vendor/bin/pest --type-coverage --min=100 --memory-limit=1G
+
   pest:
     name: Tests (Pest, SQLite)
     runs-on: ubuntu-latest
@@ -125,8 +130,9 @@ jobs:
         name: Build frontend assets
         run: npm run build
 
+      # The browser tests need Chromium and run in their own job.
       - name: Run the test suite
-        run: vendor/bin/pest --parallel
+        run: vendor/bin/pest --parallel --exclude-testsuite=Browser
 
   pest-mysql:
     name: Tests (Pest, MySQL 8.4 money paths)
@@ -170,8 +176,38 @@ jobs:
           DB_PASSWORD: password
         run: vendor/bin/pest tests/Feature/Checkout tests/Feature/Orders tests/Feature/Payments
 
+  browser:
+    name: Tests (Pest browser, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-php
+      - *composer-cache-dir
+      - *composer-cache
+      - *composer-install
+      - *prepare-env
+      - *setup-node
+      - *npm-ci
+      - *build-assets
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the browser tests
+        run: vendor/bin/pest --testsuite=Browser
+
+      # On failure Pest saves a screenshot of the page it was on.
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-screenshots
+          path: tests/Browser/Screenshots
+          if-no-files-found: ignore
+
   frontend:
-    name: Frontend (lint, format, types)
+    name: Frontend (lint, format, types, unit tests)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -192,6 +228,9 @@ jobs:
 
       - name: Type check
         run: npm run types:check
+
+      - name: Unit tests (Vitest)
+        run: npm test
 
   docker:
     name: Docker image
@@ -280,7 +319,7 @@ jobs:
 
   deploy:
     name: Deploy to production
-    needs: [pint, phpstan, pest, pest-mysql, frontend, docker]
+    needs: [pint, phpstan, pest, pest-mysql, browser, frontend, docker]
     if: |
       github.ref == 'refs/heads/master' &&
       github.event_name != 'pull_request' &&

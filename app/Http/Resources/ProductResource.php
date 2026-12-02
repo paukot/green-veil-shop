@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Brand;
+use App\Models\Claim;
 use App\Models\Country;
+use App\Models\Effect;
+use App\Models\HairType;
+use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\SkinType;
 use App\Services\StorageImageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -86,31 +91,28 @@ class ProductResource extends JsonResource
                 ->values()),
 
             // Cosmetic Attribute Lookups
-            'skin_types' => $this->whenLoaded('skinTypes', fn () => $this->skinTypes->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'hair_types' => $this->whenLoaded('hairTypes', fn () => $this->hairTypes->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'effects' => $this->whenLoaded('effects', fn () => $this->effects->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'ingredients' => $this->whenLoaded('ingredients', fn () => $this->ingredients->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'claims' => $this->whenLoaded('claims', fn () => $this->claims->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
+            'skin_types' => $this->whenLoaded('skinTypes', fn (): array => self::terms($this->skinTypes)),
+            'hair_types' => $this->whenLoaded('hairTypes', fn (): array => self::terms($this->hairTypes)),
+            'effects' => $this->whenLoaded('effects', fn (): array => self::terms($this->effects)),
+            'ingredients' => $this->whenLoaded('ingredients', fn (): array => self::terms($this->ingredients)),
+            'claims' => $this->whenLoaded('claims', fn (): array => self::terms($this->claims)),
         ];
+    }
+
+    /**
+     * The cosmetic lookups (skin types, effects, ingredients...) all share one shape.
+     *
+     * @param  iterable<SkinType|HairType|Effect|Ingredient|Claim>  $terms
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    private static function terms(iterable $terms): array
+    {
+        $rows = [];
+
+        foreach ($terms as $term) {
+            $rows[] = ['id' => $term->id, 'name' => $term->name, 'slug' => $term->slug];
+        }
+
+        return $rows;
     }
 }

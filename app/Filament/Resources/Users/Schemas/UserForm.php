@@ -30,7 +30,7 @@ class UserForm
                         TextInput::make('password')
                             ->label('Password')
                             ->password()
-                            ->dehydrated(fn ($state): bool => filled($state))
+                            ->dehydrated(fn (?string $state): bool => filled($state))
                             ->required(fn (string $operation): bool => $operation === 'create')
                             ->maxLength(255)
                             ->helperText('Leave blank to retain current password when editing'),

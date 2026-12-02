@@ -58,3 +58,5 @@ GEMINI.md
 /.deploy.lock
 /certs/
 /backups
+/tests/Browser/Screenshots
+/tests/Browser/Traces

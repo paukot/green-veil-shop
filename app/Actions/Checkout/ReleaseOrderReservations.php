@@ -7,6 +7,7 @@ namespace App\Actions\Checkout;
 use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class ReleaseOrderReservations
@@ -52,7 +53,7 @@ final class ReleaseOrderReservations
             ->whereNotNull('product_variant_id')
             ->get(['product_variant_id', 'quantity'])
             ->groupBy('product_variant_id')
-            ->map(fn ($items): int => (int) $items->sum('quantity'))
+            ->map(fn (Collection $items): int => (int) $items->sum('quantity'))
             ->all();
 
         if ($quantitiesByVariant === []) {

@@ -241,8 +241,8 @@ class Promotion extends Model implements FeedsStorefrontCache
 
         return $query
             ->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now));
+            ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now));
     }
 
     /**

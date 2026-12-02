@@ -152,7 +152,7 @@ class Country extends Model
         /** @var array<string, int> */
         return once(fn (): array => AppCache::remember(
             CacheKey::CountriesVatRates,
-            fn (): array => static::query()->pluck('vat_rate_bps', 'code')->map(fn ($rate): int => (int) $rate)->all(),
+            fn (): array => static::query()->pluck('vat_rate_bps', 'code')->map(fn (mixed $rate): int => (int) $rate)->all(),
             [CacheTag::Catalog],
         ));
     }

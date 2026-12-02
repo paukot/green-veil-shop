@@ -11,6 +11,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget as BaseWidget;
+use Illuminate\Database\Eloquent\Builder;
 
 class InventoryAlertsTable extends BaseWidget
 {
@@ -37,7 +38,7 @@ class InventoryAlertsTable extends BaseWidget
                     ->where('is_active', true)
                     ->where('track_inventory', true)
                     ->where('stock_quantity', '<=', 5)
-                    ->whereHas('product', fn ($query) => $query->where('is_active', true))
+                    ->whereHas('product', fn (Builder $query) => $query->where('is_active', true))
                     ->orderBy('stock_quantity')
             )
             ->columns([

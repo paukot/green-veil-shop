@@ -11,6 +11,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Payments\PaymentManager;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 class SweepStaleOrdersCommand extends Command
 {
@@ -39,8 +40,8 @@ class SweepStaleOrdersCommand extends Command
             ->where('status', OrderStatus::PendingPayment)
             ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::Failed])
             ->where('placed_at', '<', $stripeCutoff)
-            ->where(function ($query) {
-                $query->whereHas('paymentOption', fn ($q) => $q->where('driver', PaymentDriver::Stripe))
+            ->where(function (Builder $query) {
+                $query->whereHas('paymentOption', fn (Builder $q) => $q->where('driver', PaymentDriver::Stripe))
                     ->orWhereNull('payment_option_id');
             })
             ->with(['items', 'paymentOption'])
@@ -53,7 +54,7 @@ class SweepStaleOrdersCommand extends Command
             ->where('status', OrderStatus::PendingPayment)
             ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::Failed])
             ->where('placed_at', '<', $bankCutoff)
-            ->whereHas('paymentOption', fn ($q) => $q->where('driver', PaymentDriver::BankTransfer))
+            ->whereHas('paymentOption', fn (Builder $q) => $q->where('driver', PaymentDriver::BankTransfer))
             ->with(['items', 'paymentOption'])
             ->get();
 

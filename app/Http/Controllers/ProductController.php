@@ -18,6 +18,9 @@ use App\Services\BreadcrumbService;
 use App\Services\Cache\AppCache;
 use App\Services\ProductCatalogService;
 use App\Services\ReviewEligibility;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -58,7 +61,7 @@ class ProductController extends Controller
                 fn (): array => SimpleCategoryResource::collection(
                     Category::query()
                         ->where('is_active', true)
-                        ->withCount(['products' => fn ($query) => $query->where('is_active', true)])
+                        ->withCount(['products' => fn (Builder $query) => $query->where('is_active', true)])
                         ->orderBy('sort_order')
                         ->get(['id', 'slug', 'name'])
                 )->resolve(),
@@ -77,8 +80,8 @@ class ProductController extends Controller
         $product->load([
             'category:id,slug,name',
             'brand:id,slug,name,logo_path',
-            'images' => fn ($query) => $query->orderBy('sort_order'),
-            'promotions' => fn ($query) => $query->where('is_active', true),
+            'images' => fn (HasMany $query) => $query->orderBy('sort_order'),
+            'promotions' => fn (BelongsToMany $query) => $query->where('is_active', true),
             'activeVariants',
             'skinTypes:id,name,slug',
             'hairTypes:id,name,slug',
@@ -93,7 +96,7 @@ class ProductController extends Controller
                 Product::query()
                     ->where('is_active', true)
                     ->where('id', '!=', $product->id)
-                    ->when($product->category_id, fn ($query) => $query->where('category_id', $product->category_id))
+                    ->when($product->category_id, fn (Builder $query) => $query->where('category_id', $product->category_id))
                     ->with(['category:id,slug,name', 'brand:id,slug,name', 'activeVariants'])
                     ->inRandomOrder()
                     ->limit(self::DEFAULT_FEATURED_PAGINATION)

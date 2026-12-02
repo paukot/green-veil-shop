@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 
 class ProductForm
 {
-    public const CLASSIFICATIONS = [
+    public const array CLASSIFICATIONS = [
         'drugstore' => 'Drugstore / Mass-Market',
         'dermocosmetic' => 'Dermocosmetic / Pharmacy',
         'natural_organic' => 'Natural & Organic',
@@ -35,14 +35,14 @@ class ProductForm
         'k_beauty' => 'K-Beauty',
     ];
 
-    public const GENDERS = [
+    public const array GENDERS = [
         'unisex' => 'Unisex',
         'women' => 'Women',
         'men' => 'Men',
         'kids' => 'Kids',
     ];
 
-    public const AGE_RANGES = [
+    public const array AGE_RANGES = [
         'all' => 'All Ages',
         'teen' => 'Teens',
         '20+' => '20+',
@@ -52,7 +52,7 @@ class ProductForm
         '60+' => '60+',
     ];
 
-    public const FORMULA_TYPES = [
+    public const array FORMULA_TYPES = [
         'serum' => 'Serum',
         'cream' => 'Cream',
         'gel' => 'Gel',
@@ -67,7 +67,7 @@ class ProductForm
         'mask' => 'Treatment Mask',
     ];
 
-    public const SPF_OPTIONS = [
+    public const array SPF_OPTIONS = [
         'none' => 'No SPF',
         'SPF 15' => 'SPF 15',
         'SPF 20' => 'SPF 20',
@@ -76,7 +76,7 @@ class ProductForm
         'SPF 50+' => 'SPF 50+',
     ];
 
-    public const UNITS = [
+    public const array UNITS = [
         'ml' => 'Milliliters (ml)',
         'g' => 'Grams (g)',
         'pcs' => 'Pieces (pcs)',
@@ -84,7 +84,7 @@ class ProductForm
         'kg' => 'Kilograms (kg)',
     ];
 
-    public const PAO_OPTIONS = [
+    public const array PAO_OPTIONS = [
         3 => '3 Months (3M)',
         6 => '6 Months (6M)',
         12 => '12 Months (12M)',

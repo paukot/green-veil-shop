@@ -12,6 +12,7 @@ use App\Services\Cache\AppCache;
 use App\Services\CartService;
 use App\Services\FavouriteService;
 use App\Services\StorageImageService;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -60,7 +61,7 @@ class HandleInertiaRequests extends Middleware
                         ->whereNull('parent_id')
                         ->orderBy('sort_order')
                         ->with([
-                            'children' => fn ($query) => $query->where('is_active', true)->orderBy('sort_order'),
+                            'children' => fn (HasMany $query) => $query->where('is_active', true)->orderBy('sort_order'),
                         ])
                         ->get(['id', 'slug', 'name', 'image', 'parent_id'])
                         ->map(fn (Category $cat) => [
