@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Enums\PaymentStatus;
@@ -25,7 +27,7 @@ class PaymentFactory extends Factory
             'stripe_session_id' => 'cs_test_'.$this->faker->regexify('[A-Za-z0-9]{24}'),
             'stripe_payment_intent_id' => 'pi_test_'.$this->faker->regexify('[A-Za-z0-9]{24}'),
             'status' => PaymentStatus::Unpaid,
-            'amount' => 54.99,
+            'amount_cents' => 5499,
             'currency' => 'EUR',
             'failure_reason' => null,
             'paid_at' => null,
@@ -52,7 +54,7 @@ class PaymentFactory extends Factory
     {
         return $this->state(fn () => [
             'order_id' => $order->id,
-            'amount' => $order->total,
+            'amount_cents' => $order->total_cents,
             'currency' => $order->currency,
         ]);
     }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use App\Models\Order;
@@ -19,11 +21,14 @@ class OrderResource extends JsonResource
             'number' => $this->number,
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,
-            'subtotal' => (float) $this->subtotal,
-            'delivery_amount' => (float) $this->delivery_amount,
-            'discount_amount' => (float) $this->discount_amount,
-            'tax_amount' => (float) $this->tax_amount,
-            'total' => (float) $this->total,
+            'subtotal' => $this->subtotal,
+            'discount' => $this->discount,
+            'shipping' => $this->shipping,
+            'tax' => $this->tax,
+            'tax_rate_bps' => $this->tax_rate_bps,
+            'invoice_number' => $this->invoice_number,
+            'total' => $this->total,
+            'refunded' => $this->refunded,
             'currency' => $this->currency,
             'customer_name' => $this->customer_name,
             'customer_email' => $this->customer_email,
@@ -31,8 +36,8 @@ class OrderResource extends JsonResource
             'shipping_address' => $this->shipping_address,
             'billing_address' => $this->billing_address,
             'notes' => $this->notes,
-            'placed_at' => $this->placed_at?->format('F j, Y, g:i a') ?? 'Recently',
-            'paid_at' => $this->paid_at?->format('F j, Y, g:i a'),
+            'placed_at' => $this->placed_at?->toISOString(),
+            'paid_at' => $this->paid_at?->toISOString(),
 
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'deliveryOption' => SimpleDeliveryOptionResource::make($this->whenLoaded('deliveryOption')),

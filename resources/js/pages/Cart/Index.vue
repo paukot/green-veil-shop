@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import Container from '@/components/ui/Container.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import { computed, onMounted, ref } from 'vue';
-import { Head, router } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import { show as checkoutShow } from '@/actions/App/Http/Controllers/CheckoutController';
 import CartEmptyState from '@/components/storefront/cart/CartEmptyState.vue';
 import CartItemList from '@/components/storefront/cart/CartItemList.vue';
@@ -10,22 +11,20 @@ import CartPromotionCard from '@/components/storefront/cart/CartPromotionCard.vu
 import CartSummaryCard from '@/components/storefront/cart/CartSummaryCard.vue';
 import SavedForLaterList from '@/components/storefront/cart/SavedForLaterList.vue';
 import { useCart } from '@/composables/useCart';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
-import type { CartPageProps } from '@/types/storefront';
+import { useBagPromotions } from '@/composables/usePromotionCode';
+import { useSavedForLater } from '@/composables/useSavedForLater';
+import { money } from '@/lib/money';
+import type { CartPageProps, DeliveryOptionItem } from '@/types/storefront';
 import { RefreshCwIcon, ShieldCheckIcon } from '@lucide/vue';
-
-defineOptions({ layout: StorefrontLayout });
 
 const props = defineProps<CartPageProps>();
 
 const cart = useCart();
+const saved = useSavedForLater();
 const isNavigatingToCheckout = ref(false);
 
-const promoError = ref<string | null>(null);
-const promoSuccess = ref<string | null>(null);
-const isApplyingPromo = ref(false);
-
 onMounted(() => {
+    saved.hydrate();
     cart.initFromServer(
         props.items,
         props.appliedPromotion,
@@ -33,90 +32,34 @@ onMounted(() => {
     );
 });
 
-const availablePromotions = computed(() => {
-    return cart.availablePromotions.value.length > 0
-        ? cart.availablePromotions.value
-        : (props.availablePromotions ?? []);
+const { appliedPromotion, availablePromotions } = useBagPromotions({
+    applied: () => props.appliedPromotion,
+    available: () => props.availablePromotions,
 });
 
-const appliedPromotion = computed(() => {
-    return cart.appliedPromotion.value ?? props.appliedPromotion ?? null;
-});
+/** From the delivery options; null when no option ships free. */
+const freeShippingThreshold = computed(
+    () => props.summary.free_shipping_threshold,
+);
 
-async function handleApplyPromoCode(code: string) {
-    if (!code || isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
+const qualifiesForFreeShipping = computed(() =>
+    cart.qualifiesForFreeShipping(freeShippingThreshold.value),
+);
 
-    const result = await cart.applyPromotion({ code });
-    isApplyingPromo.value = false;
+/** Re-price delivery against the local bag, so the estimate follows quantity changes immediately. */
+const computedDeliveryOptions = computed<DeliveryOptionItem[]>(() => {
+    return props.deliveryOptions.map((option) => {
+        const isFree =
+            option.free_threshold !== null &&
+            option.free_threshold !== undefined &&
+            cart.subtotal.value.cents >= option.free_threshold.cents;
 
-    if (result.success) {
-        promoSuccess.value = result.message || 'Promotion applied!';
-        setTimeout(() => {
-            promoSuccess.value = null;
-        }, 3500);
-        return;
-    }
-    promoError.value = result.error || 'Failed to apply promotion';
-}
-
-async function handleApplyPromoOffer(promoId: number) {
-    if (isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
-
-    const result = await cart.applyPromotion({ promotion_id: promoId });
-    isApplyingPromo.value = false;
-
-    if (result.success) {
-        promoSuccess.value = result.message || 'Promotion applied!';
-        setTimeout(() => {
-            promoSuccess.value = null;
-        }, 3500);
-        return;
-    }
-    promoError.value = result.error || 'Failed to apply promotion';
-}
-
-async function handleRemovePromo() {
-    if (isApplyingPromo.value) return;
-    promoError.value = null;
-    promoSuccess.value = null;
-    isApplyingPromo.value = true;
-
-    await cart.removePromotion();
-    isApplyingPromo.value = false;
-}
-
-const freeShippingThreshold = computed(() => {
-    return props.summary.free_shipping_threshold > 0
-        ? props.summary.free_shipping_threshold
-        : 50;
-});
-
-const freeShippingProgress = computed(() => {
-    return cart.freeShippingProgress(freeShippingThreshold.value);
-});
-
-const qualifiesForFreeShipping = computed(() => {
-    return cart.qualifiesForFreeShipping(freeShippingThreshold.value);
-});
-
-const amountUntilFreeShipping = computed(() => {
-    return cart.amountUntilFreeShipping(freeShippingThreshold.value);
-});
-
-const computedDeliveryOptions = computed(() => {
-    return props.deliveryOptions.map((option) => ({
-        ...option,
-        is_free: Boolean(
-            option.free_threshold &&
-            cart.subtotal.value >= option.free_threshold,
-        ),
-    }));
+        return {
+            ...option,
+            is_free: isFree,
+            cost: isFree ? money(0, option.price.currency) : option.price,
+        };
+    });
 });
 
 function dismissWarnings() {
@@ -136,7 +79,7 @@ async function proceedToCheckout() {
 </script>
 
 <template>
-    <Head title="Your Shopping Bag" />
+    <SeoHead title="Your Shopping Bag" noindex />
 
     <Container class="flex flex-col gap-8 py-8 lg:gap-12 lg:py-12">
         <PageHeader eyebrow="Your bag" title="Shopping bag" />
@@ -152,19 +95,17 @@ async function proceedToCheckout() {
                 <CartItemList
                     :items="cart.items.value"
                     :warnings="cart.syncWarnings.value"
-                    :free-shipping-progress="freeShippingProgress"
-                    :qualifies-for-free-shipping="qualifiesForFreeShipping"
-                    :amount-until-free-shipping="amountUntilFreeShipping"
+                    :free-shipping-threshold="freeShippingThreshold"
                     @dismiss-warnings="dismissWarnings"
                     @update-quantity="cart.updateQuantity"
                     @remove-item="cart.removeItem"
-                    @save-for-later="cart.saveForLater"
+                    @save-for-later="saved.saveForLater"
                 />
 
                 <SavedForLaterList
-                    :items="cart.savedItems.value"
-                    @move-to-cart="cart.moveToCart"
-                    @remove-item="cart.removeSavedItem"
+                    :items="saved.savedItems.value"
+                    @move-to-cart="saved.moveToCart"
+                    @remove-item="saved.removeSavedItem"
                 />
             </section>
 
@@ -175,8 +116,8 @@ async function proceedToCheckout() {
                 <CartSummaryCard
                     :item-count="cart.count.value"
                     :subtotal="cart.subtotal.value"
-                    :discount-amount="cart.discountAmount.value"
-                    :total-after-discount="cart.totalAfterDiscount.value"
+                    :discount="cart.discount.value"
+                    :total="cart.total.value"
                     :applied-promotion="appliedPromotion"
                     :qualifies-for-free-shipping="qualifiesForFreeShipping"
                     :delivery-options="computedDeliveryOptions"
@@ -189,12 +130,6 @@ async function proceedToCheckout() {
                 <CartPromotionCard
                     :applied-promotion="appliedPromotion"
                     :available-promotions="availablePromotions"
-                    :is-applying="isApplyingPromo"
-                    :error="promoError"
-                    :success="promoSuccess"
-                    @apply-code="handleApplyPromoCode"
-                    @apply-offer="handleApplyPromoOffer"
-                    @remove="handleRemovePromo"
                 />
 
                 <ul
@@ -222,9 +157,9 @@ async function proceedToCheckout() {
         <div v-else class="flex flex-col gap-12">
             <CartEmptyState />
             <SavedForLaterList
-                :items="cart.savedItems.value"
-                @move-to-cart="cart.moveToCart"
-                @remove-item="cart.removeSavedItem"
+                :items="saved.savedItems.value"
+                @move-to-cart="saved.moveToCart"
+                @remove-item="saved.removeSavedItem"
             />
         </div>
     </Container>

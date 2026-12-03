@@ -1,15 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Orders\Schemas;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Order;
+use App\Payments\Stripe\StripeGateway;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -18,8 +23,7 @@ class OrderForm
 {
     public static function configure(Schema $schema): Schema
     {
-        $isTest = str_starts_with((string) config('services.stripe.secret'), 'sk_test_') || app()->environment('local', 'testing');
-        $stripeBase = $isTest ? 'https://dashboard.stripe.com/test/' : 'https://dashboard.stripe.com/';
+        $stripeBase = StripeGateway::dashboardUrl();
 
         return $schema
             ->columns(3)
@@ -34,14 +38,17 @@ class OrderForm
                                         TextInput::make('number')
                                             ->label('Order Number')
                                             ->disabled(),
+                                        // Read-only: statuses change through the header actions, which
+                                        // check the move is allowed and record it in the history.
                                         Select::make('status')
                                             ->label('Order Status')
                                             ->options(OrderStatus::class)
-                                            ->required(),
+                                            ->disabled()
+                                            ->helperText('Change it with the actions at the top of the page.'),
                                         Select::make('payment_status')
                                             ->label('Payment Status')
                                             ->options(PaymentStatus::class)
-                                            ->required(),
+                                            ->disabled(),
                                         TextInput::make('currency')
                                             ->label('Currency')
                                             ->disabled(),
@@ -76,9 +83,8 @@ class OrderForm
                             ->schema([
                                 Grid::make(2)
                                     ->schema([
-                                        TextInput::make('paymentOption.name')
+                                        TextEntry::make('paymentOption.name')
                                             ->label('Payment Method')
-                                            ->disabled()
                                             ->placeholder('—'),
                                         TextInput::make('payment_flow_stage')
                                             ->label('Payment Lifecycle Flow')
@@ -89,9 +95,9 @@ class OrderForm
                                                     return '—';
                                                 }
 
-                                                $driver = $record->paymentOption->driver ?? 'stripe';
-                                                if ($driver !== 'stripe') {
-                                                    return strtoupper($driver).' - '.$record->payment_status->label();
+                                                $driver = $record->paymentDriver();
+                                                if ($driver->isOffline()) {
+                                                    return $driver->getLabel().' - '.$record->payment_status->getLabel();
                                                 }
 
                                                 if ($record->payment_status === PaymentStatus::Paid) {
@@ -102,7 +108,7 @@ class OrderForm
                                                     return 'Awaiting Payment';
                                                 }
 
-                                                return $record->payment_status->label();
+                                                return $record->payment_status->getLabel();
                                             }),
                                         TextInput::make('stripe_session_id')
                                             ->label('Stripe Checkout Session ID')
@@ -134,28 +140,27 @@ class OrderForm
                             ]),
 
                         Section::make('Amounts')
+                            ->description(fn (?Order $record): string => $record?->invoice_number ? "Invoice {$record->invoice_number}" : 'No invoice yet: issued once the order is paid.')
                             ->schema([
                                 Grid::make(5)
                                     ->schema([
-                                        TextInput::make('subtotal')
+                                        MoneyInput::make('subtotal_cents')
                                             ->label('Subtotal')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('delivery_amount')
+                                        MoneyInput::make('shipping_cents')
                                             ->label('Delivery')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('discount_amount')
+                                        MoneyInput::make('discount_cents')
                                             ->label('Discount')
-                                            ->prefix('€')
                                             ->disabled(),
-                                        TextInput::make('tax_amount')
-                                            ->label('Tax')
-                                            ->prefix('€')
+                                        MoneyInput::make('tax_cents')
+                                            ->label('VAT included')
+                                            ->helperText(fn (?Order $record): ?string => $record
+                                                ? $record->formattedTaxRate().' for '.($record->shipping_country ?? '—').', of which delivery '.$record->shipping_tax->format()
+                                                : null)
                                             ->disabled(),
-                                        TextInput::make('total')
+                                        MoneyInput::make('total_cents')
                                             ->label('Total')
-                                            ->prefix('€')
                                             ->disabled()
                                             ->extraAttributes(['class' => 'font-bold']),
                                     ]),
@@ -189,9 +194,8 @@ class OrderForm
 
                         Section::make('Delivery')
                             ->schema([
-                                TextInput::make('deliveryOption.name')
+                                TextEntry::make('deliveryOption.name')
                                     ->label('Delivery Method')
-                                    ->disabled()
                                     ->placeholder('—'),
                             ]),
                     ]),

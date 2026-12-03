@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Products\RelationManagers;
 
+use App\Filament\Forms\MoneyInput;
 use App\Models\ProductVariant;
-use App\Services\StorageImageService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -35,7 +37,7 @@ class VariantsRelationManager extends RelationManager
 
     protected static ?string $title = 'Product Variants (Shades, Volumes, Scents)';
 
-    public const VARIANT_TYPES = [
+    public const array VARIANT_TYPES = [
         'color' => 'Color / Shade',
         'size' => 'Volume / Size',
         'scent' => 'Fragrance / Scent',
@@ -66,20 +68,15 @@ class VariantsRelationManager extends RelationManager
                         TextInput::make('sku')
                             ->label('Variant SKU')
                             ->unique(ProductVariant::class, 'sku', ignoreRecord: true)
-                            ->nullable(),
+                            ->required(),
                         TextInput::make('barcode')
                             ->label('Variant Barcode / GTIN')
                             ->nullable(),
-                        TextInput::make('price')
+                        MoneyInput::make('price_cents')
                             ->label('Price')
-                            ->numeric()
-                            ->prefix('€')
-                            ->required()
-                            ->minValue(0),
-                        TextInput::make('compare_at_price')
+                            ->required(),
+                        MoneyInput::make('compare_at_price_cents')
                             ->label('Compare at Price')
-                            ->numeric()
-                            ->prefix('€')
                             ->nullable(),
                         TextInput::make('stock_quantity')
                             ->label('Stock Quantity')
@@ -127,7 +124,7 @@ class VariantsRelationManager extends RelationManager
                     ->label('Image')
                     ->square()
                     ->imageSize(40)
-                    ->getStateUsing(fn (ProductVariant $record): ?string => $record->image ? app(StorageImageService::class)->getImage($record->image) : null),
+                    ->defaultImageUrl(null),
                 ColorColumn::make('color_hex')
                     ->label('Swatch')
                     ->copyable(),
@@ -149,9 +146,9 @@ class VariantsRelationManager extends RelationManager
                     ->label('SKU')
                     ->searchable()
                     ->placeholder('—'),
-                TextColumn::make('price')
+                TextColumn::make('price_cents')
                     ->label('Price')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->sortable(),
                 TextColumn::make('stock_quantity')
                     ->label('Stock')

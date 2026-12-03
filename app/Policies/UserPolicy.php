@@ -1,18 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
 
 class UserPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any customers.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_user') && $user->hasCategoryAccess('customers');
+        return $this->allowsAdmin($user, 'view_any_user', 'customers');
     }
 
     /**
@@ -24,7 +29,7 @@ class UserPolicy
             return $user->id === $model->id;
         }
 
-        return $user->can('view_user') && $user->hasCategoryAccess('customers');
+        return $this->allowsAdmin($user, 'view_user', 'customers');
     }
 
     /**
@@ -32,7 +37,7 @@ class UserPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_user') && $user->hasCategoryAccess('customers');
+        return $this->allowsAdmin($user, 'create_user', 'customers');
     }
 
     /**
@@ -44,7 +49,7 @@ class UserPolicy
             return $user->id === $model->id;
         }
 
-        return $user->can('update_user') && $user->hasCategoryAccess('customers');
+        return $this->allowsAdmin($user, 'update_user', 'customers');
     }
 
     /**
@@ -52,6 +57,6 @@ class UserPolicy
      */
     public function delete(User|AdminUser $user, User $model): bool
     {
-        return $user->can('delete_user') && $user->hasCategoryAccess('customers');
+        return $this->allowsAdmin($user, 'delete_user', 'customers');
     }
 }

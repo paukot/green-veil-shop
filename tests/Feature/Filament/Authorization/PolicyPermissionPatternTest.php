@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\AdminRole;
 use App\Models\AdminUser;
 use App\Models\User;
@@ -14,7 +16,7 @@ use App\Policies\PromotionPolicy;
 use App\Policies\StripeEventPolicy;
 use App\Policies\UserPolicy;
 
-describe('Policy Permission Pattern (user->can && user->hasCategoryAccess)', function () {
+describe('Policy Permission Pattern (admin ability and category)', function () {
     beforeEach(function () {
         $this->superRole = AdminRole::firstOrCreate(
             ['slug' => 'admin'],
@@ -44,7 +46,6 @@ describe('Policy Permission Pattern (user->can && user->hasCategoryAccess)', fun
         $productPolicy = new ProductPolicy;
         $userPolicy = new UserPolicy;
 
-        expect($storefrontUser->hasCategoryAccess('orders'))->toBeFalse();
         expect($orderPolicy->viewAny($storefrontUser))->toBeFalse();
         expect($productPolicy->viewAny($storefrontUser))->toBeFalse();
         expect($userPolicy->viewAny($storefrontUser))->toBeFalse();

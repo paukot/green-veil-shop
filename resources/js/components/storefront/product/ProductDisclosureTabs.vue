@@ -52,7 +52,10 @@ async function onTabKeydown(event: KeyboardEvent, index: number) {
 
     event.preventDefault();
     const nextIndex = (index + delta + tabs.value.length) % tabs.value.length;
-    activeTab.value = tabs.value[nextIndex].key;
+    const nextTab = tabs.value[nextIndex];
+    if (!nextTab) return;
+
+    activeTab.value = nextTab.key;
     await nextTick();
     tabRefs.value[nextIndex]?.focus();
 }
@@ -106,12 +109,8 @@ const specifications = computed(() => {
             value: product.pao_months ? `${product.pao_months} months` : null,
         },
         { label: 'Country of origin', value: manufacturedCountryName.value },
-        { label: 'Barcode', value: product.barcode, mono: true },
-        {
-            label: 'SKU',
-            value: props.selectedVariant?.sku || product.sku,
-            mono: true,
-        },
+        { label: 'Barcode', value: props.selectedVariant?.barcode, mono: true },
+        { label: 'SKU', value: props.selectedVariant?.sku, mono: true },
         ...Object.entries(product.custom_characteristics ?? {}).map(
             ([label, value]) => ({
                 label,

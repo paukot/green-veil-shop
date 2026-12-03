@@ -1,13 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Models\Order;
-use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Promotion;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
-class ReleaseOrderReservations
+final class ReleaseOrderReservations
 {
     /**
      * Return an order's reserved stock and promotion usage exactly once.
@@ -21,8 +24,7 @@ class ReleaseOrderReservations
     public function execute(Order $order): bool
     {
         return DB::transaction(function () use ($order): bool {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             if (! $lockedOrder || $lockedOrder->reservations_released_at !== null) {
                 return false;
@@ -45,27 +47,28 @@ class ReleaseOrderReservations
 
     private function restock(Order $order): void
     {
-        /** @var array<int, int> $quantitiesByProduct */
-        $quantitiesByProduct = $order->items()
-            ->whereNotNull('product_id')
-            ->get(['product_id', 'quantity'])
-            ->groupBy('product_id')
-            ->map(fn ($items): int => (int) $items->sum('quantity'))
+        /** @var array<int, int> $quantitiesByVariant */
+        $quantitiesByVariant = $order->items()
+            ->whereNotNull('product_variant_id')
+            ->get(['product_variant_id', 'quantity'])
+            ->groupBy('product_variant_id')
+            ->map(fn (Collection $items): int => (int) $items->sum('quantity'))
             ->all();
 
-        if ($quantitiesByProduct === []) {
+        if ($quantitiesByVariant === []) {
             return;
         }
 
-        $products = Product::query()
-            ->whereKey(array_keys($quantitiesByProduct))
+        // Same ID order as PlaceOrder, so a release and a checkout never deadlock.
+        $variants = ProductVariant::withTrashed()
+            ->whereKey(array_keys($quantitiesByVariant))
             ->where('track_inventory', true)
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
-        foreach ($products as $product) {
-            $product->increment('stock_quantity', $quantitiesByProduct[$product->id]);
+        foreach ($variants as $variant) {
+            $variant->increment('stock_quantity', $quantitiesByVariant[$variant->id]);
         }
     }
 }

@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Models\User;
 
-class CheckoutData
+final class CheckoutData
 {
     /**
      * @param  array<string, string|null>  $shippingAddress

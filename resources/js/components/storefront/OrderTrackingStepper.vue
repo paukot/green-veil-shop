@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import Badge from '@/components/ui/Badge.vue';
 import { computed } from 'vue';
 import { CheckIcon } from '@lucide/vue';
+import Badge from '@/components/ui/Badge.vue';
+import { formatDate } from '@/lib/utils';
+import type { OrderTimelineEntry } from '@/types/storefront';
 
 const props = defineProps<{
-    status: string; // 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
-    paymentStatus: string; // 'unpaid' | 'paid' | 'failed' | 'refunded' | 'partially_refunded'
-    placedAt?: string | null;
-    paidAt?: string | null;
+    status: string;
+    paymentStatus: string;
+    /** The order's recorded history, oldest first. Steps are ticked from it, not guessed. */
+    timeline: OrderTimelineEntry[];
 }>();
 
 type Step = {
@@ -18,61 +20,66 @@ type Step = {
     isCurrent: boolean;
 };
 
+const CAPTURED = ['paid', 'partially_refunded', 'refunded'];
+const PREPARING = ['processing', 'shipped', 'delivered'];
+
+/** When the order first matched the condition, or null if it never did. */
+function reachedAt(matches: (entry: OrderTimelineEntry) => boolean) {
+    return props.timeline.find(matches)?.occurred_at ?? null;
+}
+
 const isCancelled = computed(() => props.status === 'cancelled');
+const isRefunded = computed(() => props.status === 'refunded');
+const moneyWasReturned = computed(() =>
+    ['refunded', 'partially_refunded'].includes(props.paymentStatus),
+);
 
 const steps = computed<Step[]>(() => {
-    if (isCancelled.value) return [];
+    const paidAt = reachedAt((e) => CAPTURED.includes(e.payment_status));
+    const preparingAt = reachedAt((e) => PREPARING.includes(e.status));
+    const shippedAt = reachedAt((e) =>
+        ['shipped', 'delivered'].includes(e.status),
+    );
+    const deliveredAt = reachedAt((e) => e.status === 'delivered');
 
-    const isPaid =
-        props.paymentStatus === 'paid' ||
-        props.paymentStatus === 'partially_refunded';
+    // Cash on delivery is confirmed without payment, so preparing also completes this step.
+    const confirmedAt = paidAt ?? preparingAt;
 
-    const isProcessing =
-        props.status === 'processing' ||
-        props.status === 'shipped' ||
-        props.status === 'delivered';
+    const reached = [
+        true,
+        confirmedAt !== null,
+        preparingAt !== null,
+        shippedAt !== null,
+        deliveredAt !== null,
+    ];
+    const currentIndex = reached.lastIndexOf(true) + 1;
 
-    const isShipped =
-        props.status === 'shipped' || props.status === 'delivered';
-
-    const isDelivered = props.status === 'delivered';
-
-    return [
+    const definitions: Omit<Step, 'isCompleted' | 'isCurrent'>[] = [
         {
             id: 'placed',
-            title: 'Order Placed',
-            date: props.placedAt,
-            isCompleted: true,
-            isCurrent: false,
+            title: 'Order placed',
+            date: props.timeline[0]?.occurred_at,
         },
         {
-            id: 'paid',
-            title: isPaid ? 'Payment Confirmed' : 'Pending payment',
-            date: props.paidAt,
-            isCompleted: isPaid,
-            isCurrent: !isPaid,
+            id: 'confirmed',
+            title: paidAt
+                ? 'Payment confirmed'
+                : confirmedAt
+                  ? 'Order confirmed'
+                  : 'Awaiting payment',
+            date: confirmedAt,
         },
-        {
-            id: 'processing',
-            title: 'Handcrafted & Packed',
-            isCompleted: isProcessing,
-            isCurrent:
-                isPaid &&
-                (props.status === 'pending' || props.status === 'processing'),
-        },
-        {
-            id: 'shipped',
-            title: 'Dispatched',
-            isCompleted: isShipped,
-            isCurrent: props.status === 'shipped',
-        },
-        {
-            id: 'delivered',
-            title: 'Delivered',
-            isCompleted: isDelivered,
-            isCurrent: props.status === 'delivered',
-        },
+        { id: 'preparing', title: 'Being prepared', date: preparingAt },
+        { id: 'shipped', title: 'Dispatched', date: shippedAt },
+        { id: 'delivered', title: 'Delivered', date: deliveredAt },
     ];
+
+    return definitions.map((step, index) => ({
+        ...step,
+        isCompleted: reached[index] ?? false,
+        isCurrent:
+            index === currentIndex && !isCancelled.value && !isRefunded.value,
+    }));
 });
 </script>
 
@@ -83,19 +90,30 @@ const steps = computed<Step[]>(() => {
     >
         <div class="flex items-center justify-between gap-4">
             <h3 class="font-serif text-xl text-ink">Order progress</h3>
-            <Badge v-if="isCancelled" tone="danger"> Cancelled </Badge>
+            <Badge v-if="isCancelled" tone="danger">Cancelled</Badge>
+            <Badge v-else-if="isRefunded" tone="neutral">Refunded</Badge>
         </div>
 
         <p
             v-if="isCancelled"
             class="rounded-lg bg-danger-50 p-4 text-sm text-danger-700"
         >
-            This order was cancelled and won't be dispatched. If a payment was
-            taken, a full refund has been issued to the original payment method.
+            This order was cancelled and won't be dispatched.
+            <template v-if="moneyWasReturned">
+                The payment has been refunded to the original payment method.
+            </template>
+            <template v-else>Nothing was charged.</template>
+        </p>
+
+        <p
+            v-else-if="isRefunded"
+            class="rounded-lg bg-surface-sunken p-4 text-sm text-ink-muted"
+        >
+            This order was refunded in full to the original payment method.
         </p>
 
         <ol
-            v-else
+            v-if="!isCancelled"
             aria-label="Order steps"
             class="grid grid-cols-1 gap-6 sm:grid-cols-5 sm:gap-2"
         >
@@ -109,7 +127,9 @@ const steps = computed<Step[]>(() => {
                     v-if="idx < steps.length - 1"
                     :class="[
                         'absolute top-4 left-1/2 hidden h-px w-full sm:block',
-                        step.isCompleted ? 'bg-rose-700' : 'bg-border-strong',
+                        steps[idx + 1]?.isCompleted
+                            ? 'bg-rose-700'
+                            : 'bg-border-strong',
                     ]"
                     aria-hidden="true"
                 />
@@ -140,12 +160,17 @@ const steps = computed<Step[]>(() => {
                         ]"
                     >
                         {{ step.title }}
+                        <span v-if="!step.isCompleted" class="sr-only">
+                            (not yet)
+                        </span>
                     </p>
                     <p
-                        v-if="step.date"
+                        v-if="step.date && step.isCompleted"
                         class="text-xs text-rose-700 tabular-nums"
                     >
-                        {{ step.date }}
+                        <time :datetime="step.date">{{
+                            formatDate(step.date)
+                        }}</time>
                     </p>
                 </div>
             </li>

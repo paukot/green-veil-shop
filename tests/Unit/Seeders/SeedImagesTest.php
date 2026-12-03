@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Database\Seeders\Support\SeedImages;
 
 test('gallery offsets never repeat the main image of the same product', function () {

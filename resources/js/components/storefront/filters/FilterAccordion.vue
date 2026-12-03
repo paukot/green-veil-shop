@@ -5,8 +5,6 @@ import { cn } from '@/lib/utils';
 
 defineProps<{
     title: string;
-    /** Stable key exposed as `` for tests (e.g. `brands`). */
-    filterKey?: string;
     /** Number of active selections, shown beside the title. */
     count?: number;
 }>();

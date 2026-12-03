@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Widgets\InventoryAlertsTable;
 use App\Filament\Widgets\LatestOrdersTable;
 use App\Filament\Widgets\OrdersStatsOverview;
@@ -114,3 +116,44 @@ describe('Category-Level Role-Based Access Control', function () {
         expect(InventoryAlertsTable::canView())->toBeFalse();
     });
 });
+
+it('lets a role with only System access manage staff accounts, not customers', function () {
+    $systemAdmin = AdminUser::factory()
+        ->withRole(AdminRole::factory()->withCategories(['system'])->create())
+        ->create();
+
+    $this->actingAs($systemAdmin, 'admin');
+
+    $this->get('/admin/admin-users')->assertOk();
+    $this->get('/admin/users')->assertForbidden();
+});
+
+it('opens each admin list only for roles with access to its area', function (string $path, string $area) {
+    $roleFor = fn (string $category): AdminUser => AdminUser::factory()
+        ->withRole(AdminRole::factory()->withCategories([$category])->create())
+        ->create();
+    // Any area other than the resource's own; settings and marketing never share a resource.
+    $otherArea = $area === 'settings' ? 'marketing' : 'settings';
+
+    $this->actingAs($roleFor($area), 'admin')->get($path)->assertOk();
+
+    auth('admin')->logout();
+
+    $this->actingAs($roleFor($otherArea), 'admin')->get($path)->assertForbidden();
+})->with([
+    'orders' => ['/admin/orders', 'orders'],
+    'products' => ['/admin/products', 'shop'],
+    'categories' => ['/admin/categories', 'shop'],
+    'brands' => ['/admin/brands', 'shop'],
+    'promotions' => ['/admin/promotions', 'shop'],
+    'reviews' => ['/admin/reviews', 'shop'],
+    'customers' => ['/admin/users', 'customers'],
+    'payments' => ['/admin/payments', 'finance'],
+    'slider' => ['/admin/slider-items', 'marketing'],
+    'delivery options' => ['/admin/delivery-options', 'settings'],
+    'payment options' => ['/admin/payment-options', 'settings'],
+    'countries' => ['/admin/countries', 'settings'],
+    'staff accounts' => ['/admin/admin-users', 'system'],
+    'staff roles' => ['/admin/admin-roles', 'system'],
+    'Stripe events' => ['/admin/stripe-events', 'system'],
+]);

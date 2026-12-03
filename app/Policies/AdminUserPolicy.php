@@ -1,18 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\AdminUser;
 use App\Models\User;
+use App\Policies\Concerns\ChecksAdminPermissions;
+use Illuminate\Database\Eloquent\Builder;
 
 class AdminUserPolicy
 {
+    use ChecksAdminPermissions;
+
     /**
      * Determine whether the user can view any admin users.
      */
     public function viewAny(User|AdminUser $user): bool
     {
-        return $user->can('view_any_admin_user') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'view_any_admin_user', 'system');
     }
 
     /**
@@ -20,7 +26,7 @@ class AdminUserPolicy
      */
     public function view(User|AdminUser $user, AdminUser $adminUser): bool
     {
-        return $user->can('view_admin_user') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'view_admin_user', 'system');
     }
 
     /**
@@ -28,7 +34,7 @@ class AdminUserPolicy
      */
     public function create(User|AdminUser $user): bool
     {
-        return $user->can('create_admin_user') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'create_admin_user', 'system');
     }
 
     /**
@@ -36,7 +42,7 @@ class AdminUserPolicy
      */
     public function update(User|AdminUser $user, AdminUser $adminUser): bool
     {
-        return $user->can('update_admin_user') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'update_admin_user', 'system');
     }
 
     /**
@@ -52,7 +58,7 @@ class AdminUserPolicy
         if ($adminUser->isSuperAdmin()) {
             $count = AdminUser::query()
                 ->where('is_active', true)
-                ->whereHas('adminRole', fn ($q) => $q->where('slug', 'admin'))
+                ->whereHas('adminRole', fn (Builder $q) => $q->where('slug', 'admin'))
                 ->count();
 
             if ($count <= 1) {
@@ -60,6 +66,6 @@ class AdminUserPolicy
             }
         }
 
-        return $user->can('delete_admin_user') && $user->hasCategoryAccess('system');
+        return $this->allowsAdmin($user, 'delete_admin_user', 'system');
     }
 }

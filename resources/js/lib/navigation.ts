@@ -21,9 +21,10 @@ export function getNavigationLayout(
     cat: CategoryNavigationItem,
 ): NavigationLayout {
     const children = cat.children ?? [];
+    // The last tier has no minimum, so it always matches; it is also the typed fallback.
     const tier =
         LAYOUT_TIERS.find((t) => children.length >= t.minCount) ??
-        LAYOUT_TIERS[LAYOUT_TIERS.length - 1];
+        LAYOUT_TIERS[3];
     const itemsPerCol = Math.max(
         1,
         Math.ceil(children.length / tier.columnCount),

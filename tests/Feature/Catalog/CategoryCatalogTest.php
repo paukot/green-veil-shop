@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Claim;
@@ -83,16 +85,15 @@ describe('Category Catalog', function () {
         );
     });
 
-    it('passes category-scoped facets and price range to Category view', function () {
+    it('loads category-scoped facets after the first paint', function () {
         $category = Category::factory()->create(['slug' => 'serums', 'name' => 'Botanical Serums']);
         $otherCategory = Category::factory()->create(['slug' => 'creams', 'name' => 'Day Creams']);
 
         $brandA = Brand::factory()->create(['name' => 'Apothecary Lab', 'slug' => 'apothecary-lab']);
         $brandB = Brand::factory()->create(['name' => 'Nordic Flora', 'slug' => 'nordic-flora']);
 
-        Product::factory()->withCategory($category)->create([
+        Product::factory()->withCategory($category)->withDefaultVariant(['price_cents' => 2850])->create([
             'brand_id' => $brandA->id,
-            'price' => 28.50,
             'classification' => 'dermocosmetic',
             'formula_type' => 'serum',
             'spf' => 'SPF 30',
@@ -100,25 +101,20 @@ describe('Category Catalog', function () {
             'is_active' => true,
         ]);
 
-        Product::factory()->withCategory($otherCategory)->create([
-            'brand_id' => $brandB->id,
-            'price' => 95.00,
-            'classification' => 'luxury',
-            'is_active' => true,
-        ]);
+        Product::factory()->withCategory($otherCategory)->withDefaultVariant(['price_cents' => 9500])->create(['brand_id' => $brandB->id, 'classification' => 'luxury', 'is_active' => true]);
 
         $response = $this->get(route('categories.show', $category->slug));
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Catalog/Category')
-            ->has('facets')
-            ->has('facets.brands', 1)
-            ->where('facets.brands.0.slug', 'apothecary-lab')
-            ->where('facets.brands.0.products_count', 1)
-            ->where('priceRange.min', 28.5)
-            ->where('priceRange.max', 28.5)
             ->has('filters')
+            ->missing('facets')
+            ->loadDeferredProps('sidebar', fn (Assert $reload) => $reload
+                ->has('facets.brands', 1)
+                ->where('facets.brands.0.slug', 'apothecary-lab')
+                ->where('facets.brands.0.products_count', 1)
+            )
         );
     });
 

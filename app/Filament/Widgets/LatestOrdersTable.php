@@ -1,9 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -16,7 +17,7 @@ class LatestOrdersTable extends BaseWidget
 
     public static function canView(): bool
     {
-        return filament()->auth()->user()?->hasCategoryAccess('orders') ?? false;
+        return AdminUser::current()?->hasCategoryAccess('orders') ?? false;
     }
 
     protected int|string|array $columnSpan = [
@@ -44,15 +45,13 @@ class LatestOrdersTable extends BaseWidget
                     ->searchable(),
                 TextColumn::make('status')
                     ->label('Order Status')
-                    ->badge()
-                    ->color(fn (OrderStatus $state): string => $state->color()),
+                    ->badge(),
                 TextColumn::make('payment_status')
                     ->label('Payment')
-                    ->badge()
-                    ->color(fn (PaymentStatus $state): string => $state->color()),
-                TextColumn::make('total')
+                    ->badge(),
+                TextColumn::make('total_cents')
                     ->label('Total')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
                 TextColumn::make('deliveryOption.code')
                     ->label('Delivery')

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use App\Models\DeliveryOption;
@@ -17,7 +19,7 @@ class SimpleDeliveryOptionResource extends JsonResource
         return [
             'code' => $this->code,
             'name' => $this->name,
-            'estimated_delivery_label' => $this->estimatedDeliveryLabel(),
+            'delivery_label' => $this->estimatedDeliveryLabel(),
         ];
     }
 }

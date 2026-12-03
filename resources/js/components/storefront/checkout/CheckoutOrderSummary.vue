@@ -5,32 +5,15 @@ import PromotionsPanel from '@/components/storefront/checkout/PromotionsPanel.vu
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
-    CartSummary,
+    CartItemData,
+    CartSummaryData,
+    Money,
     PaymentOptionItem,
 } from '@/types/storefront';
-
-export type CheckoutOrderItem = {
-    id: number | string;
-    product_id: number;
-    quantity: number;
-    subtotal: number;
-    product: {
-        id: number;
-        name: string;
-        slug: string;
-        sku?: string | null;
-        price: number;
-        main_image?: string | null;
-    };
-};
 
 const props = withDefaults(
     defineProps<{
@@ -38,21 +21,23 @@ const props = withDefaults(
         idPrefix?: string;
         /** Appended to root/total/submit testids, e.g. `-mobile` or `-desktop`. */
         testIdSuffix?: string;
-        items: CheckoutOrderItem[];
-        summary: CartSummary;
+        items: CartItemData[];
+        summary: CartSummaryData;
         appliedPromotion?: AppliedPromotionData | null;
         availablePromotions?: AvailablePromotionData[];
         selectedDelivery?: { name: string } | null;
         selectedPayment?: PaymentOptionItem | null;
-        deliveryCost: number;
-        discountAmount: number;
-        calculatedTotal: number;
+        deliveryCost: Money | null;
+        discount: Money;
+        calculatedTotal: Money;
+        /** VAT in the total for the chosen destination. */
+        tax?: Money | null;
+        taxRateBps?: number | null;
         processing: boolean;
-        isApplyingPromo?: boolean;
-        promoError?: string | null;
-        promoSuccess?: string | null;
         /** The mobile summary sits above the form, so it has no submit button of its own. */
         showSubmit?: boolean;
+        /** The checkout form the submit button belongs to; the summary sits outside it. */
+        formId?: string;
         /** Render without the card chrome (used inside the mobile accordion). */
         bare?: boolean;
     }>(),
@@ -63,19 +48,12 @@ const props = withDefaults(
         availablePromotions: () => [],
         selectedDelivery: null,
         selectedPayment: null,
-        isApplyingPromo: false,
-        promoError: null,
-        promoSuccess: null,
+        tax: null,
+        taxRateBps: null,
         showSubmit: true,
         bare: false,
     },
 );
-
-const emit = defineEmits<{
-    (e: 'apply-promo', code: string): void;
-    (e: 'apply-offer', promoId: number): void;
-    (e: 'remove-promo'): void;
-}>();
 </script>
 
 <template>
@@ -99,7 +77,7 @@ const emit = defineEmits<{
         >
             <li
                 v-for="item in items"
-                :key="item.product_id"
+                :key="item.variant_id"
                 class="flex items-center gap-4"
             >
                 <div class="relative size-16 shrink-0">
@@ -107,8 +85,8 @@ const emit = defineEmits<{
                         class="size-full overflow-hidden rounded-lg bg-surface-sunken"
                     >
                         <img
-                            v-if="item.product.main_image"
-                            :src="resolveStorageUrl(item.product.main_image)"
+                            v-if="item.image"
+                            :src="resolveStorageUrl(item.image)"
                             alt=""
                             class="size-full object-cover"
                             @error="showPlaceholderOnError"
@@ -123,30 +101,35 @@ const emit = defineEmits<{
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <p class="truncate text-sm font-medium text-ink">
-                        {{ item.product.name }}
+                        {{ item.name }}
+                    </p>
+                    <p class="truncate text-xs text-ink-subtle">
+                        {{ item.variant_name }}
                     </p>
                     <p class="text-xs text-ink-subtle tabular-nums">
-                        {{ formatCurrency(item.product.price) }} each
+                        {{ item.price.formatted }} each
                     </p>
                 </div>
                 <p class="text-sm font-semibold text-ink tabular-nums">
-                    {{ formatCurrency(item.subtotal) }}
+                    {{ item.line_total.formatted }}
                 </p>
             </li>
         </ul>
 
         <div class="border-t border-border pt-6">
             <PriceBreakdown
-                :test-id-prefix="`checkout${testIdSuffix.replace(/^-/, '-')}`"
+                :test-id-prefix="`checkout${testIdSuffix}`"
                 :subtotal="summary.subtotal"
-                :discount-amount="discountAmount"
+                :discount="discount"
                 :promo-code="appliedPromotion?.code"
                 :shipping="deliveryCost"
                 :total="calculatedTotal"
+                :tax="tax"
+                :tax-rate-bps="taxRateBps"
                 :note="
                     selectedDelivery
                         ? `Delivery: ${selectedDelivery.name}`
-                        : 'Taxes included'
+                        : 'Prices include VAT'
                 "
             />
         </div>
@@ -156,18 +139,13 @@ const emit = defineEmits<{
                 :id-prefix="idPrefix"
                 :applied-promotion="appliedPromotion"
                 :available-promotions="availablePromotions"
-                :is-applying="isApplyingPromo"
-                :error="promoError"
-                :success="promoSuccess"
-                @apply-code="emit('apply-promo', $event)"
-                @apply-offer="emit('apply-offer', $event)"
-                @remove="emit('remove-promo')"
             />
         </div>
 
         <Button
             v-if="showSubmit"
             type="submit"
+            :form="formId"
             size="lg"
             block
             :loading="processing"

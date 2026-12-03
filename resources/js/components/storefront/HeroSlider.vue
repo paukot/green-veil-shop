@@ -21,7 +21,6 @@ const props = defineProps<{
 
 const {
     currentIndex,
-    isPaused,
     next: nextSlide,
     prev: prevSlide,
     goTo: goToSlide,
@@ -118,7 +117,7 @@ const counter = (index: number) => String(index + 1).padStart(2, '0');
                         v-if="current"
                         :key="current.id"
                         class="flex flex-col gap-6"
-                        aria-live="polite"
+                        :aria-live="isPausedByUser ? 'polite' : 'off'"
                     >
                         <p
                             class="text-xs font-semibold tracking-widest text-clay-600 uppercase"
@@ -228,7 +227,11 @@ const counter = (index: number) => String(index + 1).padStart(2, '0');
                     </div>
 
                     <IconButton
-                        :label="isPaused ? 'Play slideshow' : 'Pause slideshow'"
+                        :label="
+                            isPausedByUser
+                                ? 'Play slideshow'
+                                : 'Pause slideshow'
+                        "
                         size="sm"
                         @click="togglePlayback"
                     >

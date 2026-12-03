@@ -3,7 +3,12 @@
 # volumes and the shop's database and product images would appear to vanish.
 name: green-veil-cosmetic-shop
 
-x-app-image: &app-image green-veil-cosmetic-shop-app:latest
+# The app, worker and scheduler run one image. On the server, docker/remote-deploy.sh
+# sets APP_IMAGE (from .env, e.g. ghcr.io/<owner>/<repo>) and APP_TAG (the deployed
+# commit SHA) and pulls the image CI built and tested. Without APP_IMAGE, or with
+# `remote-deploy.sh deploy --build`, the image is built locally from the `build:`
+# section of the app service instead (fallback, and the default for local use).
+x-app-image: &app-image ${APP_IMAGE:-green-veil-cosmetic-shop-app}:${APP_TAG:-latest}
 
 x-app-environment: &app-environment
     APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
@@ -15,12 +20,12 @@ x-app-environment: &app-environment
     DB_PORT: ${DB_PORT:-3306}
     DB_DATABASE: ${DB_DATABASE:-green_veil_cosmetic_shop}
     DB_USERNAME: ${DB_USERNAME:-green_veil}
-    DB_PASSWORD: ${DB_PASSWORD:-secret}
+    DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
 
     REDIS_CLIENT: ${REDIS_CLIENT:-phpredis}
     REDIS_HOST: ${REDIS_HOST:-redis}
     REDIS_PORT: ${REDIS_PORT:-6379}
-    REDIS_PASSWORD: ${REDIS_PASSWORD:-null}
+    REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
 
     # --- Plain HTTP on 8080: TLS is terminated by the `proxy` service ---
     CADDY_AUTO_HTTPS: 'off'
@@ -28,7 +33,22 @@ x-app-environment: &app-environment
 
     # --- PHP ---
     PHP_OPCACHE_ENABLE: '1'
+    # The code in the image never changes while a container runs: skip the stat() per file.
+    PHP_OPCACHE_VALIDATE_TIMESTAMPS: '0'
     PHP_UPLOAD_MAX_FILE_SIZE: '100M'
+
+    # --- Logs go to the container's stderr, so `docker compose logs` shows them ---
+    LOG_CHANNEL: stack
+    LOG_STACK: stderr
+
+    # --- Application ---
+    APP_DEMO_MODE: ${APP_DEMO_MODE:-true}
+    # Pulse's Servers card names the machine by this, not by each container's random hostname.
+    PULSE_SERVER_NAME: ${PULSE_SERVER_NAME:-green-veil}
+    # Server-side rendering: the `ssr` service renders each first page load, so crawlers and
+    # slow devices get real HTML. If it is down, Inertia falls back to client-side rendering.
+    INERTIA_SSR_ENABLED: ${INERTIA_SSR_ENABLED:-true}
+    INERTIA_SSR_URL: http://ssr:13714
 
 services:
     app:
@@ -61,21 +81,8 @@ services:
                 condition: service_healthy
         networks:
             - app-network
-        healthcheck:
-            test:
-                [
-                    'CMD',
-                    'wget',
-                    '-q',
-                    '-O',
-                    '/dev/null',
-                    'http://127.0.0.1:8080/up',
-                ]
-            interval: 10s
-            timeout: 5s
-            retries: 6
-            # Migrations run before the server starts; give them time on a cold start.
-            start_period: 60s
+        # Health check: the image's HEALTHCHECK on /up (see Dockerfile). Migrations run
+        # before the server starts, so its 60s start period covers a cold start.
         logging:
             driver: json-file
             options:
@@ -107,15 +114,22 @@ services:
                 condition: service_healthy
         networks:
             - app-network
+        # No web server here: replace the image's /up check with serversideup's process check.
         healthcheck:
-            disable: true
+            test: ['CMD', 'healthcheck-queue']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
         logging:
             driver: json-file
             options:
                 max-size: '10m'
                 max-file: '3'
 
-    # Laravel scheduler (routes/console.php: orders:sweep-stale every 15 minutes).
+    # Laravel scheduler (routes/console.php): stale-order sweep every 15 minutes, daily pruning,
+    # the nightly demo reset at DEMO_RESET_AT while APP_DEMO_MODE is on, and a Pulse server
+    # snapshot (`pulse:check --once`) every minute.
     scheduler:
         image: *app-image
         restart: unless-stopped
@@ -132,7 +146,37 @@ services:
         networks:
             - app-network
         healthcheck:
-            disable: true
+            test: ['CMD', 'healthcheck-schedule']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        logging:
+            driver: json-file
+            options:
+                max-size: '10m'
+                max-file: '3'
+
+    # Inertia SSR server (bootstrap/ssr/ssr.js, built into the image). Stateless: it receives
+    # a page object from the app and returns HTML, so it needs no volumes or database.
+    ssr:
+        image: *app-image
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            <<: *app-environment
+            AUTORUN_ENABLED: 'false'
+        command: ['node', '/var/www/html/bootstrap/ssr/ssr.js']
+        expose:
+            - '13714'
+        networks:
+            - app-network
+        healthcheck:
+            test: ['CMD', 'php', '/var/www/html/artisan', 'inertia:check-ssr']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
         logging:
             driver: json-file
             options:
@@ -181,10 +225,10 @@ services:
         restart: unless-stopped
         environment:
             MYSQL_DATABASE: ${DB_DATABASE:-green_veil_cosmetic_shop}
-            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_PASSWORD:-secret}}
+            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD in .env}}
             MYSQL_USER: ${DB_USERNAME:-green_veil}
             # Follows the app's DB_PASSWORD, so the two can never drift apart.
-            MYSQL_PASSWORD: ${MYSQL_PASSWORD:-${DB_PASSWORD:-secret}}
+            MYSQL_PASSWORD: ${MYSQL_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD in .env}}
         volumes:
             - mysql_data:/var/lib/mysql
         networks:
@@ -204,9 +248,21 @@ services:
             start_period: 30s
 
     redis:
-        image: redis:alpine
+        # Pinned to a minor. Not 7.x: the server has been running redis:alpine (8.x), and
+        # Redis 7 cannot load data files written by Redis 8 (RDB format 17), so a downgrade
+        # would crash on start. Upgrades are always safe; downgrades are not.
+        image: redis:8.12-alpine
         restart: unless-stopped
-        command: redis-server --appendonly yes
+        # The password comes from the environment, not the command line, so it never shows
+        # up in `docker inspect` Cmd or the host's process list. The image entrypoint still
+        # drops to the redis user. REDISCLI_AUTH lets the health check's redis-cli log in.
+        command:
+            - sh
+            - -c
+            - exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+        environment:
+            REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+            REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
         volumes:
             - redis_data:/data
         networks:

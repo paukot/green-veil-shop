@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\AdminRole;
@@ -53,6 +55,17 @@ class AdminUserFactory extends Factory
                     'is_system' => true,
                 ]
             )->id,
+        ]);
+    }
+
+    /**
+     * The public demo account: read-only apart from fulfilling orders.
+     */
+    public function demo(): static
+    {
+        return $this->state(fn () => [
+            'admin_role_id' => (AdminRole::query()->firstWhere('slug', AdminRole::DEMO_SLUG)
+                ?? AdminRole::factory()->demo()->create())->id,
         ]);
     }
 

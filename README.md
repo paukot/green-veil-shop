@@ -1,136 +1,147 @@
 # Green Veil
 
-Green Veil is an e-commerce shop: browse a product catalogue, filter it every which way, fill a bag, apply promo codes and pay with Stripe. Behind it sits a Filament admin for running the store, managing orders, refunds and stock, and the whole thing ships as one Laravel app.
+A cosmetics shop that works like a real one. Shoppers can browse and filter the catalogue, pick a shade, pay through Stripe Checkout, get an invoice PDF and review what they bought. Staff run the shop from a Filament admin panel with roles, refunds, review moderation and live metrics.
 
-The application will process everything as it should, however seeding will prepare database ready for demo purposes.
+[![CI/CD](https://github.com/paukot/green-veil-shop/actions/workflows/ci-cd.yml/badge.svg?branch=master)](https://github.com/paukot/green-veil-shop/actions/workflows/ci-cd.yml)
+![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4?logo=php&logoColor=white)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![PHPStan level 8](https://img.shields.io/badge/PHPStan-level%208-2a5ea7)
+![Type coverage 100%](https://img.shields.io/badge/type%20coverage-100%25-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Stack:** Laravel 13 · PHP 8.5 · Vue 3 + TypeScript · Inertia.js v3 · Tailwind CSS v4 · Filament 5 · Stripe · MySQL 8.4 · Redis · FrankenPHP · Docker · Pest
+**Live demo:** [greenveil.paulinakot.dev](https://greenveil.paulinakot.dev/)
 
----
+| Storefront                                         | Product page                                   |
+| -------------------------------------------------- | ---------------------------------------------- |
+| ![Storefront home page](docs/screenshots/home.png) | ![Product page](docs/screenshots/product.png)  |
+| **Checkout**                                       | **Admin panel (Filament)**                     |
+| ![Checkout](docs/screenshots/checkout.png)         | ![Admin dashboard](docs/screenshots/admin.png) |
+
+## Try it
+
+| What                           | Where                                                                    | Sign in                                         |
+| ------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| Storefront                     | [greenveil.paulinakot.dev](https://greenveil.paulinakot.dev/)            | `customer@example.com` / `password`             |
+| Admin panel (read-mostly demo) | [greenveil.paulinakot.dev/admin](https://greenveil.paulinakot.dev/admin) | `demo@example.com` / `demo-admin`               |
+| Stripe Checkout (test mode)    | Any order paid by card                                                   | `4242 4242 4242 4242`, any future date, any CVC |
+
+- You don't need an account to check out. Place an order as a guest, then register in the same browser and the order moves into your new account.
+- The demo admin can see every area and move orders through fulfilment. It can't change the catalogue, settings, staff accounts or its own sign-in details.
+- **Everything resets every night at 03:30 UTC** to the seed data, so feel free to click every button.
+
+## What's inside
+
+**Storefront** (Inertia v3, Vue 3, TypeScript, Tailwind 4, server-side rendered)
+
+- Catalogue with faceted filters for skin type, hair type, ingredients, claims, brand and price. Live search, sorting and a "top rated" view.
+- Product variants (shades and sizes), each with its own price, SKU and stock.
+- Bag and wishlist for guests and signed-in shoppers. Both are kept in local storage and synced to the server.
+- Promo codes, free-shipping threshold, VAT shown at checkout by country.
+- Checkout with Stripe or offline payment (bank transfer, cash on delivery).
+- Account area: orders with a status timeline, invoice and credit-note PDFs, addresses, in-app notifications, reviews for products you bought.
+- SEO: canonical URLs, Open Graph, JSON-LD (`Product`, `AggregateRating`, `BreadcrumbList`), sitemap.
+
+**Admin panel** (Filament 5)
+
+- Products, variants, taxonomy, brands, promotions, home-page slider, delivery and payment options, countries with VAT rates.
+- Orders: fulfilment actions, refunds (full or partial, each with its own credit note) and the full history of status changes.
+- Review moderation queue, low-stock alerts, database notifications for new orders and payment problems.
+- Staff accounts with role-based permissions, and [Laravel Pulse](https://pulse.laravel.com) for staff with System access.
+
+## How an order moves through the system
+
+```mermaid
+flowchart LR
+    A[Checkout form] --> B[CheckoutRequest]
+    B --> C[PlaceOrder action<br/>locks variants, reserves stock]
+    C --> D{PaymentGateway}
+    D -->|card| E[Stripe Checkout]
+    D -->|offline| F[Awaiting payment]
+    E --> G[Stripe webhook]
+    G --> H[(stripe_events inbox)]
+    H --> I[HandleStripeWebhook job<br/>queued, idempotent]
+    I --> J[MarkOrderPaid]
+    F -->|staff confirms| J
+    J --> K[TransitionOrder<br/>row lock + history row]
+    K --> L[Domain events]
+    L --> M[In-app notifications]
+    L --> N[Admin alerts]
+    J --> O[Invoice PDF]
+```
+
+The success page doesn't decide whether an order was paid. Stripe's webhook decides that. Each event is saved to an inbox table before any work happens, then a queued job handles it under a row lock. A duplicate or retried event changes nothing. If the shopper comes back from Stripe before the webhook arrives, the success page asks Stripe for the session status itself (`ReconcileStripeCheckoutSession`).
 
 ## Why it's built the way it is
 
-### One app, no separate API: Inertia + Vue
+- **Money is integer cents.** [`App\Support\Money`](app/Support/Money.php) is an immutable value object: addition, percentages, and splitting a discount across lines without losing a cent. Rounding is half away from zero and documented in one place. The database stores `*_cents` columns, never floats.
+- **VAT-inclusive prices, as in EU retail.** [`TaxCalculator`](app/Services/Tax/TaxCalculator.php) takes the VAT out of each line after the discount is split, at the rate of the delivery country. The per-line amounts add up exactly to the order total. The storefront repeats the same calculation in TypeScript, and both sides are tested against the same cases.
+- **Variants are what you buy.** Stock is reserved on the variant. All of an order's variants are locked in one ordered `lockForUpdate` query, so two checkouts can't deadlock or both take the last item. A separate CI job runs these tests on MySQL 8.4, because SQLite ignores row locks.
+- **Orders follow a small state machine.** [`OrderStatus::allowedTransitions()`](app/Enums/OrderStatus.php) lists the legal moves. Every status change goes through [`TransitionOrder`](app/Actions/Orders/TransitionOrder.php), which locks the row, checks the move, records who made it and why, then dispatches a domain event. Apart from creating the order, nothing else writes the status column.
+- **Guest orders are claimed by session, not by email.** Matching on email would let anyone who registers with your address see your orders. A guest order joins an account only when the shopper registers or signs in during the same session that placed it ([`GuestOrderSession`](app/Services/GuestOrderSession.php)).
+- **No mail server, by choice.** Order updates arrive as database notifications (a bell in the header, plus Filament's notifications for staff). Invoices and credit notes are PDFs rendered on demand. Their numbers come from a per-year counter with no gaps ([`DocumentNumbers`](app/Services/DocumentNumbers.php)), as accounting requires.
+- **A responsive bag that stays correct.** The bag and wishlist update in local storage instantly and sync to the server after a short pause. A response is applied only when nothing changed while it was in flight, so a slow request never overwrites a newer click. Vitest covers that race ([`debouncedSync.test.ts`](resources/js/lib/debouncedSync.test.ts)).
+- **Payment providers are pluggable.** Stripe and offline payment both implement [`PaymentGateway`](app/Payments/Contracts/PaymentGateway.php). The checkout and refund code don't know which provider they're talking to.
+- **A demo that's safe to share.** The public admin account has a read-mostly role. The nightly reset empties the tables and seeds them again rather than running `migrate:fresh`, which production blocks.
 
-The storefront is a Vue SPA, but Laravel still owns routing, auth, validation and data. Inertia passes props straight from controllers to Vue pages, so there's no REST layer to version, no CORS, no token juggling, and no duplicated validation. [Wayfinder](https://github.com/laravel/wayfinder) generates typed TypeScript helpers for every route, so the frontend never hardcodes a URL.
+## Quality gates
 
-It still behaves like an API where that matters. Pagination is a _partial reload_: it asks only for the `products` prop, and the facet and category props are lazy closures the server skips entirely. Bestsellers and related products are deferred props, and product links prefetch on hover.
+Every push runs these checks in parallel. Master deploys only when all of them pass, and it deploys the exact Docker image that was tested ([`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)).
 
-### Actions for things that _happen_, services for things that _are_
-
-- **Actions** (`app/Actions`) are single-purpose classes with one `execute()` method: `PlaceOrder`, `MarkOrderPaid`, `RefundOrder`, `ReleaseOrderReservations`… Each one is a business event that owns its own transaction and row locks. The reason: the same event gets triggered from very different places. Releasing an order's stock happens on a gateway failure, a failed or expired payment, the stale-order sweep, an admin refund, an admin cancel and Stripe's refund webhook. With one action, that logic lives in exactly one place. Controllers, queued jobs, Filament buttons and Artisan commands all call the same class.
-- **Services** (`app/Services`) wrap ongoing state or read models that need many related methods. `CartService` hides whether a cart lives in the session (guest) or the database (signed in). `ProductCatalogService` builds filter queries and facet counts.
-- **Controllers stay thin:** validate with a Form Request, call an action or service, return a page.
-
-I skipped a full repository layer or DDD-style modules on purpose. For a shop this size, Eloquent plus actions keeps things readable without extra indirection.
-
-### Payments behind a contract
-
-`PaymentGateway` is an interface. `PaymentManager` picks Stripe or an offline driver (bank transfer, cash on delivery) per order. Checkout and refunds never `if`/`else` on the provider, so adding a new one means adding one class.
-
-### Money correctness over convenience
-
-- **Stock is reserved when the order is placed, not when it's paid.** Two people can't buy the last item at the same time, because rows are locked in ID order to avoid deadlocks.
-- **Reservations are released exactly once.** A `reservations_released_at` stamp makes it idempotent, so a refund followed by Stripe's refund webhook can't restock twice.
-- **Webhooks are stored first, then processed by a queued job** under a row lock. Stripe retries are free and duplicates are no-ops.
-- **Promotions are resolved server-side by one resolver** shared by the cart page and order placement, so the total you see is the total you're charged. The browser never decides which discount applies.
-
-### Guest-first cart
-
-The bag lives in `localStorage` and syncs to the server in the background (debounced), so the UI never waits on a request. When a guest signs in, their bag and wishlist merge into the account. Earlier guest orders placed with the same email attach to the account on sign-in (this demo has no email verification or outgoing mail).
-
-### Caching that actually invalidates
-
-`AppCache` wraps Redis with typed `CacheKey` / `CacheTag` enums, so there are no magic strings. Model observers flush the right tags when products, categories, promotions or settings change. Short TTLs act as a safety net, not the main mechanism.
-
-### Images: resized once, at upload
-
-When a model with an image column is saved, a queued job (Intervention Image) caps the original at 2000px and writes compressed WebP variants beside it, such as `products/variants/abc-400.webp`. The variant names derive from the path, so the database doesn't change. The storefront gets a `srcset` and the browser picks the right size: a product card downloads a ~25 KB WebP instead of the full photo. Pre-generating beats on-the-fly resizing here because images change rarely, and static files are the fastest thing a server can send. `php artisan app:images:process` backfills anything inserted in bulk.
-
-### A design system instead of one-off styling
-
-- **Design tokens:** colours, type scale, radii and shadows live in one place, `resources/css/app.css`.
-- **Shared UI:** `Button`, `Card`, `Drawer`, `Modal`, `Badge` and friends live in `resources/js/components/ui`.
-- **A spacing rule:** only clean rem steps (0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4…).
-
-### Filament for the back office
-
-The admin side (catalogue, orders, refunds, promotions, roles) is Filament instead of a hand-built dashboard. It's internal tooling, and Filament gets it to production quality with a fraction of the code, leaving the custom work for the customer-facing storefront.
-
-### Boring, cheap infrastructure
-
-One FrankenPHP image (PHP embedded in Caddy, no separate FPM) running as the web app, a queue worker and the scheduler, plus MySQL, Redis and a small Caddy TLS proxy for Cloudflare. It uses a multi-stage Docker build, and each app on a server gets its own public port, so several can share one VPS. GitHub Actions runs every check and deploys over SSH (the server pulls the commit and builds the image) when `master` is green.
-
----
-
-## Features
-
-**Storefront:** catalogue with multi-facet filters (brand, skin type, ingredients, claims…), live search, product variants and shade swatches, bag and wishlist that work for guests, Stripe Checkout or offline payment, promo codes with automatic offers, order tracking, and saved addresses.
-
-**Admin (Filament):** products, variants and media; categories and brands; orders with refunds (partial or full) and cancellations; promotions; homepage slider; countries and delivery and payment options; Stripe event log; role-based staff access; dashboard metrics.
-
----
+| Check                   | What it covers                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Pest (SQLite, parallel) | About 640 feature, unit and architecture tests, including permission and order-transition matrices                |
+| Pest on MySQL 8.4       | Checkout, order and payment tests (stock locking included) against a real database                                |
+| Pest browser (Chromium) | Guest checkout, then registration and the order showing up in the new account; storefront pages without JS errors |
+| Vitest                  | Bag and wishlist sync, money formatting and VAT parity with the server                                            |
+| PHPStan level 8         | No baseline, plus 100% type coverage                                                                              |
+| Pint, Oxlint, `vue-tsc` | Code style, lint and strict TypeScript (`noUncheckedIndexedAccess`)                                               |
+| Docker                  | Production image build plus a boot smoke test, pushed to GHCR tagged by commit                                    |
 
 ## Running it locally
 
-With Lerd (PHP, MySQL, Redis, Mailpit and workers handled for you):
+You need PHP 8.5, Composer, Node 26 and npm. Tests use SQLite and need nothing else.
 
 ```bash
-lerd start
-composer setup
+git clone https://github.com/paukot/green-veil-shop.git
+cd green-veil-shop
+composer setup              # install, .env, app key, migrate, build assets
+php artisan db:seed         # demo catalogue, orders, reviews and accounts
+composer dev                # app server, queue, logs and Vite together
 ```
 
-Or on your own PHP 8.5 + Node setup:
+Seeding downloads a small set of product photos (`php artisan app:fetch-seed-images`). Offline it still finishes, and the shop shows placeholder images instead. Locally the admin panel at `/admin` accepts `admin@example.com` / `password`.
+
+To pay with Stripe locally, add a test secret key to `.env` (`STRIPE_SECRET`) and forward webhooks:
 
 ```bash
-cp .env.example .env
-composer install && npm install
-php artisan key:generate
-php artisan migrate --seed   # also downloads the seed product photos once
-composer run dev
+stripe listen --forward-to http://127.0.0.1:8000/stripe/webhook
 ```
 
-Seeded logins (password `password` for both): `customer@example.com` for the storefront, `admin@example.com` for `/admin`.
+Then copy the printed `whsec_…` secret into `STRIPE_WEBHOOK_SECRET`. Bank transfer and cash on delivery work without any keys.
 
-> `compose.yaml` and the `Dockerfile` are for production only.
-
-## Quality checks
+### Tests
 
 ```bash
-composer test          # Pint, PHPStan and Pest
-npm run check          # lint and format (Vite+)
-npm run types:check    # vue-tsc
+composer test               # Pint, PHPStan, type coverage, then Pest in parallel
+composer test:pest          # just Pest
+npm test                    # Vitest
+npm run check               # format, lint and type-aware lint
+npm run build && composer test:browser   # browser tests (needs Playwright's Chromium)
 ```
 
-## Deploying
+## Deployment
 
-See [DEPLOY.md](DEPLOY.md) for the full guide (Cloudflare, ports, CI secrets, migrating an existing server).
+Production runs on a single server with Docker Compose. The stack is FrankenPHP (classic mode) for the app, a queue worker, the scheduler, the Inertia SSR server, MySQL 8.4 and Redis, all behind Caddy and Cloudflare. CI builds the image once, pushes it to GHCR, and the server pulls the exact tested build. See [DEPLOY.md](DEPLOY.md) for first-time setup, secrets, backups and rollback.
 
-```bash
-cp .deploy.env.example .deploy.env      # DEPLOY_HOST, DEPLOY_SSH_PORT, DEPLOY_PATH, DEPLOY_PUBLIC_PORT ...
-./deploy.sh cert origin.pem origin.key  # Cloudflare Origin Certificate, once
-./deploy.sh                             # pull, back up, build, restart, HTTPS check
-```
+I chose classic mode over Octane's worker mode on purpose. A shop this size gains little from it, and classic mode rules out a whole class of state-leak bugs between requests.
 
-Every deploy backs up MySQL and the uploaded images first, rebuilds the containers, and the app container runs migrations and `storage:link` on start. Data lives in Docker volumes that a deploy never touches. `./deploy.sh backup | pull-backups | restore backups/FILE | status | logs` cover day-to-day operation.
+## What I'd do next
 
-## Where things live
-
-```
-app/
-├── Actions/      # Business events: PlaceOrder, MarkOrderPaid, RefundOrder…
-├── Services/     # Cart, catalogue queries, cache layer
-├── Payments/     # Gateway contract + Stripe and offline drivers
-├── Jobs/         # Queued Stripe webhook processing
-├── Http/         # Thin controllers, Form Requests, API Resources
-├── Filament/     # Admin panel
-└── Observers/    # Cache invalidation
-resources/
-├── css/app.css   # Design tokens
-└── js/           # Vue pages, components/ui primitives, composables
-tests/            # Pest feature and unit tests
-```
+- **Multiple currencies.** `Money` already carries a currency. Prices per market and Stripe's currency-specific minimums are what's left.
+- **Real search.** MySQL full-text search is enough for a few hundred products. Meilisearch through Laravel Scout would add typo tolerance and better ranking.
+- **Email** for order confirmations, sent from the same domain events that drive the in-app notifications today.
+- **Inventory history**: an append-only stock ledger instead of a counter, so every change to stock is explained.
 
 ## License
 
-MIT
+[MIT](LICENSE)

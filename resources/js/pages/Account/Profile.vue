@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/components/storefront/SeoHead';
+import { useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
-import AccountLayout from '@/layouts/AccountLayout.vue';
+import { formatMonthYear } from '@/lib/utils';
 import {
     updateProfile as updateProfileRoute,
     updatePassword as updatePasswordRoute,
 } from '@/actions/App/Http/Controllers/AccountController';
 
-defineOptions({
-    layout: AccountLayout,
-});
-
 interface ProfileProps {
     profile: {
         name: string;
         email: string;
-        created_at: string;
+        /** ISO timestamp the account was created. */
+        created_at: string | null;
     };
 }
 
@@ -25,7 +24,14 @@ const props = defineProps<ProfileProps>();
 const profileForm = useForm({
     name: props.profile.name,
     email: props.profile.email,
+    current_password: '',
 });
+
+const isChangingEmail = computed(
+    () =>
+        profileForm.email.trim().toLowerCase() !==
+        props.profile.email.toLowerCase(),
+);
 
 const passwordForm = useForm({
     current_password: '',
@@ -36,6 +42,10 @@ const passwordForm = useForm({
 const updateProfile = () => {
     profileForm.patch(updateProfileRoute.url(), {
         preserveScroll: true,
+        onSuccess: () => {
+            profileForm.reset('current_password');
+            profileForm.defaults();
+        },
     });
 };
 
@@ -50,7 +60,7 @@ const updatePassword = () => {
 </script>
 
 <template>
-    <Head title="Account Profile & Security" />
+    <SeoHead title="Account Profile & Security" noindex />
 
     <div class="flex flex-col gap-6">
         <!-- Personal Details Section -->
@@ -66,8 +76,11 @@ const updatePassword = () => {
                     Personal Information
                 </h2>
                 <p class="text-sm text-ink-muted">
-                    Update your client account name and email address. Member
-                    since {{ profile.created_at }}.
+                    Update your client account name and email address.
+                    <template v-if="profile.created_at">
+                        Member since
+                        {{ formatMonthYear(profile.created_at) }}.
+                    </template>
                 </p>
             </div>
 
@@ -98,6 +111,19 @@ const updatePassword = () => {
                     autocomplete="email"
                     required
                     :error="profileForm.errors.email"
+                />
+
+                <TextField
+                    v-if="isChangingEmail"
+                    id="profile_current_password"
+                    v-model="profileForm.current_password"
+                    type="password"
+                    label="Current Password"
+                    variant="uppercase"
+                    autocomplete="current-password"
+                    hint="Required to change the email you sign in with."
+                    required
+                    :error="profileForm.errors.current_password"
                 />
 
                 <div class="flex items-center gap-4 pt-2">

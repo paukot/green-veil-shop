@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Actions\Checkout\ReconcileStripeCheckoutSession;
 use App\Actions\Checkout\RecordPaymentSession;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Http\Resources\OrderResource;
+use App\Http\Resources\OrderStatusTransitionResource;
 use App\Models\Order;
 use App\Payments\PaymentManager;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -33,20 +36,21 @@ class CheckoutResultController extends Controller
 
         $order = Order::query()
             ->where('public_id', $publicId)
-            ->with(['items', 'deliveryOption', 'paymentOption', 'payments'])
+            ->with(['items.product:id,slug', 'deliveryOption', 'paymentOption'])
             ->first();
 
         if (! $order) {
             return to_route('home');
         }
 
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        Gate::authorize('view', $order);
 
         $this->reconcileStripeSession->execute($order);
-        $this->cartService->clearCart($request);
+        $this->cartService->clear($request);
 
         return Inertia::render('Checkout/Success', [
             'order' => OrderResource::make($order),
+            'timeline' => fn () => OrderStatusTransitionResource::collection($order->transitions()->get()),
         ]);
     }
 
@@ -62,13 +66,13 @@ class CheckoutResultController extends Controller
             return to_route('cart.index');
         }
 
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        Gate::authorize('view', $order);
 
         return Inertia::render('Checkout/Cancel', [
             'order' => [
                 'public_id' => $order->public_id,
                 'number' => $order->number,
-                'total' => (float) $order->total,
+                'total' => $order->total,
                 'currency' => $order->currency,
             ],
         ]);
@@ -79,11 +83,11 @@ class CheckoutResultController extends Controller
         Order $order,
         PaymentManager $paymentManager
     ): SymfonyResponse {
-        abort_if($order->isOwnedByAnotherUser($request->user()), 403);
+        Gate::authorize('view', $order);
 
         // An order whose stock was already given back cannot be paid for again.
         $isRetryable = $order->status === OrderStatus::PendingPayment
-            && in_array($order->payment_status, [PaymentStatus::Unpaid, PaymentStatus::Failed], true)
+            && $order->payment_status->isAwaitingPayment()
             && $order->reservations_released_at === null;
 
         if (! $isRetryable) {
@@ -92,7 +96,7 @@ class CheckoutResultController extends Controller
             ]);
         }
 
-        $driver = $order->paymentOption->driver ?? 'stripe';
+        $driver = $order->paymentDriver();
         $gateway = $paymentManager->gateway($driver);
         $result = $gateway->createCheckout($order);
 

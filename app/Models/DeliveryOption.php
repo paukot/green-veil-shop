@@ -1,36 +1,45 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Casts\MoneyCast;
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
-use App\Services\Cache\AppCache;
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\StorefrontCache;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Database\Factories\DeliveryOptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string $code
- * @property float $price
- * @property float|null $free_threshold
+ * @property int $price_cents
+ * @property int|null $free_threshold_cents
+ * @property-read Money $price
+ * @property-read Money|null $free_threshold
  * @property int|null $estimated_days_min
  * @property int|null $estimated_days_max
  * @property bool $is_active
  * @property int $sort_order
  * @property string $name
  * @property string|null $description
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
-    'code', 'price', 'free_threshold', 'estimated_days_min',
+    'code', 'price_cents', 'free_threshold_cents', 'estimated_days_min',
     'estimated_days_max', 'is_active', 'sort_order', 'name', 'description',
 ])]
+#[ObservedBy([StorefrontCacheObserver::class])]
 class DeliveryOption extends Model
 {
     /** @use HasFactory<DeliveryOptionFactory> */
@@ -39,8 +48,10 @@ class DeliveryOption extends Model
     protected function casts(): array
     {
         return [
-            'price' => 'decimal:2',
-            'free_threshold' => 'decimal:2',
+            'price_cents' => 'integer',
+            'free_threshold_cents' => 'integer',
+            'price' => MoneyCast::class.':price_cents',
+            'free_threshold' => MoneyCast::class.':free_threshold_cents',
             'is_active' => 'boolean',
         ];
     }
@@ -49,9 +60,20 @@ class DeliveryOption extends Model
      * @param  Builder<DeliveryOption>  $query
      * @return Builder<DeliveryOption>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
-        return $query->where('is_active', true)->orderBy('sort_order');
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * @param  Builder<DeliveryOption>  $query
+     * @return Builder<DeliveryOption>
+     */
+    #[Scope]
+    protected function ordered(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
     /**
@@ -60,9 +82,9 @@ class DeliveryOption extends Model
     public static function getActiveOptions(): Collection
     {
         /** @var list<array<string, mixed>> $raw */
-        $raw = AppCache::remember(CacheKey::DeliveryOptionsActive, function (): array {
-            return self::query()->active()->get()->toArray();
-        }, [CacheTag::Shipping]);
+        $raw = StorefrontCache::remember(CacheKey::DeliveryOptionsActive, function (): array {
+            return self::query()->active()->ordered()->get()->toArray();
+        });
 
         return self::hydrate($raw);
     }
@@ -81,9 +103,15 @@ class DeliveryOption extends Model
         return '';
     }
 
-    public function isFreeFor(float $subtotal): bool
+    public function isFreeFor(Money $subtotal): bool
     {
-        return $this->free_threshold !== null
-            && $subtotal >= (float) $this->free_threshold;
+        return $this->free_threshold_cents !== null
+            && $subtotal->cents >= $this->free_threshold_cents;
+    }
+
+    /** What this option costs for a bag with the given subtotal. */
+    public function costFor(Money $subtotal): Money
+    {
+        return $this->isFreeFor($subtotal) ? Money::zero($subtotal->currency) : $this->price;
     }
 }

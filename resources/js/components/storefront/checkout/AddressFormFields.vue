@@ -24,6 +24,13 @@ const props = withDefaults(
 );
 
 const model = defineModel<AddressData>({ required: true });
+
+/** Errors are keyed `prefix.field` in nested forms and plain `field` when the prefix is empty. */
+function errorFor(field: keyof AddressData): string | undefined {
+    return props.errors[
+        props.errorPrefix ? `${props.errorPrefix}.${field}` : field
+    ];
+}
 </script>
 
 <template>
@@ -38,7 +45,7 @@ const model = defineModel<AddressData>({ required: true });
             label="Address Line 1"
             required
             placeholder="42 Willowbrook Lane"
-            :error="errors[`${errorPrefix}.line1`]"
+            :error="errorFor('line1')"
         />
 
         <TextField
@@ -47,7 +54,7 @@ const model = defineModel<AddressData>({ required: true });
             label="Apartment, suite, unit"
             subtext="(optional)"
             placeholder="Apt 3B"
-            :error="errors[`${errorPrefix}.line2`]"
+            :error="errorFor('line2')"
         />
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -57,7 +64,7 @@ const model = defineModel<AddressData>({ required: true });
                 label="City"
                 required
                 placeholder="Dublin"
-                :error="errors[`${errorPrefix}.city`]"
+                :error="errorFor('city')"
             />
 
             <TextField
@@ -66,7 +73,7 @@ const model = defineModel<AddressData>({ required: true });
                 label="Postal Code / Eircode"
                 required
                 placeholder="D02 X285"
-                :error="errors[`${errorPrefix}.postal_code`]"
+                :error="errorFor('postal_code')"
             />
 
             <SelectField
@@ -75,7 +82,7 @@ const model = defineModel<AddressData>({ required: true });
                 label="Country"
                 required
                 :options="countryOptions"
-                :error="errors[`${errorPrefix}.country`]"
+                :error="errorFor('country')"
             />
         </div>
     </div>

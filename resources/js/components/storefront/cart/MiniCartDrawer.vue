@@ -11,11 +11,7 @@ import Drawer from '@/components/ui/Drawer.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import { useCart } from '@/composables/useCart';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { index as cartIndex } from '@/routes/cart';
 import { show as checkoutShow } from '@/actions/App/Http/Controllers/CheckoutController';
 import { index as productsIndex } from '@/routes/products';
@@ -23,19 +19,12 @@ import { show as productShow } from '@/actions/App/Http/Controllers/ProductContr
 
 const cart = useCart();
 
-const FREE_SHIPPING_THRESHOLD = 50;
-
-const freeShippingProgress = computed(() =>
-    cart.freeShippingProgress(FREE_SHIPPING_THRESHOLD),
-);
-const qualifiesForFreeShipping = computed(() =>
-    cart.qualifiesForFreeShipping(FREE_SHIPPING_THRESHOLD),
-);
-const amountUntilFreeShipping = computed(() =>
-    cart.amountUntilFreeShipping(FREE_SHIPPING_THRESHOLD),
-);
-
 const page = usePage();
+
+/** From the delivery options; null when no option ships free. */
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
 
 const isLoading = computed(
     () => !cart.isInitialized.value && cart.isEmpty.value,
@@ -43,7 +32,7 @@ const isLoading = computed(
 
 /** Items saved to the account on another device that this browser has not loaded yet. */
 const serverOnlyCount = computed(() =>
-    cart.isEmpty.value ? (page.props.cart?.count ?? 0) : 0,
+    cart.isEmpty.value ? cart.badgeCount(page.props.cart?.count) : 0,
 );
 
 function visit(url: string) {
@@ -63,14 +52,10 @@ function visit(url: string) {
         </template>
 
         <div
-            v-if="!cart.isEmpty.value"
+            v-if="!cart.isEmpty.value && freeShippingThreshold"
             class="border-b border-border px-6 py-4"
         >
-            <FreeShippingProgress
-                :progress="freeShippingProgress"
-                :qualifies="qualifiesForFreeShipping"
-                :amount-remaining="amountUntilFreeShipping"
-            />
+            <FreeShippingProgress :threshold="freeShippingThreshold" />
         </div>
 
         <div v-if="isLoading" class="p-6">
@@ -116,7 +101,7 @@ function visit(url: string) {
         >
             <li
                 v-for="item in cart.items.value"
-                :key="item.product_id"
+                :key="item.variant_id"
                 class="flex gap-4 py-4"
             >
                 <Link
@@ -127,8 +112,8 @@ function visit(url: string) {
                     @click="cart.closeDrawer()"
                 >
                     <img
-                        v-if="item.main_image"
-                        :src="resolveStorageUrl(item.main_image)"
+                        v-if="item.image"
+                        :src="resolveStorageUrl(item.image)"
                         alt=""
                         class="size-full object-cover"
                         loading="lazy"
@@ -138,15 +123,20 @@ function visit(url: string) {
 
                 <div class="flex min-w-0 flex-1 flex-col gap-2">
                     <div class="flex items-start justify-between gap-2">
-                        <Link
-                            :href="productShow.url(item.slug)"
-                            class="line-clamp-2 text-sm font-medium text-ink hover:text-rose-800"
-                            @click="cart.closeDrawer()"
-                        >
-                            {{ item.name }}
-                        </Link>
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <Link
+                                :href="productShow.url(item.slug)"
+                                class="line-clamp-2 text-sm font-medium text-ink hover:text-rose-800"
+                                @click="cart.closeDrawer()"
+                            >
+                                {{ item.name }}
+                            </Link>
+                            <p class="text-xs text-ink-subtle">
+                                {{ item.variant_name }}
+                            </p>
+                        </div>
                         <p class="text-sm font-semibold text-ink tabular-nums">
-                            {{ formatCurrency(item.price * item.quantity) }}
+                            {{ item.line_total.formatted }}
                         </p>
                     </div>
                     <div class="flex items-center justify-between gap-2">
@@ -155,19 +145,17 @@ function visit(url: string) {
                             :aria-label="`Quantity for ${item.name}`"
                             :model-value="item.quantity"
                             :min="1"
-                            :max="
-                                item.track_inventory ? item.stock_quantity : 99
-                            "
+                            :max="item.available_quantity ?? 99"
                             @change="
                                 (qty) =>
-                                    cart.updateQuantity(item.product_id, qty)
+                                    cart.updateQuantity(item.variant_id, qty)
                             "
                         />
                         <IconButton
                             :label="`Remove ${item.name}`"
                             size="sm"
                             class="hover:text-danger-600"
-                            @click="cart.removeItem(item.product_id)"
+                            @click="cart.removeItem(item.variant_id)"
                         >
                             <Trash2Icon class="size-4" aria-hidden="true" />
                         </IconButton>
@@ -184,7 +172,7 @@ function visit(url: string) {
                         class="text-xl font-semibold text-ink tabular-nums"
                         data-testid="mini-cart-subtotal"
                     >
-                        {{ formatCurrency(cart.subtotal.value) }}
+                        {{ cart.subtotal.value.formatted }}
                     </p>
                 </div>
                 <p class="text-xs text-ink-subtle">

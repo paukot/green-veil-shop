@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use App\Models\OrderItem;
@@ -20,11 +22,13 @@ class OrderItemResource extends JsonResource
             'product_id' => $this->product_id,
             'product_slug' => $this->product?->slug,
             'product_name' => $this->product_name,
-            'product_sku' => $this->product_sku,
+            'product_variant_id' => $this->product_variant_id,
+            'variant_name' => $this->variant_name,
+            'sku' => $this->sku,
             'product_image' => (new StorageImageService)->getImage($this->product_image),
-            'unit_price' => (float) $this->unit_price,
+            'unit_price' => $this->unit_price,
             'quantity' => $this->quantity,
-            'subtotal' => (float) $this->subtotal,
+            'line_total' => $this->line_total,
         ];
     }
 }

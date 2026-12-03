@@ -1,33 +1,35 @@
 <script setup lang="ts">
+import SeoHead from '@/components/storefront/SeoHead';
 import { computed, onMounted, ref } from 'vue';
-import { Head, usePoll } from '@inertiajs/vue3';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
+import { usePage, usePoll } from '@inertiajs/vue3';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
-import type { OrderDetailData } from '@/types/storefront';
+import type { OrderDetailData, OrderTimelineEntry } from '@/types/storefront';
 import { index as productsIndex } from '@/routes/products';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import OrderAddress from '@/components/storefront/order/OrderAddress.vue';
+import OrderLineItem from '@/components/storefront/order/OrderLineItem.vue';
 import { useCart } from '@/composables/useCart';
-import { CheckIcon, ClockIcon, InfoIcon, PrinterIcon } from '@lucide/vue';
-
-defineOptions({
-    layout: StorefrontLayout,
-});
+import {
+    CheckIcon,
+    ClockIcon,
+    FileDownIcon,
+    InfoIcon,
+    PrinterIcon,
+} from '@lucide/vue';
+import { invoice as invoiceDownload } from '@/routes/orders';
 
 const props = defineProps<{
     order: OrderDetailData;
+    timeline: OrderTimelineEntry[];
 }>();
 
 const cart = useCart();
+const page = usePage();
 
 function handlePrint() {
     window.print();
@@ -49,7 +51,7 @@ const isPendingPayment = computed(
 const { stop } = usePoll(
     2500,
     {
-        only: ['order'],
+        only: ['order', 'timeline'],
         onFinish: () => {
             pollCount.value++;
             if (
@@ -68,7 +70,7 @@ const { stop } = usePoll(
 </script>
 
 <template>
-    <Head :title="`Order ${order.number} Confirmed`" />
+    <SeoHead :title="`Order ${order.number} Confirmed`" noindex />
 
     <Container size="narrow" class="py-12 lg:py-16">
         <Card padding="lg" class="flex flex-col gap-8">
@@ -117,10 +119,13 @@ const { stop } = usePoll(
                         }}</span>
                     </span>
                     <span>
-                        A receipt is on its way to
-                        <span class="font-medium text-ink">{{
-                            order.customer_email
-                        }}</span>
+                        Keep this page or print it as your receipt.
+                        <template v-if="page.props.auth?.user">
+                            Updates will appear in your account notifications.
+                        </template>
+                        <template v-else>
+                            Create an account to follow this order's progress.
+                        </template>
                     </span>
                 </p>
             </header>
@@ -142,8 +147,7 @@ const { stop } = usePoll(
             <OrderTrackingStepper
                 :status="order.status"
                 :payment-status="order.payment_status"
-                :placed-at="order.placed_at"
-                :paid-at="order.paid_at"
+                :timeline="timeline"
             />
 
             <div
@@ -173,42 +177,20 @@ const { stop } = usePoll(
                     class="flex flex-col divide-y divide-border"
                     aria-label="Ordered items"
                 >
-                    <li
+                    <OrderLineItem
                         v-for="item in order.items"
                         :key="item.id"
-                        class="flex items-center gap-4 py-4"
-                    >
-                        <div
-                            class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
-                        >
-                            <img
-                                v-if="item.product_image"
-                                :src="resolveStorageUrl(item.product_image)"
-                                :alt="item.product_name"
-                                class="size-full object-cover"
-                                @error="showPlaceholderOnError"
-                            />
-                        </div>
-                        <div class="flex min-w-0 flex-1 flex-col gap-1">
-                            <p class="truncate text-sm font-medium text-ink">
-                                {{ item.product_name }}
-                            </p>
-                            <p class="text-xs text-ink-subtle tabular-nums">
-                                {{ item.quantity }} ×
-                                {{ formatCurrency(item.unit_price) }}
-                            </p>
-                        </div>
-                        <p class="text-sm font-semibold text-ink tabular-nums">
-                            {{ formatCurrency(item.subtotal) }}
-                        </p>
-                    </li>
+                        :item="item"
+                    />
                 </ul>
                 <PriceBreakdown
                     test-id-prefix="checkout-success"
                     :subtotal="order.subtotal"
-                    :discount-amount="order.discount_amount"
-                    :shipping="order.delivery_amount"
+                    :discount="order.discount"
+                    :shipping="order.shipping"
                     :total="order.total"
+                    :tax="order.tax"
+                    :tax-rate-bps="order.tax_rate_bps"
                     :total-label="isPaid ? 'Total paid' : 'Total due'"
                     :note="order.deliveryOption?.name"
                 />
@@ -224,22 +206,10 @@ const { stop } = usePoll(
                     >
                         Shipping to
                     </h3>
-                    <address
-                        class="flex flex-col gap-1 text-ink-muted not-italic"
-                    >
-                        <span class="font-medium text-ink">{{
-                            order.customer_name
-                        }}</span>
-                        <span>{{ order.shipping_address.line1 }}</span>
-                        <span v-if="order.shipping_address.line2">
-                            {{ order.shipping_address.line2 }}
-                        </span>
-                        <span>
-                            {{ order.shipping_address.city }},
-                            {{ order.shipping_address.postal_code }}
-                        </span>
-                        <span>{{ order.shipping_address.country }}</span>
-                    </address>
+                    <OrderAddress
+                        :name="order.customer_name"
+                        :address="order.shipping_address"
+                    />
                 </div>
                 <div class="flex flex-col gap-2">
                     <h3
@@ -257,16 +227,10 @@ const { stop } = usePoll(
                                 'Standard delivery'
                             }}
                             <template
-                                v-if="
-                                    order.deliveryOption
-                                        ?.estimated_delivery_label
-                                "
+                                v-if="order.deliveryOption?.delivery_label"
                             >
                                 ·
-                                {{
-                                    order.deliveryOption
-                                        .estimated_delivery_label
-                                }}
+                                {{ order.deliveryOption.delivery_label }}
                             </template>
                         </span>
                     </p>
@@ -281,6 +245,17 @@ const { stop } = usePoll(
                         <PrinterIcon class="size-4" aria-hidden="true" />
                     </template>
                     Print receipt
+                </Button>
+                <Button
+                    v-if="order.invoice_number"
+                    as="a"
+                    variant="outline"
+                    :href="invoiceDownload.url(order.public_id)"
+                >
+                    <template #icon>
+                        <FileDownIcon class="size-4" aria-hidden="true" />
+                    </template>
+                    Download invoice
                 </Button>
                 <Button :href="productsIndex.url()">Continue shopping</Button>
             </div>

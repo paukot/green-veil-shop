@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\Category;
 use App\Models\Product;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -33,12 +35,7 @@ test('search by product name returns matching active products', function () {
 test('search by short description or SKU finds matching products', function () {
     $category = Category::factory()->create();
 
-    $skuMatch = Product::factory()->create([
-        'category_id' => $category->id,
-        'name' => 'Hydrating Toner',
-        'sku' => 'GV-SKU-999',
-        'is_active' => true,
-    ]);
+    $skuMatch = Product::factory()->withDefaultVariant(['sku' => 'GV-SKU-999'])->create(['category_id' => $category->id, 'name' => 'Hydrating Toner', 'is_active' => true]);
 
     $descMatch = Product::factory()->create([
         'category_id' => $category->id,
@@ -96,4 +93,32 @@ test('search with no matching results returns empty data without error', functio
         ->where('products.total', 0)
         ->where('filters.q', 'NonExistentKeywordXYZ')
     );
+});
+
+test('live search treats % and _ in the query as literal characters', function () {
+    Product::factory()->create(['name' => '100% Pure Argan Oil', 'is_active' => true]);
+    Product::factory()->create(['name' => 'Hydra_Mist Toner', 'is_active' => true]);
+    Product::factory()->create(['name' => 'Rose Water Spray', 'is_active' => true]);
+    Category::factory()->create(['name' => '100% Natural', 'is_active' => true]);
+
+    $this->getJson(route('products.search', ['q' => '0%']))
+        ->assertOk()
+        ->assertJsonPath('total_matches', 1)
+        ->assertJsonPath('products.0.name', '100% Pure Argan Oil')
+        ->assertJsonPath('categories.0.name', '100% Natural');
+
+    $this->getJson(route('products.search', ['q' => 'a_M']))
+        ->assertOk()
+        ->assertJsonPath('total_matches', 1)
+        ->assertJsonPath('products.0.name', 'Hydra_Mist Toner');
+
+    $this->getJson(route('products.search', ['q' => '%%']))
+        ->assertOk()
+        ->assertJsonPath('total_matches', 0);
+});
+
+test('live search rejects an overly long query', function () {
+    $this->getJson(route('products.search', ['q' => str_repeat('a', 101)]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('q');
 });

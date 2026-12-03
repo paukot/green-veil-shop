@@ -1,17 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
+use App\Enums\PaymentDriver;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
 
-class RecordPaymentSession
+final class RecordPaymentSession
 {
     /**
-     * Record payment session id and create or update the unpaid payment record.
+     * Remember the order's current checkout session and open an unpaid attempt for it.
+     *
+     * A retried checkout opens a new session, so it gets a payment row of its own.
      */
-    public function execute(Order $order, string $driver, ?string $sessionId): void
+    public function execute(Order $order, PaymentDriver $driver, ?string $sessionId): void
     {
         if (empty($sessionId)) {
             return;
@@ -19,14 +24,6 @@ class RecordPaymentSession
 
         $order->update(['stripe_session_id' => $sessionId]);
 
-        Payment::updateOrCreate(
-            ['order_id' => $order->id, 'driver' => $driver],
-            [
-                'stripe_session_id' => $sessionId,
-                'status' => PaymentStatus::Unpaid,
-                'amount' => $order->total,
-                'currency' => $order->currency,
-            ]
-        );
+        Payment::recordAttempt($order, $driver, ['status' => PaymentStatus::Unpaid], $sessionId);
     }
 }

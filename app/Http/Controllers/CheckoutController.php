@@ -1,21 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
+use App\Actions\Checkout\MarkOrderPaymentFailed;
 use App\Actions\Checkout\PlaceOrder;
 use App\Actions\Checkout\RecordPaymentSession;
-use App\Actions\Checkout\ReleaseOrderReservations;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
+use App\Enums\PaymentDriver;
 use App\Http\Requests\Checkout\CheckoutRequest;
-use App\Http\Resources\CartItemResource;
+use App\Http\Resources\CartResource;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
 use App\Models\Country;
+use App\Models\CustomerAddress;
 use App\Models\PaymentOption;
 use App\Models\User;
 use App\Payments\PaymentManager;
 use App\Services\CartService;
+use App\Services\GuestOrderSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,9 +33,9 @@ class CheckoutController extends Controller
 
     public function show(Request $request): Response|RedirectResponse
     {
-        $overview = $this->cartService->getCartOverview($request);
+        $overview = CartResource::make($this->cartService->overview($request))->resolve($request);
 
-        if ($overview['items']->isEmpty()) {
+        if ($overview['items'] === []) {
             return redirect()->route('cart.index')->with('info', 'Your shopping bag is empty.');
         }
 
@@ -41,13 +44,17 @@ class CheckoutController extends Controller
         $user = $request->user();
 
         return Inertia::render('Checkout/Index', [
-            'items' => CartItemResource::collection($overview['items']),
+            'items' => $overview['items'],
             'summary' => $overview['summary'],
             'appliedPromotion' => $overview['applied_promotion'],
             'availablePromotions' => $overview['available_promotions'],
             'deliveryOptions' => $overview['delivery_options'],
             'paymentOptions' => PaymentOptionResource::collection($paymentOptions),
             'countries' => Country::getShippingOptions(),
+            'vat' => fn (): array => $this->cartService->vatByCountry(
+                $request,
+                array_column(Country::getShippingOptions(), 'value'),
+            ),
             'customer' => $user instanceof User ? [
                 'name' => $user->name,
                 'email' => $user->email,
@@ -56,6 +63,7 @@ class CheckoutController extends Controller
                 ? CustomerAddressResource::collection($user->addresses)->resolve()
                 : [],
             'canSaveAddress' => $user instanceof User ? $user->canAddAddress() : false,
+            'maxAddresses' => CustomerAddress::MAX_PER_USER,
         ]);
     }
 
@@ -63,26 +71,23 @@ class CheckoutController extends Controller
         CheckoutRequest $request,
         PlaceOrder $placeOrder,
         PaymentManager $paymentManager,
-        ReleaseOrderReservations $releaseOrderReservations,
+        MarkOrderPaymentFailed $markOrderPaymentFailed,
         RecordPaymentSession $recordPaymentSession,
+        GuestOrderSession $guestOrderSession,
     ): SymfonyResponse {
         $checkoutData = $request->toCheckoutData();
         $order = $placeOrder->execute($request, $checkoutData);
+        $guestOrderSession->remember($order);
 
-        $driver = $order->paymentOption->driver ?? 'stripe';
+        $driver = $order->paymentDriver();
         $gateway = $paymentManager->gateway($driver);
         $result = $gateway->createCheckout($order);
 
         if (! $result->successful) {
-            $order->update([
-                'status' => OrderStatus::Cancelled,
-                'payment_status' => PaymentStatus::Failed,
-            ]);
-
-            $releaseOrderReservations->execute($order);
+            $markOrderPaymentFailed->execute($order, $result->errorMessage ?? 'The payment provider could not start the checkout.');
 
             if ($order->promotion_id !== null) {
-                $request->session()->put('applied_promotion_id', $order->promotion_id);
+                $request->session()->put(CartService::PROMOTION_SESSION_KEY, $order->promotion_id);
             }
 
             return back()->withErrors([
@@ -90,10 +95,10 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $this->cartService->clearCart($request);
+        $this->cartService->clear($request);
 
-        if ($driver === 'stripe' && $result->redirectUrl) {
-            $recordPaymentSession->execute($order, 'stripe', $result->sessionId);
+        if ($driver === PaymentDriver::Stripe && $result->redirectUrl) {
+            $recordPaymentSession->execute($order, $driver, $result->sessionId);
 
             return Inertia::location($result->redirectUrl);
         }

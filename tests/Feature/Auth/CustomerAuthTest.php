@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -86,6 +88,20 @@ describe('Customer Authentication', function () {
             $errors = session('errors')->get('email');
             expect($errors[0])->toContain('Too many login attempts');
         });
+
+        it('caps login attempts per IP address across different emails', function () {
+            foreach (range(1, 20) as $attempt) {
+                $this->post('/login', [
+                    'email' => "spray{$attempt}@greenveil.test",
+                    'password' => 'wrong-password',
+                ])->assertSessionHasErrors('email');
+            }
+
+            $this->post('/login', [
+                'email' => 'spray21@greenveil.test',
+                'password' => 'wrong-password',
+            ])->assertTooManyRequests();
+        });
     });
 
     describe('Registration', function () {
@@ -151,6 +167,18 @@ describe('Customer Authentication', function () {
 
             $this->assertGuest();
             $response->assertRedirect(route('home'));
+        });
+
+        it('encrypts account pages in browser history and clears that history on logout', function () {
+            $user = User::factory()->create();
+
+            actingAsCustomer($user)->get(route('account.orders.index'))
+                ->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('encryptHistory', true));
+
+            $this->post(route('logout'));
+
+            $this->get(route('home'))
+                ->assertInertia(fn (Assert $page) => expect($page->toArray())->toHaveKey('clearHistory', true));
         });
     });
 });

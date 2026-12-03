@@ -21,8 +21,10 @@ const props = withDefaults(
 const page = usePage<SharedProps>();
 const favourites = useFavourites();
 
+// Server props only until the favourites store has loaded them, so un-favouriting the
+// last product clears the heart instead of falling back to the stale page props.
 const isFavourited = computed(() => {
-    if (favourites.productIds.value.length > 0) {
+    if (favourites.isInitialized.value) {
         return favourites.isFavourited(props.productId);
     }
     return (

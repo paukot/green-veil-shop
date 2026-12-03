@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\PaymentOptions;
 
 use App\Filament\Resources\PaymentOptions\Pages\CreatePaymentOption;
 use App\Filament\Resources\PaymentOptions\Pages\EditPaymentOption;
 use App\Filament\Resources\PaymentOptions\Pages\ListPaymentOptions;
+use App\Filament\Resources\PaymentOptions\Pages\ViewPaymentOption;
 use App\Filament\Resources\PaymentOptions\Schemas\PaymentOptionForm;
 use App\Filament\Resources\PaymentOptions\Tables\PaymentOptionsTable;
 use App\Models\PaymentOption;
@@ -47,6 +50,7 @@ class PaymentOptionResource extends Resource
         return [
             'index' => ListPaymentOptions::route('/'),
             'create' => CreatePaymentOption::route('/create'),
+            'view' => ViewPaymentOption::route('/{record}'),
             'edit' => EditPaymentOption::route('/{record}/edit'),
         ];
     }

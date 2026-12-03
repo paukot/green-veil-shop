@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import FilterSidebar from '@/components/storefront/FilterSidebar.vue';
 import Pagination from '@/components/storefront/Pagination.vue';
 import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
 import ActiveFilterChips from '@/components/storefront/filters/ActiveFilterChips.vue';
-import { useCatalogFilters } from '@/composables/useCatalogFilters';
+import { CATALOG_RELOAD_PROPS, countActiveFilters } from '@/lib/catalogFacets';
+import { Deferred } from '@inertiajs/vue3';
+import FilterSidebarSkeleton from '@/components/storefront/skeletons/FilterSidebarSkeleton.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
 import type {
     CatalogFilters,
@@ -25,22 +28,15 @@ const props = withDefaults(
         filters: CatalogFilters;
         categories?: CategoryFilterItem[];
         facets?: FilterFacets;
-        priceRange?: {
-            min: number;
-            max: number;
-        };
         baseUrl: string;
         showCategoriesInSidebar?: boolean;
-        resetUrl?: string;
         emptyTitle?: string;
         emptyDescription?: string;
     }>(),
     {
         categories: () => [],
         facets: undefined,
-        priceRange: () => ({ min: 0, max: 100 }),
         showCategoriesInSidebar: true,
-        resetUrl: undefined,
         emptyTitle: 'No matching products',
         emptyDescription:
             "We couldn't find any products matching your selected criteria. Try adjusting your filters or search keywords.",
@@ -48,9 +44,8 @@ const props = withDefaults(
 );
 
 const { isLoading } = usePageLoading();
-const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
-    () => props.filters,
-);
+const mobileFilterOpen = ref(false);
+const activeFilterCount = computed(() => countActiveFilters(props.filters));
 </script>
 
 <template>
@@ -61,15 +56,18 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                 class="hidden w-64 shrink-0 pr-4 lg:block"
                 aria-label="Filters"
             >
-                <FilterSidebar
-                    id-prefix="desktop"
-                    :categories="categories"
-                    :filters="filters"
-                    :facets="facets"
-                    :price-range="priceRange"
-                    :base-url="baseUrl"
-                    :show-categories="showCategoriesInSidebar"
-                />
+                <Deferred data="facets">
+                    <template #fallback>
+                        <FilterSidebarSkeleton />
+                    </template>
+                    <FilterSidebar
+                        :categories="categories"
+                        :filters="filters"
+                        :facets="facets"
+                        :base-url="baseUrl"
+                        :show-categories="showCategoriesInSidebar"
+                    />
+                </Deferred>
             </aside>
 
             <div
@@ -117,7 +115,6 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                     :filters="filters"
                     :facets="facets"
                     :base-url="baseUrl"
-                    :reset-url="resetUrl"
                 />
 
                 <ProductGridSkeleton
@@ -131,7 +128,7 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                     <ProductGrid :products="products.data" />
                     <Pagination
                         :links="products.meta.links"
-                        :only="['products', 'filters']"
+                        :only="CATALOG_RELOAD_PROPS"
                         scroll-target="catalog-results"
                     />
                 </div>
@@ -144,9 +141,7 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                         <SearchIcon aria-hidden="true" />
                     </template>
                     <template #actions>
-                        <Button :href="resetUrl || baseUrl">
-                            Reset filters
-                        </Button>
+                        <Button :href="baseUrl"> Reset filters </Button>
                     </template>
                 </EmptyState>
             </div>
@@ -159,16 +154,19 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
         @close="mobileFilterOpen = false"
     >
         <div class="p-6">
-            <FilterSidebar
-                id-prefix="mobile"
-                :categories="categories"
-                :filters="filters"
-                :facets="facets"
-                :price-range="priceRange"
-                :base-url="baseUrl"
-                :show-categories="showCategoriesInSidebar"
-                @close="mobileFilterOpen = false"
-            />
+            <Deferred data="facets">
+                <template #fallback>
+                    <FilterSidebarSkeleton />
+                </template>
+                <FilterSidebar
+                    :categories="categories"
+                    :filters="filters"
+                    :facets="facets"
+                    :base-url="baseUrl"
+                    :show-categories="showCategoriesInSidebar"
+                    @close="mobileFilterOpen = false"
+                />
+            </Deferred>
         </div>
     </Drawer>
 </template>

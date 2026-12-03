@@ -1,14 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Traits\HasImageVariants;
+use Carbon\CarbonImmutable;
 use Database\Factories\AdminUserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
+use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
@@ -19,7 +23,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -35,8 +38,8 @@ use Illuminate\Support\Str;
  * @property array<string>|null $app_authentication_recovery_codes
  * @property bool $has_email_authentication
  * @property string|null $remember_token
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  * @property-read AdminRole|null $adminRole
  */
 #[Fillable([
@@ -104,6 +107,14 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
         return (bool) $this->is_active;
     }
 
+    /** The admin signed in to the panel, if the current request has one. */
+    public static function current(): ?self
+    {
+        $user = Filament::auth()->user();
+
+        return $user instanceof self ? $user : null;
+    }
+
     /**
      * Check if this admin user has access to a given functional category.
      */
@@ -129,18 +140,27 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
     }
 
     /**
+     * The shared demo account, whose sign-in details are public: it may not change them.
+     */
+    public function isDemo(): bool
+    {
+        return $this->adminRole?->isDemo() ?? false;
+    }
+
+    /**
      * Map a granular action ability string (e.g. view_any_order) to its parent category.
      */
     public static function mapAbilityToCategory(string $ability): ?string
     {
         return match (true) {
+            // Checked first: `_admin_user` would otherwise match the customers' `_user` suffix.
+            str_ends_with($ability, '_admin_user') || str_ends_with($ability, '_admin_role') || str_ends_with($ability, '_stripe_event') || str_ends_with($ability, '_pulse') => 'system',
             str_ends_with($ability, '_order') || str_ends_with($ability, '_order_item') => 'orders',
-            str_ends_with($ability, '_product') || str_ends_with($ability, '_category') || str_ends_with($ability, '_promotion') || str_ends_with($ability, '_brand') => 'shop',
+            str_ends_with($ability, '_product') || str_ends_with($ability, '_category') || str_ends_with($ability, '_promotion') || str_ends_with($ability, '_brand') || str_ends_with($ability, '_review') => 'shop',
             str_ends_with($ability, '_user') || str_ends_with($ability, '_customer') => 'customers',
             str_ends_with($ability, '_payment') => 'finance',
             str_ends_with($ability, '_slider_item') => 'marketing',
             str_ends_with($ability, '_delivery_option') || str_ends_with($ability, '_payment_option') || str_ends_with($ability, '_country') => 'settings',
-            str_ends_with($ability, '_admin_user') || str_ends_with($ability, '_admin_role') || str_ends_with($ability, '_stripe_event') => 'system',
             default => null,
         };
     }
@@ -158,7 +178,8 @@ class AdminUser extends Authenticatable implements FilamentUser, HasAppAuthentic
             return true;
         }
 
-        $permissions = $this->adminRole->permissions;
+        // An admin without a role has no rights rather than an error.
+        $permissions = $this->adminRole->permissions ?? [];
 
         if (in_array('*', $permissions, true) || in_array($ability, $permissions, true)) {
             return true;

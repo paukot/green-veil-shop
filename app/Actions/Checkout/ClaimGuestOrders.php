@@ -1,26 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Checkout;
 
 use App\Models\Order;
 use App\Models\User;
 
-class ClaimGuestOrders
+final class ClaimGuestOrders
 {
     /**
-     * Associate unassigned guest orders with the user by matching customer_email.
+     * Attach guest orders placed in the current session to the user who just signed in.
      *
-     * Email verification is disabled in this demo, so the address is trusted as given.
+     * Orders are matched by the public IDs this session remembered at checkout, never by email:
+     * this demo does not verify addresses, so anyone could register with someone else's email.
+     *
+     * @param  list<string>  $publicIds
      */
-    public function execute(User $user): int
+    public function execute(User $user, array $publicIds): int
     {
-        if (empty($user->email)) {
+        if ($publicIds === []) {
             return 0;
         }
 
         return Order::query()
             ->whereNull('user_id')
-            ->where('customer_email', $user->email)
+            ->whereIn('public_id', $publicIds)
             ->update(['user_id' => $user->id]);
     }
 }

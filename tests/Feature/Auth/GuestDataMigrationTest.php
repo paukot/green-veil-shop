@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\CartItem;
@@ -7,24 +9,15 @@ use App\Models\Favourite;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\GuestOrderSession;
 use Illuminate\Support\Facades\Hash;
 
 describe('Guest Data Migration', function () {
     describe('Session Cart & Favourites Migration', function () {
         it('merges guest cart items and favourites into customer account on login', function () {
-            $productA = Product::factory()->create([
-                'price' => 25.00,
-                'stock_quantity' => 10,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $productA = Product::factory()->withDefaultVariant(['price_cents' => 2500, 'stock_quantity' => 10, 'track_inventory' => true])->create(['is_active' => true]);
 
-            $productB = Product::factory()->create([
-                'price' => 45.00,
-                'stock_quantity' => 5,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $productB = Product::factory()->withDefaultVariant(['price_cents' => 4500, 'stock_quantity' => 5, 'track_inventory' => true])->create(['is_active' => true]);
 
             $user = User::factory()->create([
                 'email' => 'merge-customer@greenveil.test',
@@ -33,11 +26,7 @@ describe('Guest Data Migration', function () {
 
             $this->withSession([
                 'cart' => [
-                    $productA->id => [
-                        'id' => $productA->id,
-                        'product_id' => $productA->id,
-                        'quantity' => 2,
-                    ],
+                    defaultVariant($productA)->id => 2,
                 ],
                 'favourites' => [$productB->id],
             ]);
@@ -50,7 +39,7 @@ describe('Guest Data Migration', function () {
             $this->assertAuthenticated();
             $response->assertRedirect(route('home'));
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $productA->id)->value('quantity'))->toBe(2);
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($productA)->id)->value('quantity'))->toBe(2);
             expect(Favourite::where('user_id', $user->id)->where('product_id', $productB->id)->exists())->toBeTrue();
 
             expect(session()->has('cart'))->toBeFalse();
@@ -58,11 +47,7 @@ describe('Guest Data Migration', function () {
         });
 
         it('increments existing database cart item quantity when merging duplicate guest item', function () {
-            $product = Product::factory()->create([
-                'stock_quantity' => 10,
-                'track_inventory' => true,
-                'is_active' => true,
-            ]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 10, 'track_inventory' => true])->create(['is_active' => true]);
 
             $user = User::factory()->create([
                 'email' => 'merge-existing@greenveil.test',
@@ -71,17 +56,13 @@ describe('Guest Data Migration', function () {
 
             CartItem::create([
                 'user_id' => $user->id,
-                'product_id' => $product->id,
+                'product_variant_id' => defaultVariant($product)->id,
                 'quantity' => 3,
             ]);
 
             $this->withSession([
                 'cart' => [
-                    $product->id => [
-                        'id' => $product->id,
-                        'product_id' => $product->id,
-                        'quantity' => 2,
-                    ],
+                    defaultVariant($product)->id => 2,
                 ],
             ]);
 
@@ -90,15 +71,15 @@ describe('Guest Data Migration', function () {
                 'password' => 'password123',
             ]);
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $product->id)->value('quantity'))->toBe(5);
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($product)->id)->value('quantity'))->toBe(5);
         });
 
         it('merges guest cart and favourites on new customer registration', function () {
-            $product = Product::factory()->create(['stock_quantity' => 10, 'is_active' => true]);
+            $product = Product::factory()->withDefaultVariant(['stock_quantity' => 10])->create(['is_active' => true]);
 
             $this->withSession([
                 'cart' => [
-                    $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 1],
+                    defaultVariant($product)->id => 1,
                 ],
                 'favourites' => [$product->id],
             ]);
@@ -113,72 +94,74 @@ describe('Guest Data Migration', function () {
             $user = User::where('email', 'registered-merge@greenveil.test')->first();
             expect($user)->not->toBeNull();
 
-            expect(CartItem::where('user_id', $user->id)->where('product_id', $product->id)->exists())->toBeTrue();
+            expect(CartItem::where('user_id', $user->id)->where('product_variant_id', defaultVariant($product)->id)->exists())->toBeTrue();
             expect(Favourite::where('user_id', $user->id)->where('product_id', $product->id)->exists())->toBeTrue();
         });
     });
 
     describe('Guest Order Claiming', function () {
-        it('claims guest orders matching the email when a new account registers', function () {
-            $guestOrder1 = Order::factory()->create([
-                'user_id' => null,
+        it('claims the guest orders placed in this session when a new account registers', function () {
+            $placedHere = Order::factory()->guest()->create([
                 'customer_email' => 'newuser@example.com',
                 'status' => OrderStatus::Processing,
                 'payment_status' => PaymentStatus::Paid,
             ]);
 
-            $guestOrder2 = Order::factory()->create([
-                'user_id' => null,
-                'customer_email' => 'newuser@example.com',
+            $alsoPlacedHere = Order::factory()->guest()->create([
+                'customer_email' => 'typo@example.com',
                 'status' => OrderStatus::PendingPayment,
                 'payment_status' => PaymentStatus::Unpaid,
             ]);
 
-            $otherGuestOrder = Order::factory()->create([
-                'user_id' => null,
-                'customer_email' => 'someoneelse@example.com',
-            ]);
-
-            $response = $this->post('/register', [
+            $this->withSession(guestOrderSession($placedHere, $alsoPlacedHere))->post('/register', [
                 'name' => 'New Customer',
                 'email' => 'newuser@example.com',
                 'password' => 'SecurePass123!',
                 'password_confirmation' => 'SecurePass123!',
-            ]);
+            ])->assertRedirect(route('home'));
 
-            $response->assertRedirect(route('home'));
+            $user = User::where('email', 'newuser@example.com')->firstOrFail();
 
-            $user = User::where('email', 'newuser@example.com')->first();
-            expect($user)->not->toBeNull();
-            $guestOrder1->refresh();
-            $guestOrder2->refresh();
-            $otherGuestOrder->refresh();
-
-            expect($guestOrder1->user_id)->toBe($user->id);
-            expect($guestOrder2->user_id)->toBe($user->id);
-            expect($otherGuestOrder->user_id)->toBeNull();
+            expect($placedHere->fresh()->user_id)->toBe($user->id)
+                ->and($alsoPlacedHere->fresh()->user_id)->toBe($user->id)
+                ->and(session(GuestOrderSession::SESSION_KEY))->toBeNull();
         });
 
-        it('claims existing guest orders matching customer email on login', function () {
+        it('claims the guest orders placed in this session on login', function () {
             $user = User::factory()->create([
                 'email' => 'returning@example.com',
                 'password' => Hash::make('SecretPass123!'),
             ]);
 
-            $guestOrder = Order::factory()->create([
-                'user_id' => null,
+            $guestOrder = Order::factory()->guest()->create([
                 'customer_email' => 'returning@example.com',
                 'status' => OrderStatus::Processing,
                 'payment_status' => PaymentStatus::Paid,
             ]);
 
-            $this->post('/login', [
+            $this->withSession(guestOrderSession($guestOrder))->post('/login', [
                 'email' => 'returning@example.com',
                 'password' => 'SecretPass123!',
             ]);
 
-            $guestOrder->refresh();
-            expect($guestOrder->user_id)->toBe($user->id);
+            expect($guestOrder->fresh()->user_id)->toBe($user->id);
+        });
+
+        it('does not hand over guest orders from another session that share the email', function () {
+            $victimOrder = Order::factory()->guest()->create([
+                'customer_email' => 'victim@example.com',
+                'status' => OrderStatus::Processing,
+                'payment_status' => PaymentStatus::Paid,
+            ]);
+
+            $this->post('/register', [
+                'name' => 'Not The Owner',
+                'email' => 'victim@example.com',
+                'password' => 'SecurePass123!',
+                'password_confirmation' => 'SecurePass123!',
+            ])->assertRedirect(route('home'));
+
+            expect($victimOrder->fresh()->user_id)->toBeNull();
         });
     });
 });

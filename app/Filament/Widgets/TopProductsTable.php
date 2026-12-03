@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
 use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\ImageColumn;
@@ -16,7 +19,7 @@ class TopProductsTable extends BaseWidget
 
     public static function canView(): bool
     {
-        $user = filament()->auth()->user();
+        $user = AdminUser::current();
 
         return (bool) ($user?->hasCategoryAccess('shop') || $user?->hasCategoryAccess('orders'));
     }
@@ -37,7 +40,7 @@ class TopProductsTable extends BaseWidget
                     ->join('orders', 'order_items.order_id', '=', 'orders.id')
                     ->where('orders.payment_status', PaymentStatus::Paid)
                     ->where('orders.created_at', '>=', now()->subDays(30))
-                    ->selectRaw('products.*, SUM(order_items.quantity) as units_sold, SUM(order_items.subtotal) as total_revenue')
+                    ->selectRaw('products.*, SUM(order_items.quantity) as units_sold, SUM(order_items.line_total_cents) as total_revenue')
                     ->groupBy('products.id')
                     ->orderByDesc('units_sold')
                     ->limit(5)
@@ -45,8 +48,7 @@ class TopProductsTable extends BaseWidget
             ->columns([
                 ImageColumn::make('main_image')
                     ->label('')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('name')
                     ->label('Product')
                     ->limit(20)
@@ -58,7 +60,7 @@ class TopProductsTable extends BaseWidget
                     ->formatStateUsing(fn (mixed $state): string => "{$state} sold"),
                 TextColumn::make('total_revenue')
                     ->label('Revenue')
-                    ->money('EUR')
+                    ->money(config('shop.currency'), divideBy: 100)
                     ->weight('bold'),
             ])
             ->recordActions([

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\AdminRoles;
 
 use App\Filament\Resources\AdminRoles\Pages\CreateAdminRole;

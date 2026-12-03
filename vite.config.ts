@@ -6,6 +6,12 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// Vitest resolves this config the way a dev server would, so the Laravel plugin refuses to
+// load in CI. Tests start no HMR server, and they still need the plugin's `@` alias.
+if (process.env.VITEST) {
+    process.env.LARAVEL_BYPASS_ENV_CHECK = '1';
+}
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -35,6 +41,19 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    // Bundle every dependency into bootstrap/ssr/ssr.js, so the production image can run the
+    // SSR server with Node alone, without shipping node_modules.
+    ssr: {
+        noExternal: true,
+    },
+    // `vp test`: unit tests for the storefront's plain TypeScript (sync logic, money). They
+    // stub the few browser APIs they touch, so they run in Node without a DOM library.
+    test: {
+        include: ['resources/js/**/*.test.ts'],
+        environment: 'node',
+        restoreMocks: true,
+        unstubGlobals: true,
+    },
     server: {
         watch: {
             ignored: [
@@ -54,7 +73,6 @@ export default defineConfig({
             'bootstrap/ssr/**',
             'tailwind.config.js',
             'resources/js/actions/**',
-            'resources/js/components/ui/*',
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
         ],
@@ -73,7 +91,6 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
-            'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],
         sortTailwindcss: {

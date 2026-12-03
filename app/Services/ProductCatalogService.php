@@ -1,24 +1,65 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Claim;
 use App\Models\Country;
 use App\Models\Effect;
 use App\Models\HairType;
 use App\Models\Ingredient;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\SkinType;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 class ProductCatalogService
 {
+    /** @var list<string> Product copy covered by the FULLTEXT index. */
+    private const array SEARCH_COLUMNS = ['name', 'short_description', 'description'];
+
+    /** The listing orders a shopper can pick, as the `sort` URL value. */
+    public const array SORTS = ['featured', 'newest', 'top_rated', 'price_asc', 'price_desc', 'name_asc', 'name_desc'];
+
+    /**
+     * Facets filtered through a relation, matched by slug: relation => URL name.
+     *
+     * @var array<string, string>
+     */
+    private const array RELATION_FILTERS = [
+        'category' => 'category',
+        'brand' => 'brands',
+        'skinTypes' => 'skin_types',
+        'hairTypes' => 'hair_types',
+        'effects' => 'effects',
+        'ingredients' => 'ingredients',
+        'claims' => 'claims',
+    ];
+
+    /**
+     * Facets stored on the product row: column => URL name.
+     *
+     * @var array<string, string>
+     */
+    private const array COLUMN_FILTERS = [
+        'classification' => 'classifications',
+        'formula_type' => 'formula_types',
+        'gender' => 'genders',
+        'spf' => 'spf',
+        'manufactured_in' => 'manufactured_in',
+    ];
+
     /**
      * Build an active products query filtered and sorted by parameters.
      *
@@ -32,14 +73,12 @@ class ProductCatalogService
                 'id',
                 'category_id',
                 'brand_id',
-                'sku',
                 'slug',
                 'name',
                 'short_description',
-                'price',
-                'compare_at_price',
-                'stock_quantity',
-                'track_inventory',
+                'min_price_cents',
+                'rating_avg',
+                'rating_count',
                 'is_active',
                 'is_featured',
                 'sort_order',
@@ -50,124 +89,74 @@ class ProductCatalogService
                 'created_at',
             ])
             ->where('is_active', true)
-            ->with(['category:id,slug,name', 'brand:id,slug,name'])
-            ->withCount('variants');
+            ->with(['category:id,slug,name', 'brand:id,slug,name', 'activeVariants']);
 
-        // Search term
+        // Search term: every word must appear (as a word prefix) in the copy, or the term in a SKU.
+        $searchQuery = null;
         if (! empty($filters['q'])) {
             $term = trim((string) $filters['q']);
-            $query->where(function (Builder $q) use ($term) {
-                $q->where('name', 'like', "%{$term}%")
-                    ->orWhere('short_description', 'like', "%{$term}%")
-                    ->orWhere('description', 'like', "%{$term}%")
-                    ->orWhere('sku', 'like', "%{$term}%");
-            });
+            $searchQuery = $this->fullTextQuery($term);
+
+            if ($searchQuery !== null) {
+                $query->joinSub($this->searchMatches($searchQuery, $term), 'search', 'search.product_id', '=', 'products.id');
+            } else {
+                $query->where(function (Builder $matches) use ($term): void {
+                    $this->whereContains($matches, self::SEARCH_COLUMNS, $term);
+                    $matches->orWhereHas('variants', fn (Builder $variants) => $this->whereContains($variants, ['sku'], $term));
+                });
+            }
         }
 
-        // Category filter (slug or comma-separated string or array)
-        $categorySlugs = $this->parseList($filters['category'] ?? null);
-        if (! empty($categorySlugs)) {
-            $query->whereHas('category', function (Builder $q) use ($categorySlugs) {
-                $q->whereIn('slug', $categorySlugs);
-            });
+        // Facets: each takes a slug list, comma-separated or as an array.
+        foreach (self::RELATION_FILTERS as $relation => $param) {
+            $slugs = $this->parseList($filters[$param] ?? null);
+            if ($slugs !== []) {
+                $query->whereHas($relation, fn (Builder $related) => $related->whereIn('slug', $slugs));
+            }
         }
 
-        // Brand filter (slugs)
-        $brandSlugs = $this->parseList($filters['brand'] ?? $filters['brands'] ?? null);
-        if (! empty($brandSlugs)) {
-            $query->whereHas('brand', function (Builder $q) use ($brandSlugs) {
-                $q->whereIn('slug', $brandSlugs);
-            });
+        foreach (self::COLUMN_FILTERS as $column => $param) {
+            $values = $this->parseList($filters[$param] ?? null);
+            if ($values !== []) {
+                $query->whereIn($column, $values);
+            }
         }
 
-        // Relational Lookups
-        $skinTypes = $this->parseList($filters['skin_type'] ?? $filters['skin_types'] ?? null);
-        if (! empty($skinTypes)) {
-            $query->whereHas('skinTypes', function (Builder $q) use ($skinTypes) {
-                $q->whereIn('slug', $skinTypes);
-            });
-        }
-
-        $hairTypes = $this->parseList($filters['hair_type'] ?? $filters['hair_types'] ?? null);
-        if (! empty($hairTypes)) {
-            $query->whereHas('hairTypes', function (Builder $q) use ($hairTypes) {
-                $q->whereIn('slug', $hairTypes);
-            });
-        }
-
-        $effects = $this->parseList($filters['effect'] ?? $filters['effects'] ?? null);
-        if (! empty($effects)) {
-            $query->whereHas('effects', function (Builder $q) use ($effects) {
-                $q->whereIn('slug', $effects);
-            });
-        }
-
-        $ingredients = $this->parseList($filters['ingredient'] ?? $filters['ingredients'] ?? null);
-        if (! empty($ingredients)) {
-            $query->whereHas('ingredients', function (Builder $q) use ($ingredients) {
-                $q->whereIn('slug', $ingredients);
-            });
-        }
-
-        $claims = $this->parseList($filters['claim'] ?? $filters['claims'] ?? null);
-        if (! empty($claims)) {
-            $query->whereHas('claims', function (Builder $q) use ($claims) {
-                $q->whereIn('slug', $claims);
-            });
-        }
-
-        // Scalar direct filters
-        $classifications = $this->parseList($filters['classification'] ?? $filters['classifications'] ?? null);
-        if (! empty($classifications)) {
-            $query->whereIn('classification', $classifications);
-        }
-
-        $formulaTypes = $this->parseList($filters['formula_type'] ?? $filters['formula_types'] ?? null);
-        if (! empty($formulaTypes)) {
-            $query->whereIn('formula_type', $formulaTypes);
-        }
-
-        $genders = $this->parseList($filters['gender'] ?? $filters['genders'] ?? null);
-        if (! empty($genders)) {
-            $query->whereIn('gender', $genders);
-        }
-
-        $spf = $this->parseList($filters['spf'] ?? null);
-        if (! empty($spf)) {
-            $query->whereIn('spf', $spf);
-        }
-
-        $origins = $this->parseList($filters['manufactured_in'] ?? $filters['origin'] ?? $filters['origins'] ?? null);
-        if (! empty($origins)) {
-            $query->whereIn('manufactured_in', $origins);
-        }
-
-        // Price range
+        // Price range, in whole euros from the URL, against the cheapest variant
         if (isset($filters['min_price']) && is_numeric($filters['min_price'])) {
-            $query->where('price', '>=', (float) $filters['min_price']);
+            $query->where('min_price_cents', '>=', Money::fromDecimal($filters['min_price'])->cents);
         }
 
         if (isset($filters['max_price']) && is_numeric($filters['max_price'])) {
-            $query->where('price', '<=', (float) $filters['max_price']);
+            $query->where('min_price_cents', '<=', Money::fromDecimal($filters['max_price'])->cents);
         }
 
-        // Stock availability
+        // Stock availability: any active variant that can be bought
         if (! empty($filters['in_stock']) && in_array($filters['in_stock'], [true, '1', 'true', 1], true)) {
-            $query->where(function (Builder $q) {
-                $q->where('track_inventory', false)
-                    ->orWhere('stock_quantity', '>', 0);
+            $query->whereHas('activeVariants', function (Builder $variants) {
+                $variants->where(fn (Builder $q) => $q->where('track_inventory', false)->orWhere('stock_quantity', '>', 0));
             });
+        }
+
+        // Rating: average of approved reviews, e.g. 4 for "4 stars & up"
+        if (isset($filters['min_rating']) && is_numeric($filters['min_rating'])) {
+            $query->where('rating_avg', '>=', (int) $filters['min_rating']);
         }
 
         // Sorting
         $sort = $filters['sort'] ?? 'featured';
         match ($sort) {
-            'price_asc' => $query->orderBy('price', 'asc'),
-            'price_desc' => $query->orderBy('price', 'desc'),
+            'price_asc' => $query->orderBy('min_price_cents', 'asc'),
+            'price_desc' => $query->orderBy('min_price_cents', 'desc'),
             'newest' => $query->latest('id'),
+            // Unrated products go last; between equal averages, the better-established one wins.
+            'top_rated' => $query->orderByRaw('rating_avg IS NULL')->orderByDesc('rating_avg')->orderByDesc('rating_count')->latest('id'),
             'name_asc' => $query->orderBy('name', 'asc'),
             'name_desc' => $query->orderBy('name', 'desc'),
-            default => $query->orderByDesc('is_featured')->orderBy('sort_order')->latest('id'),
+            // A search with no explicit sort puts the closest matches first.
+            default => $searchQuery !== null
+                ? $query->orderByDesc('search.relevance')->latest('id')
+                : $query->orderByDesc('is_featured')->orderBy('sort_order')->latest('id'),
         };
 
         return $query;
@@ -194,91 +183,155 @@ class ProductCatalogService
             ? CacheKey::CatalogFacetsGlobal->value
             : CacheKey::CatalogFacetsCategoryPrefix->with(implode('-', $normalizedCategoryIds));
 
-        return AppCache::remember($cacheKey, function () use ($normalizedCategoryIds): array {
-            $activeProductsConstraint = $normalizedCategoryIds
-                ? fn (Builder $q) => $q->where('is_active', true)->whereIn('category_id', $normalizedCategoryIds)
-                : fn (Builder $q) => $q->where('is_active', true);
+        return StorefrontCache::remember($cacheKey, fn (): array => [
+            'brands' => $this->taxonomyFacet(new Brand, 'name', $normalizedCategoryIds),
+            'skin_types' => $this->taxonomyFacet(new SkinType, 'sort_order', $normalizedCategoryIds),
+            'hair_types' => $this->taxonomyFacet(new HairType, 'sort_order', $normalizedCategoryIds),
+            'effects' => $this->taxonomyFacet(new Effect, 'sort_order', $normalizedCategoryIds),
+            'ingredients' => $this->taxonomyFacet(new Ingredient, 'sort_order', $normalizedCategoryIds),
+            'claims' => $this->taxonomyFacet(new Claim, 'sort_order', $normalizedCategoryIds),
+            'classifications' => $this->columnFacet('classification', $normalizedCategoryIds),
+            'formula_types' => $this->columnFacet('formula_type', $normalizedCategoryIds),
+            'genders' => $this->columnFacet('gender', $normalizedCategoryIds),
+            'spf' => $this->columnFacet('spf', $normalizedCategoryIds),
+            'origins' => array_map(
+                fn (array $origin): array => [...$origin, 'name' => Country::getNameByCode($origin['value']) ?? $origin['value']],
+                $this->columnFacet('manufactured_in', $normalizedCategoryIds),
+            ),
+        ]);
+    }
 
-            $formatTaxonomy = function (Builder $query) use ($activeProductsConstraint): array {
-                /** @var Collection<int, Model> $items */
-                $items = $query
-                    ->whereHas('products', $activeProductsConstraint)
-                    ->withCount(['products' => $activeProductsConstraint])
-                    ->get(['id', 'name', 'slug']);
+    /**
+     * Active products, limited to the given categories when there are any.
+     *
+     * @param  list<int>|null  $categoryIds
+     * @param  Builder<Product>|null  $query  A products query to constrain, e.g. inside whereHas().
+     * @return Builder<Product>
+     */
+    private function activeProducts(?array $categoryIds, ?Builder $query = null): Builder
+    {
+        return ($query ?? Product::query())
+            ->where('is_active', true)
+            ->when($categoryIds, fn (Builder $products) => $products->whereIn('category_id', $categoryIds));
+    }
 
-                return $items->map(fn ($item): array => [
-                    'id' => (int) $item->getAttribute('id'),
-                    'name' => (string) $item->getAttribute('name'),
-                    'slug' => (string) $item->getAttribute('slug'),
-                    'products_count' => (int) ($item->getAttribute('products_count') ?? 0),
-                ])->values()->all();
-            };
+    /**
+     * Taxonomy terms used by at least one active product, with how many use each.
+     *
+     * One join and GROUP BY rather than whereHas() plus a correlated count per term: on
+     * 10,000 products that is about half the time, which matters while the cache is cold.
+     *
+     * @param  list<int>|null  $categoryIds
+     * @return array<int, array{id: int, name: string, slug: string, products_count: int}>
+     */
+    private function taxonomyFacet(Brand|SkinType|HairType|Effect|Ingredient|Claim $taxonomy, string $orderBy, ?array $categoryIds): array
+    {
+        $table = $taxonomy->getTable();
+        $products = $taxonomy->products();
 
-            $formatScalar = function (string $column) use ($normalizedCategoryIds): array {
-                $selectExpression = match ($column) {
-                    'classification' => 'classification as value, count(*) as count',
-                    'formula_type' => 'formula_type as value, count(*) as count',
-                    'gender' => 'gender as value, count(*) as count',
-                    'spf' => 'spf as value, count(*) as count',
-                    default => 'id as value, count(*) as count',
-                };
+        // The taxonomy's own query, so its soft-delete scope still applies.
+        $query = $taxonomy->newQuery()->toBase();
 
-                /** @var Collection<int, Product> $items */
-                $items = Product::query()
-                    ->where('is_active', true)
-                    ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                    ->whereNotNull($column)
-                    ->selectRaw($selectExpression)
-                    ->groupBy($column)
-                    ->get();
+        if ($products instanceof BelongsToMany) {
+            $query->join($products->getTable(), $products->getQualifiedForeignPivotKeyName(), '=', "{$table}.id")
+                ->join('products', 'products.id', '=', $products->getQualifiedRelatedPivotKeyName());
+        } else {
+            $query->join('products', $products->getQualifiedForeignKeyName(), '=', "{$table}.id");
+        }
 
-                return $items->map(fn ($item): array => [
-                    'value' => (string) $item->getAttribute('value'),
-                    'count' => (int) $item->getAttribute('count'),
-                ])->values()->all();
-            };
+        return $query
+            ->where('products.is_active', true)
+            ->whereNull('products.deleted_at')
+            ->when($categoryIds, fn (QueryBuilder $matching) => $matching->whereIn('products.category_id', $categoryIds))
+            ->select("{$table}.id", "{$table}.name", "{$table}.slug")
+            ->selectRaw('count(*) as products_count')
+            ->groupBy("{$table}.id", "{$table}.name", "{$table}.slug", "{$table}.{$orderBy}")
+            ->orderBy("{$table}.{$orderBy}")
+            ->get()
+            ->map(fn (object $term): array => [
+                'id' => (int) $term->id,
+                'name' => (string) $term->name,
+                'slug' => (string) $term->slug,
+                'products_count' => (int) $term->products_count,
+            ])
+            ->values()
+            ->all();
+    }
 
-            return [
-                'brands' => $formatTaxonomy(Brand::query()->orderBy('name')),
-                'skin_types' => $formatTaxonomy(SkinType::query()->orderBy('sort_order')),
-                'hair_types' => $formatTaxonomy(HairType::query()->orderBy('sort_order')),
-                'effects' => $formatTaxonomy(Effect::query()->orderBy('sort_order')),
-                'ingredients' => $formatTaxonomy(Ingredient::query()->orderBy('sort_order')),
-                'claims' => $formatTaxonomy(Claim::query()->orderBy('sort_order')),
-                'classifications' => $formatScalar('classification'),
-                'formula_types' => $formatScalar('formula_type'),
-                'genders' => $formatScalar('gender'),
-                'spf' => $formatScalar('spf'),
+    /**
+     * The distinct values of a product column among active products, with counts.
+     *
+     * @param  'classification'|'formula_type'|'gender'|'spf'|'manufactured_in'  $column
+     * @param  list<int>|null  $categoryIds
+     * @return array<int, array{value: string, count: int}>
+     */
+    private function columnFacet(string $column, ?array $categoryIds): array
+    {
+        return $this->activeProducts($categoryIds)
+            ->toBase()
+            ->whereNotNull($column)
+            ->select("{$column} as value")
+            ->selectRaw('count(*) as count')
+            ->groupBy($column)
+            ->get()
+            ->map(fn (object $row): array => [
+                'value' => (string) $row->value,
+                'count' => (int) $row->count,
+            ])
+            ->values()
+            ->all();
+    }
 
-                'origins' => Product::query()
-                    ->where('is_active', true)
-                    ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                    ->whereNotNull('manufactured_in')
-                    ->selectRaw('manufactured_in as value, count(*) as count')
-                    ->groupBy('manufactured_in')
-                    ->get()
-                    ->map(function (Product $item): array {
-                        $val = (string) $item->getAttribute('value');
+    /**
+     * The term as a MySQL boolean-mode query in which every word is required and may be the
+     * start of a longer word ("hydra crea" finds "hydrating cream"). Null where FULLTEXT is
+     * unavailable (SQLite) or the term has no indexable word, so the caller falls back to LIKE.
+     */
+    private function fullTextQuery(string $term): ?string
+    {
+        if (! in_array((new Product)->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return null;
+        }
 
-                        return [
-                            'value' => $val,
-                            'count' => (int) $item->getAttribute('count'),
-                            'name' => Country::getNameByCode($val) ?? $val,
-                        ];
-                    })
-                    ->values()
-                    ->all(),
+        // Words only: boolean-mode operators in the input would change the meaning. InnoDB does
+        // not index words shorter than three characters, so requiring one would match nothing.
+        $words = array_filter(
+            preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($term)) ?: [],
+            fn (string $word): bool => mb_strlen($word) >= 3,
+        );
 
-                'price_bounds' => [
-                    'min' => (float) (Product::where('is_active', true)
-                        ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                        ->min('price') ?? 0),
-                    'max' => (float) (Product::where('is_active', true)
-                        ->when($normalizedCategoryIds, fn (Builder $q) => $q->whereIn('category_id', $normalizedCategoryIds))
-                        ->max('price') ?? 0),
-                ],
-            ];
-        }, [CacheTag::Catalog, CacheTag::Taxonomies]);
+        return $words === [] ? null : implode(' ', array_map(fn (string $word): string => "+{$word}*", $words));
+    }
+
+    /**
+     * Product IDs matching a search, with a relevance score: copy matches from the FULLTEXT
+     * index, plus products with the term in a variant's SKU.
+     *
+     * Found on its own and joined, because MySQL only uses a FULLTEXT index when MATCH drives
+     * the lookup. Next to other conditions (is_active, an OR) it scores every row instead,
+     * which on 10,000 products turned a 5 ms search into 8 seconds.
+     */
+    private function searchMatches(string $searchQuery, string $term): QueryBuilder
+    {
+        $columns = implode(', ', self::SEARCH_COLUMNS);
+
+        $copyMatches = Product::query()
+            ->toBase()
+            ->select('id as product_id')
+            ->selectRaw("match ({$columns}) against (? in boolean mode) as relevance", [$searchQuery])
+            ->whereFullText(self::SEARCH_COLUMNS, $searchQuery, ['mode' => 'boolean']);
+
+        $skuMatches = ProductVariant::query()
+            ->toBase()
+            ->select('product_id')
+            ->selectRaw('0 as relevance')
+            ->whereRaw("sku like ? escape '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%']);
+
+        return DB::query()
+            ->fromSub($copyMatches->unionAll($skuMatches), 'matches')
+            ->select('product_id')
+            ->selectRaw('max(relevance) as relevance')
+            ->groupBy('product_id');
     }
 
     /**
@@ -293,5 +346,39 @@ class ProductCatalogService
         $items = is_array($value) ? $value : explode(',', (string) $value);
 
         return array_values(array_filter(array_map('trim', $items)));
+    }
+
+    /**
+     * Active categories whose name contains the term, for the live search panel.
+     *
+     * @return Collection<int, Category>
+     */
+    public function searchCategories(string $term, int $limit = 3): Collection
+    {
+        $query = Category::query()->where('is_active', true);
+        $this->whereContains($query, ['name'], $term);
+
+        return $query->orderBy('sort_order')->limit($limit)->get(['id', 'slug', 'name']);
+    }
+
+    /**
+     * Match rows where any of the columns contains the term. `%` and `_` typed by the shopper
+     * are matched literally. `!` is the escape character because, unlike a backslash, it
+     * means the same thing to MySQL and SQLite.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<literal-string>  $columns  Column names written in code, never user input.
+     */
+    private function whereContains(Builder $query, array $columns, string $term): void
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+
+        $query->where(function (Builder $nested) use ($columns, $pattern): void {
+            foreach ($columns as $column) {
+                $nested->orWhereRaw($column." like ? escape '!'", [$pattern]);
+            }
+        });
     }
 }

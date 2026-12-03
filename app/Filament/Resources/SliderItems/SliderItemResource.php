@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\SliderItems;
 
 use App\Filament\Resources\SliderItems\Pages\CreateSliderItem;
 use App\Filament\Resources\SliderItems\Pages\EditSliderItem;
 use App\Filament\Resources\SliderItems\Pages\ListSliderItems;
+use App\Filament\Resources\SliderItems\Pages\ViewSliderItem;
 use App\Filament\Resources\SliderItems\Schemas\SliderItemForm;
 use App\Filament\Resources\SliderItems\Tables\SliderItemsTable;
 use App\Models\SliderItem;
@@ -53,6 +56,7 @@ class SliderItemResource extends Resource
         return [
             'index' => ListSliderItems::route('/'),
             'create' => CreateSliderItem::route('/create'),
+            'view' => ViewSliderItem::route('/{record}'),
             'edit' => EditSliderItem::route('/{record}/edit'),
         ];
     }

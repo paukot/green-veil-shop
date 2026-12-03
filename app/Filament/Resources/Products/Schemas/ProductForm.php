@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Forms\MoneyInput;
 use App\Models\Brand;
 use App\Models\Country;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\KeyValue;
@@ -22,7 +26,7 @@ use Illuminate\Support\Str;
 
 class ProductForm
 {
-    public const CLASSIFICATIONS = [
+    public const array CLASSIFICATIONS = [
         'drugstore' => 'Drugstore / Mass-Market',
         'dermocosmetic' => 'Dermocosmetic / Pharmacy',
         'natural_organic' => 'Natural & Organic',
@@ -31,14 +35,14 @@ class ProductForm
         'k_beauty' => 'K-Beauty',
     ];
 
-    public const GENDERS = [
+    public const array GENDERS = [
         'unisex' => 'Unisex',
         'women' => 'Women',
         'men' => 'Men',
         'kids' => 'Kids',
     ];
 
-    public const AGE_RANGES = [
+    public const array AGE_RANGES = [
         'all' => 'All Ages',
         'teen' => 'Teens',
         '20+' => '20+',
@@ -48,7 +52,7 @@ class ProductForm
         '60+' => '60+',
     ];
 
-    public const FORMULA_TYPES = [
+    public const array FORMULA_TYPES = [
         'serum' => 'Serum',
         'cream' => 'Cream',
         'gel' => 'Gel',
@@ -63,7 +67,7 @@ class ProductForm
         'mask' => 'Treatment Mask',
     ];
 
-    public const SPF_OPTIONS = [
+    public const array SPF_OPTIONS = [
         'none' => 'No SPF',
         'SPF 15' => 'SPF 15',
         'SPF 20' => 'SPF 20',
@@ -72,7 +76,7 @@ class ProductForm
         'SPF 50+' => 'SPF 50+',
     ];
 
-    public const UNITS = [
+    public const array UNITS = [
         'ml' => 'Milliliters (ml)',
         'g' => 'Grams (g)',
         'pcs' => 'Pieces (pcs)',
@@ -80,7 +84,7 @@ class ProductForm
         'kg' => 'Kilograms (kg)',
     ];
 
-    public const PAO_OPTIONS = [
+    public const array PAO_OPTIONS = [
         3 => '3 Months (3M)',
         6 => '6 Months (6M)',
         12 => '12 Months (12M)',
@@ -170,27 +174,12 @@ class ProductForm
                                     ]),
                             ]),
 
-                        // Tab 2: Pricing, Volume & Inventory
+                        // Tab 2: Volume, unit pricing and the first variant
                         Tab::make('Price & Inventory')
                             ->schema([
-                                Section::make('Pricing & Unit Price Calculation (EU Directive 98/6/EC)')
-                                    ->description('Base amount and net volume are used to display mandatory unit prices (e.g. €30.79 / 100 ml).')
+                                Section::make('Unit Price Calculation (EU Directive 98/6/EC)')
+                                    ->description('Net volume and base amount turn each variant\'s price into the mandatory unit price (e.g. €30.79 / 100 ml).')
                                     ->schema([
-                                        Grid::make(2)
-                                            ->schema([
-                                                TextInput::make('price')
-                                                    ->label('Current Price')
-                                                    ->numeric()
-                                                    ->required()
-                                                    ->prefix('€')
-                                                    ->minValue(0),
-                                                TextInput::make('compare_at_price')
-                                                    ->label('Compare at Price (Original)')
-                                                    ->numeric()
-                                                    ->prefix('€')
-                                                    ->nullable()
-                                                    ->helperText('Original strikethrough price showing discount percentage'),
-                                            ]),
                                         Grid::make(3)
                                             ->schema([
                                                 TextInput::make('volume')
@@ -213,14 +202,33 @@ class ProductForm
                                             ]),
                                     ]),
 
-                                Section::make('Inventory & Barcodes')
+                                // Every product needs one purchasable variant, so creation asks for it
+                                // here; shades and sizes are added afterwards in the Variants tab.
+                                Section::make('Default Variant')
+                                    ->description('What shoppers buy: price, SKU and stock. Add shades or sizes after saving.')
+                                    ->statePath('default_variant')
+                                    ->visibleOn('create')
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
+                                                TextInput::make('name')
+                                                    ->label('Variant Name')
+                                                    ->placeholder('e.g. 50 ml, Standard')
+                                                    ->default('Standard')
+                                                    ->required()
+                                                    ->maxLength(255),
                                                 TextInput::make('sku')
                                                     ->label('SKU (Stock Keeping Unit)')
-                                                    ->unique(Product::class, 'sku', ignoreRecord: true)
-                                                    ->nullable(),
+                                                    ->required()
+                                                    ->unique(ProductVariant::class, 'sku')
+                                                    ->maxLength(255),
+                                                MoneyInput::make('price_cents')
+                                                    ->label('Price')
+                                                    ->required(),
+                                                MoneyInput::make('compare_at_price_cents')
+                                                    ->label('Compare at Price (Original)')
+                                                    ->nullable()
+                                                    ->helperText('Original strikethrough price showing discount percentage'),
                                                 TextInput::make('barcode')
                                                     ->label('Barcode / GTIN-13 / EAN')
                                                     ->placeholder('e.g. 3600531637996')

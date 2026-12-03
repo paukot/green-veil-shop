@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Resources\Countries\Pages\CreateCountry;
 use App\Filament\Resources\Countries\Pages\EditCountry;
 use App\Filament\Resources\Countries\Pages\ListCountries;
@@ -7,6 +9,7 @@ use App\Models\AdminRole;
 use App\Models\AdminUser;
 use App\Models\Country;
 use App\Models\User;
+use App\Services\Cache\StorefrontCache;
 use Livewire\Livewire;
 
 describe('Filament Country Management', function () {
@@ -121,7 +124,7 @@ describe('Filament Country Management', function () {
     });
 
     it('clears and updates cached country options on create, update, and delete', function () {
-        Country::clearCountryCache();
+        StorefrontCache::flush();
         $initialShipping = Country::getShippingOptions();
         expect(collect($initialShipping)->pluck('value'))->not->toContain('IS');
 

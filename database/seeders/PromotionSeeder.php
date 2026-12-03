@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use App\Enums\DiscountType;
@@ -17,8 +19,8 @@ class PromotionSeeder extends Seeder
                 'name' => 'Welcome Offer',
                 'description' => 'Save 10% on your first clean beauty order.',
                 'discount_type' => DiscountType::Percentage,
-                'discount_value' => 10,
-                'minimum_order_amount' => 25,
+                'discount_value' => 1000,
+                'minimum_order_cents' => 2500,
                 'usage_limit' => 5000,
                 'usage_limit_per_user' => 1,
                 'times_used' => 142,
@@ -30,8 +32,8 @@ class PromotionSeeder extends Seeder
                 'name' => 'Glow Discount',
                 'description' => '20% off orders over €60 for radiant skin.',
                 'discount_type' => DiscountType::Percentage,
-                'discount_value' => 20,
-                'minimum_order_amount' => 60,
+                'discount_value' => 2000,
+                'minimum_order_cents' => 6000,
                 'usage_limit' => 1000,
                 'usage_limit_per_user' => 2,
                 'times_used' => 89,
@@ -43,8 +45,8 @@ class PromotionSeeder extends Seeder
                 'name' => 'Summer Glow Weekend',
                 'description' => '15% off across all catalog items.',
                 'discount_type' => DiscountType::Percentage,
-                'discount_value' => 15,
-                'minimum_order_amount' => 40,
+                'discount_value' => 1500,
+                'minimum_order_cents' => 4000,
                 'usage_limit' => 2500,
                 'usage_limit_per_user' => 1,
                 'times_used' => 312,
@@ -56,8 +58,8 @@ class PromotionSeeder extends Seeder
                 'name' => 'Direct €5 Voucher',
                 'description' => 'Save €5 on any order over €30.',
                 'discount_type' => DiscountType::FixedAmount,
-                'discount_value' => 5,
-                'minimum_order_amount' => 30,
+                'discount_value' => 500,
+                'minimum_order_cents' => 3000,
                 'usage_limit' => 10000,
                 'usage_limit_per_user' => 1,
                 'times_used' => 420,
@@ -69,8 +71,8 @@ class PromotionSeeder extends Seeder
                 'name' => 'VIP Member Privilege',
                 'description' => '25% off luxury fragrances and featured skincare.',
                 'discount_type' => DiscountType::Percentage,
-                'discount_value' => 25,
-                'minimum_order_amount' => 80,
+                'discount_value' => 2500,
+                'minimum_order_cents' => 8000,
                 'usage_limit' => 500,
                 'usage_limit_per_user' => 3,
                 'times_used' => 54,

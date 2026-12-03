@@ -77,7 +77,10 @@ const sizeClasses = {
                         class="flex shrink-0 items-start justify-between gap-4 p-6 pb-4"
                     >
                         <div class="flex flex-col gap-2">
-                            <h2 :id="titleId" class="font-serif text-2xl text-ink">
+                            <h2
+                                :id="titleId"
+                                class="font-serif text-2xl text-ink"
+                            >
                                 {{ title }}
                             </h2>
                             <p

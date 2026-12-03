@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Cart;
 
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -19,17 +21,20 @@ class SyncCartRequest extends FormRequest
     {
         return [
             'items' => ['present', 'array'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.variant_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],
         ];
     }
 
     /**
-     * @return array<int, array{product_id: int, quantity: int}>
+     * Unknown or deleted variant IDs are not a validation error: the sync drops them and tells
+     * the shopper, since a bag kept in local storage can outlive the catalogue it came from.
+     *
+     * @return array<int, array{variant_id: int, quantity: int}>
      */
     public function cartItems(): array
     {
-        /** @var array<int, array{product_id: int, quantity: int}> $items */
+        /** @var array<int, array{variant_id: int, quantity: int}> $items */
         $items = $this->validated('items', []);
 
         return $items;

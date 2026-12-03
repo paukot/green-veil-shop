@@ -1,13 +1,13 @@
-/**
- * Centralized API client for JSON fetch requests with automatic CSRF token injection
- * and standardized error handling.
- */
+import { HttpResponseError } from '@inertiajs/core';
+import type { Method } from '@inertiajs/core';
+import { http } from '@inertiajs/vue3';
 
-export function getXsrfToken(): string {
-    if (typeof document === 'undefined') return '';
-    const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
-}
+/**
+ * JSON requests for the cart and favourites sync, which run outside any component (module
+ * level, debounced), where the `useHttp` hook does not fit. They go through Inertia's own HTTP
+ * client, so the XSRF header and any interceptors registered with `http` apply as they do to
+ * page visits and `useHttp`.
+ */
 
 export class ApiError extends Error {
     constructor(
@@ -20,55 +20,64 @@ export class ApiError extends Error {
     }
 }
 
-function getDefaultHeaders(): Record<string, string> {
-    const token = getXsrfToken();
-    const headers: Record<string, string> = {
-        Accept: 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-    };
-    if (token) {
-        headers['X-XSRF-TOKEN'] = token;
+type ErrorBody = {
+    message?: string;
+    errors?: Record<string, string[] | undefined>;
+};
+
+function parseJson<T>(body: string): T | null {
+    try {
+        return body ? (JSON.parse(body) as T) : null;
+    } catch {
+        return null;
     }
-    return headers;
 }
 
-export async function postJson<T>(url: string, body?: unknown): Promise<T> {
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            ...getDefaultHeaders(),
-            'Content-Type': 'application/json',
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+/** The first validation message, else the server's message, else the status. */
+function errorMessage(body: ErrorBody | null, status: number): string {
+    const firstField = body?.errors ? Object.keys(body.errors)[0] : undefined;
+    const firstError = firstField ? body?.errors?.[firstField]?.[0] : undefined;
 
-    return handleResponse<T>(response);
+    return (
+        firstError || body?.message || `Request failed with status ${status}`
+    );
 }
 
-export async function deleteJson<T>(url: string): Promise<T> {
-    const response = await fetch(url, {
-        method: 'DELETE',
-        headers: getDefaultHeaders(),
-    });
+async function requestJson<T>(
+    method: Method,
+    url: string,
+    body?: unknown,
+): Promise<T> {
+    try {
+        const response = await http.getClient().request({
+            method,
+            url,
+            data: body,
+            headers: { Accept: 'application/json' },
+        });
 
-    return handleResponse<T>(response);
-}
+        return parseJson<T>(response.data) as T;
+    } catch (error) {
+        if (error instanceof HttpResponseError) {
+            const data = parseJson<ErrorBody & Record<string, unknown>>(
+                error.response.data,
+            );
 
-async function handleResponse<T>(response: Response): Promise<T> {
-    const data = await response.json().catch(() => null);
+            throw new ApiError(
+                errorMessage(data, error.response.status),
+                error.response.status,
+                data,
+            );
+        }
 
-    if (!response.ok) {
-        const firstErrorKey = data?.errors ? Object.keys(data.errors)[0] : null;
-        const firstError = firstErrorKey
-            ? data.errors[firstErrorKey]?.[0]
-            : null;
-        const errorMsg =
-            firstError ||
-            data?.message ||
-            `Request failed with status ${response.status}`;
-
-        throw new ApiError(errorMsg, response.status, data);
+        throw error;
     }
+}
 
-    return data as T;
+export function postJson<T>(url: string, body?: unknown): Promise<T> {
+    return requestJson<T>('post', url, body ?? {});
+}
+
+export function deleteJson<T>(url: string): Promise<T> {
+    return requestJson<T>('delete', url);
 }

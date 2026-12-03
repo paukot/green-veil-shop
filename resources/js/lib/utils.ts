@@ -6,29 +6,6 @@ export function cn(...inputs: ClassValue[]): string {
     return twMerge(clsx(inputs));
 }
 
-const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-/**
- * Format a number into currency (defaults to EUR with Irish/European formatting).
- * Caches Intl.NumberFormat instances to avoid expensive instantiation in reactive loops.
- */
-export function formatCurrency(
-    amount: number,
-    locale = 'en-IE',
-    currency = 'EUR',
-): string {
-    const key = `${locale}:${currency}`;
-    let formatter = currencyFormatters.get(key);
-    if (!formatter) {
-        formatter = new Intl.NumberFormat(locale, {
-            style: 'currency',
-            currency,
-        });
-        currencyFormatters.set(key, formatter);
-    }
-    return formatter.format(amount);
-}
-
 /**
  * Formats an ISO date or timestamp string into localized readable date.
  */
@@ -38,6 +15,32 @@ export function formatDate(dateString: string | null | undefined): string {
     if (isNaN(date.getTime())) return dateString;
     return new Intl.DateTimeFormat('en-IE', {
         dateStyle: 'medium',
+    }).format(date);
+}
+
+/**
+ * Formats an ISO timestamp as a localized date with time, e.g. "3 Nov 2026, 14:05".
+ */
+export function formatDateTime(dateString: string | null | undefined): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return new Intl.DateTimeFormat('en-IE', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(date);
+}
+
+/**
+ * Formats an ISO date as month and year, e.g. "November 2026".
+ */
+export function formatMonthYear(dateString: string | null | undefined): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return new Intl.DateTimeFormat('en-IE', {
+        month: 'long',
+        year: 'numeric',
     }).format(date);
 }
 

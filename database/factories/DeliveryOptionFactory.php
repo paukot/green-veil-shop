@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\DeliveryOption;
@@ -20,8 +22,8 @@ class DeliveryOptionFactory extends Factory
         return [
             'code' => $this->faker->unique()->slug(1),
             'name' => 'Standard Botanical Delivery',
-            'price' => 4.99,
-            'free_threshold' => 50.00,
+            'price_cents' => 499,
+            'free_threshold_cents' => 5000,
             'estimated_days_min' => 2,
             'estimated_days_max' => 4,
             'is_active' => true,
@@ -40,22 +42,31 @@ class DeliveryOptionFactory extends Factory
     public function free(): static
     {
         return $this->state(fn () => [
-            'price' => 0.00,
-            'free_threshold' => 0.00,
+            'price_cents' => 0,
+            'free_threshold_cents' => 0,
         ]);
     }
 
+    /** Free-shipping threshold in major units (euros). */
     public function withThreshold(float $threshold): static
     {
         return $this->state(fn () => [
-            'free_threshold' => $threshold,
+            'free_threshold_cents' => (int) round($threshold * 100),
+        ]);
+    }
+
+    /** Price in major units (euros). */
+    public function price(float $price): static
+    {
+        return $this->state(fn () => [
+            'price_cents' => (int) round($price * 100),
         ]);
     }
 
     public function withoutThreshold(): static
     {
         return $this->state(fn () => [
-            'free_threshold' => null,
+            'free_threshold_cents' => null,
         ]);
     }
 
@@ -64,8 +75,8 @@ class DeliveryOptionFactory extends Factory
         return $this->state(fn () => [
             'code' => 'standard',
             'name' => 'Standard Botanical Delivery',
-            'price' => 4.99,
-            'free_threshold' => 50.00,
+            'price_cents' => 499,
+            'free_threshold_cents' => 5000,
             'sort_order' => 1,
         ]);
     }
@@ -75,8 +86,8 @@ class DeliveryOptionFactory extends Factory
         return $this->state(fn () => [
             'code' => 'express',
             'name' => 'Express Botanical Courier',
-            'price' => 9.99,
-            'free_threshold' => null,
+            'price_cents' => 999,
+            'free_threshold_cents' => null,
             'sort_order' => 2,
         ]);
     }

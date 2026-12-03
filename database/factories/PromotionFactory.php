@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Enums\DiscountType;
@@ -22,8 +24,8 @@ class PromotionFactory extends Factory
             'name' => 'Botanical Seasonal Welcome',
             'code' => 'BOTANICAL'.$this->faker->unique()->randomNumber(3),
             'discount_type' => DiscountType::Percentage,
-            'discount_value' => 10.00,
-            'minimum_order_amount' => null,
+            'discount_value' => 1000, // 10 %
+            'minimum_order_cents' => null,
             'usage_limit' => null,
             'usage_limit_per_user' => null,
             'times_used' => 0,
@@ -66,19 +68,29 @@ class PromotionFactory extends Factory
         ]);
     }
 
-    public function percentage(float $value = 15.00): static
+    /** A percentage off, e.g. `percentage(15)` for 15 %. */
+    public function percentage(float $percent = 15.00): static
     {
         return $this->state(fn () => [
             'discount_type' => DiscountType::Percentage,
-            'discount_value' => $value,
+            'discount_value' => (int) round($percent * 100),
         ]);
     }
 
-    public function fixed(float $value = 10.00): static
+    /** A fixed amount off, in major units (euros). */
+    public function fixed(float $amount = 10.00): static
     {
         return $this->state(fn () => [
             'discount_type' => DiscountType::FixedAmount,
-            'discount_value' => $value,
+            'discount_value' => (int) round($amount * 100),
+        ]);
+    }
+
+    /** Minimum bag subtotal in major units (euros). */
+    public function minimumOrder(?float $amount): static
+    {
+        return $this->state(fn () => [
+            'minimum_order_cents' => $amount === null ? null : (int) round($amount * 100),
         ]);
     }
 }

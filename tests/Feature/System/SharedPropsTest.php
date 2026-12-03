@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 
 test('shared inertia props include navigation, cart, favourites and flash', function () {
@@ -11,10 +14,10 @@ test('shared inertia props include navigation, cart, favourites and flash', func
         'parent_id' => null,
     ]);
 
+    $product = Product::factory()->price(15.00)->create();
+
     $response = $this->withSession([
-        'cart' => [
-            ['id' => 1, 'price' => 15.00, 'quantity' => 2],
-        ],
+        'cart' => [defaultVariant($product)->id => 2],
         'favourites' => [1, 2],
         'success' => 'Item added',
     ])->get('/');
@@ -23,7 +26,7 @@ test('shared inertia props include navigation, cart, favourites and flash', func
     $response->assertInertia(fn ($page) => $page
         ->has('navigation')
         ->where('cart.count', 2)
-        ->where('cart.subtotal', 30)
+        ->where('cart.subtotal.cents', 3000)
         ->where('favourites', [1, 2])
         ->where('flash.success', 'Item added')
         ->where('auth.user', null)
@@ -47,20 +50,28 @@ test('shared auth user does not expose sensitive admin or password fields', func
     );
 });
 
-test('shared demo mode props reflect configuration', function () {
-    config(['app.demo_mode' => true, 'app.demo_notice' => 'Custom demo notice for testing']);
+test('shared demo props carry the notice, test card and reset time only in demo mode', function () {
+    config(['demo.enabled' => true, 'demo.notice' => 'Custom demo notice for testing', 'demo.reset_at' => '04:15', 'app.timezone' => 'UTC']);
 
-    $response = $this->get('/');
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page
-        ->where('demo_mode', true)
-        ->where('demo_notice', 'Custom demo notice for testing')
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('demo.notice', 'Custom demo notice for testing')
+        ->where('demo.test_card.number', '4242 4242 4242 4242')
+        ->where('demo.resets', 'Resets nightly at 04:15 UTC')
     );
 
-    config(['app.demo_mode' => false]);
-    $responseInactive = $this->get('/');
-    $responseInactive->assertOk();
-    $responseInactive->assertInertia(fn ($page) => $page
-        ->where('demo_mode', false)
-    );
+    config(['demo.enabled' => false]);
+
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->where('demo', null));
+});
+
+test('the cart badge prices the bag from the catalogue, never from prices stored in the session', function () {
+    $product = Product::factory()->price(15.00)->create();
+
+    $this->withSession(['cart' => [defaultVariant($product)->id => ['price' => 0.01, 'quantity' => 2]]])
+        ->get('/')
+        ->assertInertia(fn ($page) => $page->where('cart.count', 0));
+
+    $this->withSession(['cart' => [defaultVariant($product)->id => 2]])
+        ->get('/')
+        ->assertInertia(fn ($page) => $page->where('cart.subtotal.cents', 3000));
 });

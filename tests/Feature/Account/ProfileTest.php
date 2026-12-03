@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -63,6 +65,7 @@ describe('Account Profile', function () {
             $response = actingAsCustomer($user)->patch(route('account.profile.update'), [
                 'name' => 'Botanical Expert',
                 'email' => 'expert@example.com',
+                'current_password' => 'password',
             ]);
 
             $response->assertSessionHasNoErrors();
@@ -72,6 +75,22 @@ describe('Account Profile', function () {
             expect($user->fresh()->name)->toBe('Botanical Expert')
                 ->and($user->fresh()->email)->toBe('expert@example.com');
         });
+
+        it('requires the correct current password to change the email address', function (?string $currentPassword) {
+            $user = User::factory()->create(['email' => 'original@example.com']);
+
+            $response = actingAsCustomer($user)->patch(route('account.profile.update'), array_filter([
+                'name' => 'Takeover Attempt',
+                'email' => 'attacker@example.com',
+                'current_password' => $currentPassword,
+            ]));
+
+            $response->assertSessionHasErrors(['current_password']);
+            expect($user->fresh()->email)->toBe('original@example.com');
+        })->with([
+            'missing' => [null],
+            'wrong' => ['not-my-password'],
+        ]);
 
         it('allows user to keep their current email without triggering unique violation', function () {
             $user = User::factory()->create([

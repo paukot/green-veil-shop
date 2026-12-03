@@ -1,12 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\DeliveryOptions\Schemas;
 
+use App\Filament\Forms\MoneyInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class DeliveryOptionForm
@@ -33,17 +37,13 @@ class DeliveryOptionForm
                         TextInput::make('code')
                             ->label('Code')
                             ->required()
+                            ->unique(ignoreRecord: true)
                             ->helperText('Unique identifier, e.g. standard, express, pickup'),
-                        TextInput::make('price')
+                        MoneyInput::make('price_cents')
                             ->label('Price')
-                            ->numeric()
-                            ->required()
-                            ->prefix('€')
-                            ->minValue(0),
-                        TextInput::make('free_threshold')
+                            ->required(),
+                        MoneyInput::make('free_threshold_cents')
                             ->label('Free Shipping Threshold')
-                            ->numeric()
-                            ->prefix('€')
                             ->nullable()
                             ->helperText('Free shipping on orders above this amount'),
                         Grid::make(2)
@@ -57,6 +57,7 @@ class DeliveryOptionForm
                                     ->label('Max Days')
                                     ->numeric()
                                     ->integer()
+                                    ->minValue(fn (Get $get): mixed => $get('estimated_days_min'))
                                     ->nullable(),
                             ]),
                         TextInput::make('sort_order')

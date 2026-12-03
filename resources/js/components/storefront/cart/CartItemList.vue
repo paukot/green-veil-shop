@@ -2,12 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import { QuantityInput } from '@/components/form';
-import type { LocalCartItem } from '@/composables/useCart';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
+import type { CartItemData, Money } from '@/types/storefront';
 import {
     BookmarkIcon,
     Trash2Icon,
@@ -20,18 +16,17 @@ import Card from '@/components/ui/Card.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
 defineProps<{
-    items: LocalCartItem[];
+    items: CartItemData[];
     warnings?: string[];
-    freeShippingProgress: number;
-    qualifiesForFreeShipping: boolean;
-    amountUntilFreeShipping: number;
+    /** Null when no option ships free, which hides the free-delivery bar. */
+    freeShippingThreshold: Money | null;
 }>();
 
 const emit = defineEmits<{
     (e: 'dismiss-warnings'): void;
-    (e: 'update-quantity', productId: number, quantity: number): void;
-    (e: 'remove-item', productId: number): void;
-    (e: 'save-for-later', productId: number): void;
+    (e: 'update-quantity', variantId: number, quantity: number): void;
+    (e: 'remove-item', variantId: number): void;
+    (e: 'save-for-later', variantId: number): void;
 }>();
 </script>
 
@@ -67,12 +62,8 @@ const emit = defineEmits<{
             </IconButton>
         </div>
 
-        <Card>
-            <FreeShippingProgress
-                :progress="freeShippingProgress"
-                :qualifies="qualifiesForFreeShipping"
-                :amount-remaining="amountUntilFreeShipping"
-            />
+        <Card v-if="freeShippingThreshold">
+            <FreeShippingProgress :threshold="freeShippingThreshold" />
         </Card>
 
         <ul
@@ -81,7 +72,7 @@ const emit = defineEmits<{
         >
             <li
                 v-for="item in items"
-                :key="item.product_id"
+                :key="item.variant_id"
                 class="flex gap-4 py-6 sm:gap-6"
             >
                 <Link
@@ -92,8 +83,8 @@ const emit = defineEmits<{
                     class="size-24 shrink-0 overflow-hidden rounded-lg bg-surface-sunken sm:size-32"
                 >
                     <img
-                        v-if="item.main_image"
-                        :src="resolveStorageUrl(item.main_image)"
+                        v-if="item.image"
+                        :src="resolveStorageUrl(item.image)"
                         alt=""
                         class="size-full object-cover"
                         loading="lazy"
@@ -117,24 +108,27 @@ const emit = defineEmits<{
                             >
                                 {{ item.name }}
                             </Link>
+                            <p class="text-sm text-ink-muted">
+                                {{ item.variant_name }}
+                            </p>
                             <p class="text-sm text-ink-muted tabular-nums">
-                                {{ formatCurrency(item.price) }} each
+                                {{ item.price.formatted }} each
                             </p>
                             <Badge
                                 v-if="
-                                    item.track_inventory &&
-                                    item.stock_quantity <= 5
+                                    item.available_quantity !== null &&
+                                    item.available_quantity <= 5
                                 "
                                 tone="warning"
                                 class="self-start"
                             >
-                                Only {{ item.stock_quantity }} left
+                                Only {{ item.available_quantity }} left
                             </Badge>
                         </div>
                         <p
                             class="text-base font-semibold text-ink tabular-nums"
                         >
-                            {{ formatCurrency(item.price * item.quantity) }}
+                            {{ item.line_total.formatted }}
                         </p>
                     </div>
 
@@ -146,14 +140,12 @@ const emit = defineEmits<{
                             :aria-label="`Quantity for ${item.name}`"
                             :model-value="item.quantity"
                             :min="1"
-                            :max="
-                                item.track_inventory ? item.stock_quantity : 99
-                            "
+                            :max="item.available_quantity ?? 99"
                             @change="
                                 (qty) =>
                                     emit(
                                         'update-quantity',
-                                        item.product_id,
+                                        item.variant_id,
                                         qty,
                                     )
                             "
@@ -162,7 +154,7 @@ const emit = defineEmits<{
                             <IconButton
                                 :label="`Save ${item.name} for later`"
                                 size="sm"
-                                @click="emit('save-for-later', item.product_id)"
+                                @click="emit('save-for-later', item.variant_id)"
                             >
                                 <BookmarkIcon
                                     class="size-4"
@@ -173,7 +165,7 @@ const emit = defineEmits<{
                                 :label="`Remove ${item.name} from bag`"
                                 size="sm"
                                 class="hover:text-danger-600"
-                                @click="emit('remove-item', item.product_id)"
+                                @click="emit('remove-item', item.variant_id)"
                             >
                                 <Trash2Icon class="size-4" aria-hidden="true" />
                             </IconButton>

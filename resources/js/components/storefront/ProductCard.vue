@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed } from 'vue';
+import { useTimedFlag } from '@/composables/useTimedFlag';
 import { Link } from '@inertiajs/vue3';
 import FavouriteButton from '@/components/storefront/FavouriteButton.vue';
 import type { ProductCardData } from '@/types/storefront';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import Badge from '@/components/ui/Badge.vue';
+import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import Price from '@/components/ui/Price.vue';
+import StarRating from '@/components/ui/StarRating.vue';
 import { showPlaceholderOnError } from '@/lib/utils';
-import { useCart } from '@/composables/useCart';
+import { toCartLine, useCart } from '@/composables/useCart';
 import { CheckIcon, MinusIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 
 const props = defineProps<{
@@ -16,48 +19,50 @@ const props = defineProps<{
 }>();
 
 const cart = useCart();
-const justAdded = ref(false);
+const { isOn: justAdded, trigger: flashJustAdded } = useTimedFlag(800);
+
+/** Only a single-variant product can go straight into the bag; the rest need a choice first. */
+const quickAddVariant = computed(() => props.product.quick_add_variant);
 
 const cartItem = computed(() => {
-    return cart.items.value.find(
-        (item) => item.product_id === props.product.id,
-    );
+    const variant = quickAddVariant.value;
+
+    return variant
+        ? cart.items.value.find((item) => item.variant_id === variant.id)
+        : undefined;
 });
 
 const quantityInCart = computed(() => cartItem.value?.quantity ?? 0);
 
 const isMaxStockReached = computed(() => {
-    if (!props.product.track_inventory) return false;
-    const max = props.product.stock_quantity ?? 99;
-    return quantityInCart.value >= max;
+    const available = quickAddVariant.value?.available_quantity;
+
+    return (
+        available !== null &&
+        available !== undefined &&
+        quantityInCart.value >= available
+    );
 });
 
 function addToBag() {
-    if (!props.product.is_in_stock) return;
-    cart.addItem(props.product, 1);
-    justAdded.value = true;
-    if (justAddedTimer) clearTimeout(justAddedTimer);
-    justAddedTimer = setTimeout(() => {
-        justAdded.value = false;
-    }, 800);
+    const variant = quickAddVariant.value;
+    if (!variant || !variant.is_in_stock) return;
+    cart.addItem(toCartLine(props.product, variant), 1);
+    flashJustAdded();
 }
 
-let justAddedTimer: ReturnType<typeof setTimeout> | null = null;
-onUnmounted(() => {
-    if (justAddedTimer) clearTimeout(justAddedTimer);
-});
-
 function incrementInBag() {
-    if (!props.product.is_in_stock || isMaxStockReached.value) return;
-    cart.updateQuantity(props.product.id, quantityInCart.value + 1);
+    const variant = quickAddVariant.value;
+    if (!variant || isMaxStockReached.value) return;
+    cart.updateQuantity(variant.id, quantityInCart.value + 1);
 }
 
 function decrementFromBag() {
-    if (quantityInCart.value <= 1) {
-        cart.removeItem(props.product.id);
-    } else {
-        cart.updateQuantity(props.product.id, quantityInCart.value - 1);
-    }
+    const variant = quickAddVariant.value;
+    if (!variant) return;
+
+    // Dropping to zero removes the line.
+    cart.updateQuantity(variant.id, quantityInCart.value - 1);
 }
 </script>
 
@@ -102,13 +107,11 @@ function decrementFromBag() {
                     Sold out
                 </Badge>
                 <Badge
-                    v-else-if="
-                        product.variants_count && product.variants_count > 1
-                    "
+                    v-else-if="product.variants_count > 1"
                     tone="neutral"
                     class="bg-surface-raised/90"
                 >
-                    {{ product.variants_count }} shades
+                    {{ product.variants_count }} options
                 </Badge>
             </div>
 
@@ -141,11 +144,28 @@ function decrementFromBag() {
                 </Link>
             </h3>
 
+            <p
+                v-if="product.rating_count > 0 && product.rating_avg"
+                class="flex items-center gap-1.5 text-xs text-ink-subtle"
+            >
+                <StarRating :value="product.rating_avg" size="xs" />
+                <span class="tabular-nums">
+                    ({{ product.rating_count
+                    }}<span class="sr-only">
+                        {{
+                            product.rating_count === 1 ? 'review' : 'reviews'
+                        }}</span
+                    >)
+                </span>
+            </p>
+
             <div class="mt-auto flex items-end justify-between gap-2 pt-2">
                 <div class="flex min-w-0 flex-col gap-1">
                     <Price
+                        v-if="product.price"
                         :amount="product.price"
                         :compare-at="product.compare_at_price"
+                        :is-from="product.has_price_range"
                     />
                     <p
                         v-if="product.volume || product.formatted_unit_price"
@@ -167,7 +187,17 @@ function decrementFromBag() {
                     </p>
                 </div>
 
-                <template v-if="product.is_in_stock">
+                <Button
+                    v-if="product.is_in_stock && !quickAddVariant"
+                    :href="productShow.url(product.slug)"
+                    variant="outline"
+                    class="shrink-0"
+                    :aria-label="`Choose an option of ${product.name}`"
+                >
+                    Choose
+                </Button>
+
+                <template v-else-if="product.is_in_stock">
                     <IconButton
                         v-if="quantityInCart === 0"
                         :label="`Add ${product.name} to bag`"

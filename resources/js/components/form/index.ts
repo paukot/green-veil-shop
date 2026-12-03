@@ -20,3 +20,5 @@ export { default as QuantityInput } from './fields/QuantityInput.vue';
 
 // Layout
 export { default as FormSection } from './FormSection.vue';
+export { default as FormErrorSummary } from './FormErrorSummary.vue';
+export { provideErrorSummary } from './errorSummary';

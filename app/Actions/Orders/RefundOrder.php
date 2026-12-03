@@ -1,21 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Orders;
 
-use App\Actions\Checkout\ReleaseOrderReservations;
-use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Payments\DTOs\RefundResult;
 use App\Payments\PaymentManager;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
-class RefundOrder
+final class RefundOrder
 {
     public function __construct(
         protected PaymentManager $paymentManager,
-        protected ReleaseOrderReservations $releaseOrderReservations,
+        protected RecordRefund $recordRefund,
     ) {}
 
     /**
@@ -24,45 +24,46 @@ class RefundOrder
      * The order row stays locked for the gateway call, so a double-submitted refund waits and
      * then sees the reduced balance instead of refunding twice.
      */
-    public function execute(Order $order, float $amount, string $reason = 'requested_by_customer', bool $restock = false): RefundResult
-    {
-        return DB::transaction(function () use ($order, $amount, $reason, $restock): RefundResult {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->with('paymentOption')->whereKey($order->id)->lockForUpdate()->first();
+    public function execute(
+        Order $order,
+        Money $amount,
+        string $reason = 'requested_by_customer',
+        bool $restock = false,
+        ?AdminUser $admin = null,
+    ): RefundResult {
+        return DB::transaction(function () use ($order, $amount, $reason, $restock, $admin): RefundResult {
+            $lockedOrder = $order->freshForUpdate()?->load('paymentOption');
 
             if (! $lockedOrder) {
                 return RefundResult::failed('The order no longer exists.');
             }
 
-            $amount = round($amount, 2);
-            $refundable = $lockedOrder->refundableAmount();
-
-            if ($amount <= 0 || $amount > $refundable) {
-                return RefundResult::failed('The refund amount must be between €0.01 and the remaining €'.number_format($refundable, 2).'.');
+            if (! $lockedOrder->payment_status->isCaptured()) {
+                return RefundResult::failed('Only a paid order can be refunded.');
             }
 
-            $driver = $lockedOrder->paymentOption->driver ?? ($lockedOrder->stripe_payment_intent_id ? 'stripe' : 'offline');
-            $result = $this->paymentManager->gateway($driver)->refund($lockedOrder, (int) round($amount * 100), $reason);
+            $refundable = $lockedOrder->refundableAmount();
+
+            if (! $amount->isPositive() || $amount->greaterThan($refundable)) {
+                return RefundResult::failed('The refund amount must be between '.Money::ofCents(1, $refundable->currency)->format().' and the remaining '.$refundable->format().'.');
+            }
+
+            $result = $this->paymentManager->gatewayFor($lockedOrder)->refund($lockedOrder, $amount, $reason);
 
             if (! $result->successful) {
                 return $result;
             }
 
-            $refundedAmount = round((float) $lockedOrder->refunded_amount + $amount, 2);
-            $isFullRefund = $refundedAmount >= (float) $lockedOrder->total;
-            $paymentStatus = $isFullRefund ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded;
+            $this->recordRefund->execute(
+                $lockedOrder,
+                $amount,
+                $reason,
+                providerRefundId: $result->refundId,
+                restock: $restock,
+                admin: $admin,
+            );
 
-            $lockedOrder->update([
-                'refunded_amount' => $refundedAmount,
-                'payment_status' => $paymentStatus,
-                'status' => $isFullRefund ? OrderStatus::Refunded : $lockedOrder->status,
-            ]);
-
-            Payment::query()->where('order_id', $lockedOrder->id)->update(['status' => $paymentStatus]);
-
-            if ($restock) {
-                $this->releaseOrderReservations->execute($lockedOrder);
-            }
+            $order->setRawAttributes($lockedOrder->getAttributes(), true);
 
             return $result;
         });

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\DeliveryOption;
@@ -75,8 +77,8 @@ describe('Account Order History', function () {
             OrderItem::factory()->forProduct($product, 2)->create([
                 'order_id' => $order->id,
                 'product_name' => 'Rose Damascena Toner',
-                'unit_price' => 30.00,
-                'subtotal' => 60.00,
+                'unit_price_cents' => 3000,
+                'line_total_cents' => 6000,
             ]);
 
             $response = actingAsCustomer($user)->get(route('account.orders.show', ['order' => $order->public_id]));
@@ -91,6 +93,7 @@ describe('Account Order History', function () {
                 ->where('order.items.0.product_name', 'Rose Damascena Toner')
                 ->where('order.deliveryOption.name', 'Botanical Courier')
                 ->where('order.paymentOption.name', 'Credit Card')
+                ->missing('items')
             );
         });
 

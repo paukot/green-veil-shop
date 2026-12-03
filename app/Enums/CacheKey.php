@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 enum CacheKey: string
@@ -7,6 +9,7 @@ enum CacheKey: string
     // Countries
     case CountriesOptions = 'countries.options_list';
     case CountriesShipping = 'countries.shipping_list';
+    case CountriesVatRates = 'countries.vat_rates';
 
     // Shipping & Payments
     case DeliveryOptionsActive = 'shipping.delivery_options_active';
@@ -25,6 +28,9 @@ enum CacheKey: string
     case CatalogFacetsGlobal = 'catalog.facets.global';
     case CatalogFacetsCategoryPrefix = 'catalog.facets.category';
     case CatalogCategoriesList = 'catalog.categories_list';
+
+    // Search engines
+    case Sitemap = 'seo.sitemap';
 
     /**
      * Generate dynamic key with parameter.

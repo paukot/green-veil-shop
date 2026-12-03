@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/components/storefront/SeoHead';
+import { Link, useForm } from '@inertiajs/vue3';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import { login, register } from '@/routes';
-
-defineOptions({
-    layout: StorefrontLayout,
-});
 
 const form = useForm({
     name: '',
@@ -26,7 +22,7 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Create an Account" />
+    <SeoHead title="Create an Account" noindex />
 
     <div class="px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div class="mx-auto max-w-md">

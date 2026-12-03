@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\AdminUsers\Pages;
 
 use App\Filament\Resources\AdminUsers\AdminUserResource;
 use App\Models\AdminUser;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Builder;
 
 class EditAdminUser extends EditRecord
 {
@@ -26,7 +29,7 @@ class EditAdminUser extends EditRecord
                     if ($record->isSuperAdmin()) {
                         $activeSuperAdmins = AdminUser::query()
                             ->where('is_active', true)
-                            ->whereHas('adminRole', fn ($q) => $q->where('slug', 'admin'))
+                            ->whereHas('adminRole', fn (Builder $q) => $q->where('slug', 'admin'))
                             ->count();
 
                         return $activeSuperAdmins > 1;

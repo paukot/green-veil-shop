@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\DeliveryOptions;
 
 use App\Filament\Resources\DeliveryOptions\Pages\CreateDeliveryOption;
 use App\Filament\Resources\DeliveryOptions\Pages\EditDeliveryOption;
 use App\Filament\Resources\DeliveryOptions\Pages\ListDeliveryOptions;
+use App\Filament\Resources\DeliveryOptions\Pages\ViewDeliveryOption;
 use App\Filament\Resources\DeliveryOptions\Schemas\DeliveryOptionForm;
 use App\Filament\Resources\DeliveryOptions\Tables\DeliveryOptionsTable;
 use App\Models\DeliveryOption;
@@ -47,6 +50,7 @@ class DeliveryOptionResource extends Resource
         return [
             'index' => ListDeliveryOptions::route('/'),
             'create' => CreateDeliveryOption::route('/create'),
+            'view' => ViewDeliveryOption::route('/{record}'),
             'edit' => EditDeliveryOption::route('/{record}/edit'),
         ];
     }

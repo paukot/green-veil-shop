@@ -1,6 +1,8 @@
-import { computed, ref } from 'vue';
+import { readonly, ref } from 'vue';
 import { sync as favouriteSync } from '@/actions/App/Http/Controllers/FavouriteController';
 import { postJson } from '@/lib/api';
+import { createDebouncedSync } from '@/lib/debouncedSync';
+import { onStoredChange, readStoredList, writeStored } from '@/lib/storage';
 
 export type FavouriteSyncResponse = {
     favourites: number[];
@@ -10,92 +12,66 @@ export type FavouriteSyncResponse = {
 const STORAGE_KEY = 'green_veil_favourites_v1';
 const DEBOUNCE_DELAY_MS = 500;
 
-// Module-level reactive singleton
-const productIds = ref<number[]>(loadFromStorage());
-const isSyncing = ref(false);
-const syncError = ref<string | null>(null);
+// Module-level reactive singleton. Starts empty in the browser as on the server and is read
+// from local storage once the app has mounted (see hydrateFromStorage), so the
+// server-rendered markup and the browser's first render agree.
+const productIds = ref<number[]>([]);
+let isHydratedFromStorage = false;
 const isInitialized = ref(false);
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-let activeSyncPromise: Promise<number[] | null> | null = null;
-
 function loadFromStorage(): number[] {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return [];
-    }
-    try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed)
-            ? parsed.map((id) => Number(id)).filter((id) => id > 0)
-            : [];
-    } catch {
-        return [];
-    }
+    return readStoredList<unknown>(STORAGE_KEY)
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0);
 }
 
 function saveToStorage(ids: number[]) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-    } catch {
-        // Storage full or unavailable
-    }
+    writeStored(STORAGE_KEY, ids);
 }
 
-// Multi-tab synchronization
-if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (event) => {
-        if (event.key === STORAGE_KEY) {
-            productIds.value = loadFromStorage();
-        }
+/** Load this browser's saved favourites and follow changes made in other tabs, once. */
+function hydrateFromStorage(): void {
+    if (isHydratedFromStorage || typeof window === 'undefined') {
+        return;
+    }
+
+    isHydratedFromStorage = true;
+    productIds.value = loadFromStorage();
+
+    onStoredChange(STORAGE_KEY, () => {
+        productIds.value = loadFromStorage();
     });
 }
 
 /**
- * Perform network sync to backend via Wayfinder favouriteSync endpoint
+ * Pushes local favourites to the server (debounced) and keeps only the IDs it confirms,
+ * unless the shopper toggled another product while the request was out.
  */
-async function executeSync(): Promise<number[] | null> {
-    if (typeof window === 'undefined') return null;
-
-    isSyncing.value = true;
-    syncError.value = null;
-
-    try {
-        const data = await postJson<FavouriteSyncResponse>(
-            favouriteSync.url(),
-            { product_ids: productIds.value },
-        );
-
-        // Reconcile with verified active product IDs from backend
+const favouritesSyncer = createDebouncedSync<FavouriteSyncResponse>({
+    delayMs: DEBOUNCE_DELAY_MS,
+    send: () =>
+        postJson<FavouriteSyncResponse>(favouriteSync.url(), {
+            product_ids: productIds.value,
+        }),
+    apply: (data) => {
         productIds.value = data.favourites;
         saveToStorage(data.favourites);
+    },
+});
 
-        return data.favourites;
-    } catch (err: unknown) {
-        syncError.value =
-            err instanceof Error ? err.message : 'Favourites sync failed';
-        return null;
-    } finally {
-        isSyncing.value = false;
-        activeSyncPromise = null;
-    }
-}
-
-function scheduleSync() {
-    if (debounceTimer) {
-        clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-        debounceTimer = null;
-        activeSyncPromise = executeSync();
-    }, DEBOUNCE_DELAY_MS);
+/** Persist a shopper's change locally and queue it for the server. */
+function commitLocalChange() {
+    saveToStorage(productIds.value);
+    favouritesSyncer.markChanged();
 }
 
 export function useFavourites() {
-    const count = computed(() => productIds.value.length);
-    const isEmpty = computed(() => productIds.value.length === 0);
+    /** Count for badges: the server's until this browser's favourites have loaded. */
+    function badgeCount(serverCount: number | null | undefined): number {
+        return isInitialized.value
+            ? productIds.value.length
+            : (serverCount ?? 0);
+    }
 
     function isFavourited(productId: number): boolean {
         return productIds.value.includes(productId);
@@ -117,47 +93,17 @@ export function useFavourites() {
             added = true;
         }
 
-        saveToStorage(productIds.value);
-        scheduleSync();
+        commitLocalChange();
         return added;
     }
 
-    function add(productId: number) {
-        if (productIds.value.includes(productId)) return;
-        productIds.value.push(productId);
-        saveToStorage(productIds.value);
-        scheduleSync();
-    }
-
-    function remove(productId: number) {
-        const idx = productIds.value.indexOf(productId);
-        if (idx === -1) return;
-        productIds.value.splice(idx, 1);
-        saveToStorage(productIds.value);
-        scheduleSync();
-    }
-
-    function clear() {
-        productIds.value = [];
-        saveToStorage([]);
-        scheduleSync();
-    }
-
-    async function flushSync(): Promise<number[] | null> {
-        if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
-        }
-        if (activeSyncPromise) {
-            return await activeSyncPromise;
-        }
-        return await executeSync();
-    }
-
     /**
-     * Hydrate from server props (e.g. on layout or page load)
+     * Initialise from server props once the page has mounted (layout or wishlist page).
+     * Loads the browser's saved favourites first, so it must not run during server rendering.
      */
     function initFromServer(serverIds: number[]) {
+        hydrateFromStorage();
+
         if (!serverIds || serverIds.length === 0) {
             isInitialized.value = true;
             return;
@@ -170,24 +116,18 @@ export function useFavourites() {
             productIds.value = sanitized;
             saveToStorage(sanitized);
         } else if (!isInitialized.value) {
-            scheduleSync();
+            favouritesSyncer.schedule();
         }
 
         isInitialized.value = true;
     }
 
     return {
-        productIds,
-        count,
-        isEmpty,
-        isSyncing,
-        syncError,
+        productIds: readonly(productIds),
+        isInitialized: readonly(isInitialized),
+        badgeCount,
         isFavourited,
         toggle,
-        add,
-        remove,
-        clear,
-        flushSync,
         initFromServer,
     };
 }

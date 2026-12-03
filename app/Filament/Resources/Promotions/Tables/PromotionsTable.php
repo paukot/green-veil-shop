@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Promotions\Tables;
 
+use App\Models\Promotion;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -33,13 +36,10 @@ class PromotionsTable
                 TextColumn::make('discount_type')
                     ->label('Type')
                     ->badge()
-                    ->getStateUsing(fn ($record) => $record->discount_type->label()),
+                    ->getStateUsing(fn (Promotion $record) => $record->discount_type->getLabel()),
                 TextColumn::make('discount_value')
                     ->label('Value')
-                    ->getStateUsing(fn ($record) => $record->discount_type->value === 'percentage'
-                        ? "{$record->discount_value}%"
-                        : "€{$record->discount_value}"
-                    ),
+                    ->getStateUsing(fn (Promotion $record): string => $record->formattedValue()),
                 IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean(),

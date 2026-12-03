@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -81,10 +83,10 @@ describe('UserResource in Filament', function () {
 
     it('renders customer 360 relation managers (Orders, Cart, Wishlist)', function () {
         $customer = User::factory()->create(['name' => 'Donna Noble']);
-        $product = Product::factory()->create(['name' => 'Rose Hydrosol', 'price' => 24.00]);
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 2400])->create(['name' => 'Rose Hydrosol']);
 
-        $order = Order::factory()->create(['user_id' => $customer->id, 'total' => 48.00]);
-        $cartItem = CartItem::create(['user_id' => $customer->id, 'product_id' => $product->id, 'quantity' => 2]);
+        $order = Order::factory()->create(['user_id' => $customer->id, 'total_cents' => 4800]);
+        $cartItem = CartItem::create(['user_id' => $customer->id, 'product_variant_id' => defaultVariant($product)->id, 'quantity' => 2]);
         $favourite = Favourite::create(['user_id' => $customer->id, 'product_id' => $product->id]);
 
         // Orders relation manager

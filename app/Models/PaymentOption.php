@@ -1,33 +1,39 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
-use App\Services\Cache\AppCache;
+use App\Enums\PaymentDriver;
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\StorefrontCache;
+use Carbon\CarbonImmutable;
 use Database\Factories\PaymentOptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string $code
- * @property string $driver
+ * @property PaymentDriver $driver
  * @property string $name
  * @property string|null $description
  * @property string|null $instructions
  * @property bool $is_active
  * @property int $sort_order
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
     'code', 'driver', 'name', 'description', 'instructions', 'is_active', 'sort_order',
 ])]
+#[ObservedBy([StorefrontCacheObserver::class])]
 class PaymentOption extends Model
 {
     /** @use HasFactory<PaymentOptionFactory> */
@@ -36,6 +42,7 @@ class PaymentOption extends Model
     protected function casts(): array
     {
         return [
+            'driver' => PaymentDriver::class,
             'is_active' => 'boolean',
         ];
     }
@@ -44,9 +51,20 @@ class PaymentOption extends Model
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
-        return $query->where('is_active', true)->orderBy('sort_order');
+        return $query->where('is_active', true);
+    }
+
+    /**
+     * @param  Builder<PaymentOption>  $query
+     * @return Builder<PaymentOption>
+     */
+    #[Scope]
+    protected function ordered(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order')->orderBy('id');
     }
 
     /**
@@ -55,9 +73,9 @@ class PaymentOption extends Model
     public static function getActiveOptions(): Collection
     {
         /** @var list<array<string, mixed>> $raw */
-        $raw = AppCache::remember(CacheKey::PaymentOptionsActive, function (): array {
-            return self::query()->active()->get()->toArray();
-        }, [CacheTag::Settings]);
+        $raw = StorefrontCache::remember(CacheKey::PaymentOptionsActive, function (): array {
+            return self::query()->active()->ordered()->get()->toArray();
+        });
 
         return self::hydrate($raw);
     }

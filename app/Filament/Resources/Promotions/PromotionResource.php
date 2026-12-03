@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Promotions;
 
 use App\Filament\Resources\Promotions\Pages\CreatePromotion;
 use App\Filament\Resources\Promotions\Pages\EditPromotion;
 use App\Filament\Resources\Promotions\Pages\ListPromotions;
+use App\Filament\Resources\Promotions\Pages\ViewPromotion;
 use App\Filament\Resources\Promotions\Schemas\PromotionForm;
 use App\Filament\Resources\Promotions\Tables\PromotionsTable;
 use App\Models\Promotion;
@@ -47,6 +50,7 @@ class PromotionResource extends Resource
         return [
             'index' => ListPromotions::route('/'),
             'create' => CreatePromotion::route('/create'),
+            'view' => ViewPromotion::route('/{record}'),
             'edit' => EditPromotion::route('/{record}/edit'),
         ];
     }

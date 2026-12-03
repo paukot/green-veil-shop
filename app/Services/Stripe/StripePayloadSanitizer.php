@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Stripe;
+
+use App\Support\Money;
 
 class StripePayloadSanitizer
 {
@@ -29,10 +33,10 @@ class StripePayloadSanitizer
             ?? $dataObject['amount_refunded']
             ?? null;
 
-        $currency = strtoupper((string) ($dataObject['currency'] ?? 'EUR'));
+        $currency = strtoupper((string) ($dataObject['currency'] ?? config('shop.currency')));
 
         $formattedAmount = ($amountCents !== null)
-            ? '€'.number_format(((int) $amountCents) / 100, 2)
+            ? Money::ofCents((int) $amountCents, $currency)->format()
             : null;
 
         $paymentMethod = $this->extractPaymentMethodSummary($dataObject);
@@ -106,7 +110,7 @@ class StripePayloadSanitizer
             ?? $dataObject['amount_refunded']
             ?? null;
 
-        $currency = strtoupper((string) ($dataObject['currency'] ?? 'EUR'));
+        $currency = strtoupper((string) ($dataObject['currency'] ?? config('shop.currency')));
 
         $sanitized = [
             'event_id' => $eventId,
@@ -120,7 +124,7 @@ class StripePayloadSanitizer
             'payment_summary' => array_filter([
                 'payment_status' => $dataObject['payment_status'] ?? null,
                 'status' => $dataObject['status'] ?? null,
-                'amount_formatted' => $amountCents !== null ? '€'.number_format(((int) $amountCents) / 100, 2) : null,
+                'amount_formatted' => $amountCents !== null ? Money::ofCents((int) $amountCents, $currency)->format() : null,
                 'amount_cents' => $amountCents,
                 'currency' => $currency,
             ]),
@@ -139,7 +143,7 @@ class StripePayloadSanitizer
             'metadata' => array_filter($dataObject['metadata'] ?? []),
         ];
 
-        return array_filter($sanitized, fn ($val) => ! empty($val) || $val === 0);
+        return array_filter($sanitized, fn (mixed $val) => ! empty($val) || $val === 0);
     }
 
     /**

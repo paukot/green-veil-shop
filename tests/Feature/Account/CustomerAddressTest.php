@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Actions\Checkout\CheckoutData;
 use App\Actions\Checkout\PlaceOrder;
 use App\Models\CartItem;
@@ -348,19 +350,11 @@ describe('Customer Shipping Addresses', function () {
     describe('checkout integration', function () {
         it('saves address to customer profile during checkout when save_address_to_profile is true', function () {
             $user = User::factory()->create();
-            $product = Product::factory()->create([
-                'price' => 50.00,
-                'stock_quantity' => 10,
-                'is_active' => true,
-            ]);
+            $product = Product::factory()->withDefaultVariant(['price_cents' => 5000, 'stock_quantity' => 10])->create(['is_active' => true]);
 
-            CartItem::factory()->create([
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-                'quantity' => 1,
-            ]);
+            CartItem::factory()->forUser($user)->forProduct($product)->create();
 
-            $delivery = DeliveryOption::factory()->create(['price' => 5.00]);
+            $delivery = DeliveryOption::factory()->create(['price_cents' => 500]);
             $payment = PaymentOption::factory()->cod()->create();
 
             $checkoutData = new CheckoutData(

@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\PaymentOptions\Schemas;
 
+use App\Enums\PaymentDriver;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -29,13 +32,9 @@ class PaymentOptionForm
                             ->placeholder('Credit / Debit Card (Stripe)'),
                         Select::make('driver')
                             ->label('Payment Driver')
-                            ->options([
-                                'stripe' => 'Stripe (Credit / Debit Cards, Apple Pay, Link)',
-                                'bank_transfer' => 'Bank Transfer (Offline SEPA / Wire)',
-                                'cash_on_delivery' => 'Cash on Delivery (Pay upon arrival)',
-                            ])
+                            ->options(PaymentDriver::class)
                             ->required()
-                            ->default('stripe'),
+                            ->default(PaymentDriver::Stripe),
                         TextInput::make('code')
                             ->label('Unique Code')
                             ->required()

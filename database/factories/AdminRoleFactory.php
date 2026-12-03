@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\AdminRole;
+use Database\Seeders\AdminRoleSeeder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -41,6 +44,19 @@ class AdminRoleFactory extends Factory
             'slug' => 'admin',
             'description' => 'Permanent system role with full administrative privileges.',
             'permissions' => ['*'],
+            'is_system' => true,
+        ]);
+    }
+
+    /**
+     * The read-only role of the public demo account, as the seeder creates it.
+     */
+    public function demo(): static
+    {
+        return $this->state(fn () => [
+            'name' => 'Demo (read-only)',
+            'slug' => AdminRole::DEMO_SLUG,
+            'permissions' => AdminRoleSeeder::demoPermissions(),
             'is_system' => true,
         ]);
     }

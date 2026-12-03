@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
 use App\Actions\Auth\MigrateGuestSessionData;
@@ -63,8 +65,8 @@ class AuthController extends Controller
         $guestFavourites = $request->session()->get('favourites', []);
 
         $user = User::create([
-            'name' => $request->string('name')->trim()->value(),
-            'email' => $request->string('email')->trim()->lower()->value(),
+            'name' => $request->string('name')->value(),
+            'email' => $request->string('email')->lower()->value(),
             'password' => Hash::make($request->string('password')->value()),
         ]);
 
@@ -85,6 +87,10 @@ class AuthController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        // Account pages are stored encrypted in browser history; rotating the key on sign-out
+        // means the back button cannot show them again from history. Set on the new session.
+        Inertia::clearHistory();
 
         return redirect()->route('home')->with('success', 'You have been signed out.');
     }

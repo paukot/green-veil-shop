@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\AdminRoles\Schemas;
 
 use App\Models\AdminRole;
@@ -14,7 +16,7 @@ use Illuminate\Support\Str;
 
 class AdminRoleForm
 {
-    public const CATEGORY_OPTIONS = [
+    public const array CATEGORY_OPTIONS = [
         '*' => 'Universal Access (*) — Unrestricted access across all panel areas',
         'shop' => 'Catalog Management (Products, Categories, Promotions)',
         'orders' => 'Orders & Fulfillment',

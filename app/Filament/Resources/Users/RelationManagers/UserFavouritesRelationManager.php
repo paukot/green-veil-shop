@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Users\RelationManagers;
 
 use App\Models\Favourite;
@@ -29,17 +31,17 @@ class UserFavouritesRelationManager extends RelationManager
             ->columns([
                 ImageColumn::make('product.main_image')
                     ->label('')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('product.name')
                     ->label('Product')
                     ->weight('bold')
                     ->searchable(),
-                TextColumn::make('product.price')
-                    ->label('Price')
-                    ->money('EUR'),
-                TextColumn::make('product.stock_quantity')
+                TextColumn::make('product.min_price_cents')
+                    ->label('From')
+                    ->money(config('shop.currency'), divideBy: 100),
+                TextColumn::make('stock')
                     ->label('Stock Status')
+                    ->state(fn (Favourite $record): ?int => $record->product?->activeVariants->sum('stock_quantity'))
                     ->badge()
                     ->color(fn (?int $state): string => match (true) {
                         $state === null => 'gray',

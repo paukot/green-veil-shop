@@ -1,19 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Actions\Auth;
 
 use App\Actions\Checkout\ClaimGuestOrders;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\FavouriteService;
+use App\Services\GuestOrderSession;
 use Illuminate\Http\Request;
 
-class MigrateGuestSessionData
+final class MigrateGuestSessionData
 {
     public function __construct(
         protected CartService $cartService,
         protected FavouriteService $favouriteService,
         protected ClaimGuestOrders $claimGuestOrders,
+        protected GuestOrderSession $guestOrderSession,
     ) {}
 
     /**
@@ -26,7 +30,7 @@ class MigrateGuestSessionData
     {
         $this->cartService->mergeGuestCart($guestCart, $user);
         $this->favouriteService->mergeGuestFavourites($guestFavourites, $user);
-        $this->claimGuestOrders->execute($user);
+        $this->claimGuestOrders->execute($user, $this->guestOrderSession->pull());
 
         $request->session()->forget(['cart', 'favourites']);
     }

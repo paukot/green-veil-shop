@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\Pages\EditOrder;
@@ -24,7 +26,7 @@ describe('OrderPaymentLogs in Filament', function () {
             'stripe_session_id' => 'cs_test_session_123',
             'status' => OrderStatus::Processing,
             'payment_status' => PaymentStatus::Paid,
-            'total' => 29.89,
+            'total_cents' => 2989,
         ]);
 
         $event = StripeEvent::create([
@@ -80,7 +82,7 @@ describe('OrderPaymentLogs in Filament', function () {
         $order = Order::factory()->create([
             'status' => OrderStatus::Processing,
             'payment_status' => PaymentStatus::Paid,
-            'total' => 54.99,
+            'total_cents' => 5499,
         ]);
 
         $payment = Payment::create([
@@ -89,7 +91,7 @@ describe('OrderPaymentLogs in Filament', function () {
             'stripe_session_id' => 'cs_test_payment_attempt',
             'stripe_payment_intent_id' => 'pi_test_intent_ok',
             'status' => PaymentStatus::Paid,
-            'amount' => 54.99,
+            'amount_cents' => 5499,
             'currency' => 'EUR',
             'paid_at' => now(),
         ]);
@@ -100,7 +102,7 @@ describe('OrderPaymentLogs in Filament', function () {
                 'pageClass' => EditOrder::class,
             ])
             ->assertCanSeeTableRecords([$payment])
-            ->assertSee('STRIPE')
+            ->assertSee('Stripe')
             ->assertSee('Paid')
             ->assertSee('pi_test_intent_ok');
     });

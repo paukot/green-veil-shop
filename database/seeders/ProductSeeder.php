@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use App\Models\Brand;
@@ -181,6 +183,7 @@ class ProductSeeder extends Seeder
         DB::disableQueryLog();
 
         $batches = [];
+        $variantBatches = [];
 
         // Lookup maps for pivot associations
         $skinTypesBySlug = SkinType::pluck('id', 'slug')->all();
@@ -216,32 +219,41 @@ class ProductSeeder extends Seeder
                 $formulations = self::FORMULATIONS[$domainKey] ?? self::FORMULATIONS['skincare'];
                 $formulation = $formulations[($i * 7) % count($formulations)];
 
-                $hasShade = in_array($domainKey, ['makeup', 'makeup-lips', 'makeup-eyes', 'makeup-face'], true);
-                $shadeIndex = ($i * 5) % count(self::COLOR_SHADES);
-                $shadeData = self::COLOR_SHADES[$shadeIndex];
-                $shadeSuffix = $hasShade ? ' - '.$shadeData['name'] : '';
-
-                $name = "{$brandName} {$series} {$formulation}{$shadeSuffix}";
+                $name = "{$brandName} {$series} {$formulation}";
                 $sku = sprintf('GV-%s-%05d', strtoupper(substr($domainKey, 0, 3)), $i);
                 $barcode = sprintf('590%010d', 1000000000 + $i);
                 $slug = Str::slug("{$name}-{$sku}");
 
-                // Pricing logic
-                $basePrice = round((float) (8.50 + (($i * 17) % 120) + ((($i * 31) % 99) / 100)), 2);
-                $hasDiscount = ($i % 3 === 0);
-                $compareAtPrice = $hasDiscount ? round($basePrice * 1.25, 2) : null;
+                // Pricing logic, in cents: €8.50 to €128.49
+                $basePriceCents = 850 + (($i * 17) % 120) * 100 + (($i * 31) % 99);
+                $compareAtPriceCents = ($i % 3 === 0) ? (int) round($basePriceCents * 1.25) : null;
 
                 // Inventory logic: 93% in stock, 7% out of stock
                 $stockQuantity = ($i % 15 === 0) ? 0 : (($i * 11) % 180 + 5);
 
-                // Images
-                $mainImage = $seedImages->productImage($domainKey, $sku);
+                // Images (seeded by product ID, so the gallery below never repeats the main shot)
+                $mainImage = $seedImages->productImage($domainKey, $i);
 
                 // Featured flag for the first 150 items
                 $isFeatured = ($i <= 150);
 
                 // Volume & Unit specs
                 $volSpec = self::DOMAIN_VOLUMES[$domainKey] ?? ['volume' => 50.00, 'unit' => 'ml', 'base' => 100];
+
+                // What shoppers actually buy: the first 300 colour and fragrance products come in
+                // shades or sizes, everything else as a single variant.
+                $variantBatches = [...$variantBatches, ...self::variantsFor(
+                    productId: $i,
+                    categorySlug: $category->slug,
+                    sku: $sku,
+                    barcode: $barcode,
+                    priceCents: $basePriceCents,
+                    compareAtPriceCents: $compareAtPriceCents,
+                    stockQuantity: $stockQuantity,
+                    volume: $volSpec,
+                    seedImages: $seedImages,
+                    now: $now,
+                )];
 
                 // Cosmetic classification
                 $classifications = ['drugstore', 'dermocosmetic', 'natural_organic', 'luxury', 'professional'];
@@ -331,11 +343,7 @@ class ProductSeeder extends Seeder
                     'category_id' => $category->id,
                     'brand_id' => $brandObj->id,
                     'series' => $series,
-                    'sku' => $sku,
-                    'barcode' => $barcode,
                     'slug' => $slug,
-                    'price' => $basePrice,
-                    'compare_at_price' => $compareAtPrice,
                     'volume' => $volSpec['volume'],
                     'unit' => $volSpec['unit'],
                     'unit_price_base_amount' => $volSpec['base'],
@@ -351,8 +359,6 @@ class ProductSeeder extends Seeder
                     'manufactured_in' => $manufacturedIn,
                     'pao_months' => $paoMonths,
                     'responsible_person' => "{$brandName} Europe, 14 Rue Royale 75008 Paris",
-                    'stock_quantity' => $stockQuantity,
-                    'track_inventory' => true,
                     'is_active' => true,
                     'is_featured' => $isFeatured,
                     'sort_order' => $i % 100,
@@ -368,14 +374,21 @@ class ProductSeeder extends Seeder
 
                 if (count($batches) >= $batchSize) {
                     DB::table('products')->insert($batches);
+                    DB::table('product_variants')->insert($variantBatches);
                     $batches = [];
+                    $variantBatches = [];
                 }
             }
 
             if (! empty($batches)) {
                 DB::table('products')->insert($batches);
+                DB::table('product_variants')->insert($variantBatches);
                 $batches = [];
+                $variantBatches = [];
             }
+
+            // Bulk inserts skip the variant observer, so set every "from" price in one statement.
+            DB::statement('update products set min_price_cents = (select min(price_cents) from product_variants where product_variants.product_id = products.id and product_variants.is_active = 1 and product_variants.deleted_at is null)');
 
             // Insert relational lookups in chunks after products are guaranteed to exist
             foreach (array_chunk($skinTypePivots, 2000) as $chunk) {
@@ -396,7 +409,7 @@ class ProductSeeder extends Seeder
         }
 
         // 2. Add extra gallery images for the top 150 featured products
-        $featuredProducts = DB::table('products')->where('is_featured', true)->take(150)->get(['id', 'category_id', 'name', 'sku']);
+        $featuredProducts = DB::table('products')->where('is_featured', true)->take(150)->get(['id', 'category_id', 'name']);
         $categoriesById = Category::with('parent')->get()->keyBy('id');
         $existingGalleryPairs = DB::table('product_images')->select('product_id', 'path')->get()
             ->mapWithKeys(fn ($row) => ["{$row->product_id}:{$row->path}" => true])
@@ -408,7 +421,7 @@ class ProductSeeder extends Seeder
             $domainKey = $cat ? self::resolveDomainKey($cat) : 'skincare';
 
             // 1) Alternate formula & texture shot (offsets 1 and 2 never repeat the main image)
-            $path1 = $seedImages->productImage($domainKey, $product->sku, 1);
+            $path1 = $seedImages->productImage($domainKey, $product->id, 1);
             if ($path1 !== null && ! isset($existingGalleryPairs["{$product->id}:{$path1}"])) {
                 $imageBatches[] = [
                     'product_id' => $product->id,
@@ -423,7 +436,7 @@ class ProductSeeder extends Seeder
             }
 
             // 2) Packaging & ritual shot
-            $path2 = $seedImages->productImage($domainKey, $product->sku, 2);
+            $path2 = $seedImages->productImage($domainKey, $product->id, 2);
             if ($path2 !== null && ! isset($existingGalleryPairs["{$product->id}:{$path2}"])) {
                 $imageBatches[] = [
                     'product_id' => $product->id,
@@ -441,86 +454,84 @@ class ProductSeeder extends Seeder
         if (! empty($imageBatches)) {
             DB::table('product_images')->insert($imageBatches);
         }
+    }
 
-        // 3. Seed realistic product variants for top 200 products across makeup, perfumes & skincare
-        $existingVariantCount = DB::table('product_variants')->count();
-        if ($existingVariantCount <= 4) {
-            $variantProducts = DB::table('products')
-                ->join('categories', 'products.category_id', '=', 'categories.id')
-                ->select('products.id', 'products.name', 'products.sku', 'products.price', 'categories.slug as category_slug')
-                ->orderBy('products.id')
-                ->take(300)
-                ->get();
+    /**
+     * The variant rows for one seeded product.
+     *
+     * @param  array{volume: float, unit: string, base: int}  $volume
+     * @return list<array<string, mixed>>
+     */
+    private static function variantsFor(
+        int $productId,
+        string $categorySlug,
+        string $sku,
+        string $barcode,
+        int $priceCents,
+        ?int $compareAtPriceCents,
+        int $stockQuantity,
+        array $volume,
+        SeedImages $seedImages,
+        Carbon $now,
+    ): array {
+        $row = fn (array $attributes): array => [
+            'product_id' => $productId,
+            'color_hex' => null,
+            'track_inventory' => true,
+            'is_active' => true,
+            'image' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+            'deleted_at' => null,
+            ...$attributes,
+        ];
 
-            $variantBatches = [];
+        $isColour = (bool) preg_match('/lip|mascara|eye|brow|nail|powder|foundation/', $categorySlug);
+        $isFragrance = (bool) preg_match('/perfume|fragrance/', $categorySlug);
 
-            foreach ($variantProducts as $prod) {
-                $slug = $prod->category_slug;
-                $isColorDomain = str_contains($slug, 'lip') || str_contains($slug, 'mascara') || str_contains($slug, 'eye') || str_contains($slug, 'brow') || str_contains($slug, 'nail') || str_contains($slug, 'powder') || str_contains($slug, 'foundation');
-                $isFragranceDomain = str_contains($slug, 'perfume') || str_contains($slug, 'fragrance');
-
-                if ($isColorDomain) {
-                    // Seed 4 color shade variants
-                    $shades = array_slice(self::COLOR_SHADES, ($prod->id % 8), 4);
-                    foreach ($shades as $idx => $shade) {
-                        $variantBatches[] = [
-                            'product_id' => $prod->id,
-                            'name' => $shade['name'],
-                            'variant_type' => 'color',
-                            'color_hex' => $shade['hex'],
-                            'sku' => "{$prod->sku}-SHADE-0".($idx + 1),
-                            'barcode' => sprintf('590%010d', 2000000000 + $prod->id * 10 + $idx),
-                            'price' => $prod->price,
-                            'compare_at_price' => round($prod->price * 1.2, 2),
-                            'stock_quantity' => ($prod->id + $idx) % 35 + 5,
-                            'track_inventory' => true,
-                            'is_active' => true,
-                            'is_default' => $idx === 0,
-                            'image' => $seedImages->shadeSwatch($shade['name'], $shade['hex']),
-                            'sort_order' => $idx + 1,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ];
-                    }
-                } elseif ($isFragranceDomain) {
-                    // Seed size variants (30ml, 50ml, 100ml)
-                    $sizes = [
-                        ['name' => '30 ml', 'multiplier' => 0.75],
-                        ['name' => '50 ml', 'multiplier' => 1.00],
-                        ['name' => '100 ml', 'multiplier' => 1.60],
-                    ];
-                    foreach ($sizes as $idx => $size) {
-                        $variantBatches[] = [
-                            'product_id' => $prod->id,
-                            'name' => $size['name'],
-                            'variant_type' => 'size',
-                            'color_hex' => null,
-                            'sku' => "{$prod->sku}-".str_replace(' ', '', $size['name']),
-                            'barcode' => sprintf('590%010d', 3000000000 + $prod->id * 10 + $idx),
-                            'price' => round($prod->price * $size['multiplier'], 2),
-                            'compare_at_price' => round($prod->price * $size['multiplier'] * 1.25, 2),
-                            'stock_quantity' => ($prod->id + $idx) % 25 + 5,
-                            'track_inventory' => true,
-                            'is_active' => true,
-                            'is_default' => $idx === 1,
-                            'image' => null,
-                            'sort_order' => $idx + 1,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ];
-                    }
-                }
-
-                if (count($variantBatches) >= 1000) {
-                    DB::table('product_variants')->insert($variantBatches);
-                    $variantBatches = [];
-                }
-            }
-
-            if (! empty($variantBatches)) {
-                DB::table('product_variants')->insert($variantBatches);
-            }
+        if ($productId <= 300 && $isColour) {
+            return array_map(fn (array $shade, int $index): array => $row([
+                'name' => $shade['name'],
+                'variant_type' => 'color',
+                'color_hex' => $shade['hex'],
+                'sku' => "{$sku}-SHADE-0".($index + 1),
+                'barcode' => sprintf('590%010d', 2000000000 + $productId * 10 + $index),
+                'price_cents' => $priceCents,
+                'compare_at_price_cents' => $compareAtPriceCents,
+                'stock_quantity' => ($productId + $index) % 35 + 5,
+                'is_default' => $index === 0,
+                'image' => $seedImages->shadeSwatch($shade['name'], $shade['hex']),
+                'sort_order' => $index,
+            ]), array_slice(self::COLOR_SHADES, $productId % 8, 4), [0, 1, 2, 3]);
         }
+
+        if ($productId <= 300 && $isFragrance) {
+            $sizes = [['30 ml', 75], ['50 ml', 100], ['100 ml', 160]];
+
+            return array_map(fn (array $size, int $index): array => $row([
+                'name' => $size[0],
+                'variant_type' => 'size',
+                'sku' => "{$sku}-".str_replace(' ', '', $size[0]),
+                'barcode' => sprintf('590%010d', 3000000000 + $productId * 10 + $index),
+                'price_cents' => intdiv($priceCents * $size[1], 100),
+                'compare_at_price_cents' => $compareAtPriceCents === null ? null : intdiv($compareAtPriceCents * $size[1], 100),
+                'stock_quantity' => ($productId + $index) % 25 + 5,
+                'is_default' => $index === 1,
+                'sort_order' => $index,
+            ]), $sizes, [0, 1, 2]);
+        }
+
+        return [$row([
+            'name' => rtrim(rtrim(number_format($volume['volume'], 2, '.', ''), '0'), '.').' '.$volume['unit'],
+            'variant_type' => 'size',
+            'sku' => $sku,
+            'barcode' => $barcode,
+            'price_cents' => $priceCents,
+            'compare_at_price_cents' => $compareAtPriceCents,
+            'stock_quantity' => $stockQuantity,
+            'is_default' => true,
+            'sort_order' => 0,
+        ])];
     }
 
     /**

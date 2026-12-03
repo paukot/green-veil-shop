@@ -5,155 +5,89 @@ import {
     sync as cartSync,
 } from '@/actions/App/Http/Controllers/CartController';
 import { deleteJson, postJson } from '@/lib/api';
+import { createDebouncedSync } from '@/lib/debouncedSync';
+import { onStoredChange, readStoredList, writeStored } from '@/lib/storage';
+import { money, multiplyCents } from '@/lib/money';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
     CartItemData,
+    CartSummaryData,
+    DeliveryOptionItem,
+    Money,
+    ProductVariantItem,
 } from '@/types/storefront';
 
-export type LocalCartItem = {
-    id: number | string;
-    product_id: number;
-    quantity: number;
-    name: string;
-    slug: string;
-    sku?: string | null;
-    price: number;
-    compare_at_price?: number | null;
-    discount_percentage?: number | null;
-    main_image?: string | null;
-    volume?: number | null;
-    unit?: string | null;
-    formatted_unit_price?: string | null;
-    track_inventory: boolean;
-    stock_quantity: number;
-    is_in_stock: boolean;
-    brand?: { id: number; name: string; slug: string } | null;
-    category?: { id: number; name: string; slug: string } | null;
-    added_at: number;
-};
+/** What a page passes to add a variant to the bag. */
+export type CartLineInput = Omit<CartItemData, 'quantity' | 'line_total'>;
 
 export type CartSyncResponse = {
     items: CartItemData[];
-    summary: {
-        count: number;
-        subtotal: number;
-        free_shipping_threshold: number;
-        amount_until_free_shipping: number;
-        qualifies_for_free_shipping: boolean;
-        discount_amount?: number;
-        total?: number;
-    };
+    summary: CartSummaryData;
     applied_promotion?: AppliedPromotionData | null;
     available_promotions?: AvailablePromotionData[];
-    delivery_options: Array<{
-        id: number;
-        code: string;
-        name: string;
-        price: number;
-        free_threshold?: number | null;
-        is_free: boolean;
-        delivery_label?: string | null;
-        description?: string | null;
-    }>;
+    delivery_options: DeliveryOptionItem[];
     warnings: string[];
 };
 
-const STORAGE_KEY = 'green_veil_cart_v1';
-const SAVED_STORAGE_KEY = 'green_veil_saved_items_v1';
+// v2: lines are keyed by variant and carry Money objects; v1 bags (keyed by product) are ignored.
+const STORAGE_KEY = 'green_veil_cart_v2';
+const MAX_UNTRACKED_QUANTITY = 99;
 const DEBOUNCE_DELAY_MS = 600;
 
-// Module-level reactive singleton
-const items = ref<LocalCartItem[]>(loadFromStorage());
-const savedItems = ref<LocalCartItem[]>(loadSavedFromStorage());
+// Module-level reactive singleton. The bag starts empty, in the browser as on the server,
+// and are read from local storage only once the app has mounted (see hydrateFromStorage),
+// so the server-rendered markup and the browser's first render agree.
+const items = ref<CartItemData[]>([]);
+let isHydratedFromStorage = false;
 const appliedPromotion = ref<AppliedPromotionData | null>(null);
 const availablePromotions = ref<AvailablePromotionData[]>([]);
-const isSyncing = ref(false);
-const syncError = ref<string | null>(null);
+const isUpdatingPromotion = ref(false);
 const syncWarnings = ref<string[]>([]);
 const isInitialized = ref(false);
 const isDrawerOpen = ref(false);
+/** Set once the shopper edits the bag in this browser; from then on the local bag is the truth. */
+const hasLocalChanges = ref(false);
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-let activeSyncPromise: Promise<CartSyncResponse | null> | null = null;
-
-function loadFromStorage(): LocalCartItem[] {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return [];
-    }
-    try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
+function loadFromStorage(): CartItemData[] {
+    return readStoredList<CartItemData>(STORAGE_KEY);
 }
 
-function saveToStorage(cartItems: LocalCartItem[]) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cartItems));
-    } catch {
-        // Storage quota full or disabled
-    }
+function saveToStorage(cartItems: CartItemData[]) {
+    writeStored(STORAGE_KEY, cartItems);
 }
 
-function loadSavedFromStorage(): LocalCartItem[] {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return [];
+/**
+ * Load the bag this browser saved and follow changes made in other tabs. Runs once, in the
+ * browser, before the first read of local state: the server has no storage to read.
+ */
+function hydrateFromStorage(): void {
+    if (isHydratedFromStorage || typeof window === 'undefined') {
+        return;
     }
-    try {
-        const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-}
 
-function saveSavedToStorage(savedList: LocalCartItem[]) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-        window.localStorage.setItem(
-            SAVED_STORAGE_KEY,
-            JSON.stringify(savedList),
-        );
-    } catch {
-        // Storage quota full or disabled
-    }
-}
+    isHydratedFromStorage = true;
+    items.value = loadFromStorage();
 
-// Multi-tab synchronization
-if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (event) => {
-        if (event.key === STORAGE_KEY) {
-            items.value = loadFromStorage();
-        }
+    onStoredChange(STORAGE_KEY, () => {
+        items.value = loadFromStorage();
     });
 }
 
 /**
- * Execute network sync to backend via Wayfinder cartSync endpoint
+ * Pushes the local bag to the server (debounced) and applies the server's verdict on prices,
+ * stock and promotions, unless the shopper changed the bag again while the request was out.
  */
-async function executeSync(): Promise<CartSyncResponse | null> {
-    if (typeof window === 'undefined') return null;
-
-    isSyncing.value = true;
-    syncError.value = null;
-
-    const payload = {
-        items: items.value.map((i) => ({
-            product_id: i.product_id,
-            quantity: i.quantity,
-        })),
-    };
-
-    try {
-        const data = await postJson<CartSyncResponse>(cartSync.url(), payload);
-
+const cartSyncer = createDebouncedSync<CartSyncResponse>({
+    delayMs: DEBOUNCE_DELAY_MS,
+    send: () =>
+        postJson<CartSyncResponse>(cartSync.url(), {
+            items: items.value.map((i) => ({
+                variant_id: i.variant_id,
+                quantity: i.quantity,
+            })),
+        }),
+    apply: (data) => {
         if (data.warnings && data.warnings.length > 0) {
             syncWarnings.value = data.warnings;
         }
@@ -166,146 +100,159 @@ async function executeSync(): Promise<CartSyncResponse | null> {
         }
 
         reconcileWithServerItems(data.items);
-        return data;
-    } catch (err: unknown) {
-        syncError.value =
-            err instanceof Error ? err.message : 'Cart sync failed';
-        return null;
-    } finally {
-        isSyncing.value = false;
-        activeSyncPromise = null;
-    }
+    },
+});
+
+const isSyncing = computed(
+    () => cartSyncer.isSyncing.value || isUpdatingPromotion.value,
+);
+
+/** Persist a shopper's change locally and queue it for the server. */
+function commitLocalChange() {
+    hasLocalChanges.value = true;
+    saveToStorage(items.value);
+    cartSyncer.markChanged();
 }
 
-function scheduleSync() {
-    if (debounceTimer) {
-        clearTimeout(debounceTimer);
-    }
-    debounceTimer = setTimeout(() => {
-        debounceTimer = null;
-        activeSyncPromise = executeSync();
-    }, DEBOUNCE_DELAY_MS);
-}
-
+/** Keep the shopper's order of lines, take everything else (price, stock) from the server. */
 function reconcileWithServerItems(serverItems: CartItemData[]) {
-    const serverMap = new Map(serverItems.map((si) => [si.product.id, si]));
+    const serverMap = new Map(serverItems.map((si) => [si.variant_id, si]));
 
-    // Remove items that server says no longer exist
     const updated = items.value
-        .filter((local) => serverMap.has(local.product_id))
-        .map((local) => {
-            const server = serverMap.get(local.product_id)!;
-            return {
-                ...local,
-                id: server.id,
-                quantity: server.quantity,
-                price: Number(server.product.price),
-                compare_at_price: server.product.compare_at_price
-                    ? Number(server.product.compare_at_price)
-                    : null,
-                stock_quantity: server.product.stock_quantity,
-                track_inventory: server.product.track_inventory,
-                is_in_stock: server.product.is_in_stock,
-            };
-        });
+        .filter((local) => serverMap.has(local.variant_id))
+        .map((local) => serverMap.get(local.variant_id)!);
 
     items.value = updated;
     saveToStorage(updated);
 }
 
-export function useCart() {
-    const count = computed(() => {
-        return items.value.reduce((sum, item) => sum + item.quantity, 0);
-    });
+function maxQuantityFor(line: { available_quantity: number | null }): number {
+    return line.available_quantity ?? MAX_UNTRACKED_QUANTITY;
+}
 
-    const subtotal = computed(() => {
-        const sum = items.value.reduce(
-            (total, item) => total + item.price * item.quantity,
-            0,
+function withQuantity(line: CartLineInput, quantity: number): CartItemData {
+    return {
+        ...line,
+        quantity,
+        line_total: money(
+            multiplyCents(line.price, quantity),
+            line.price.currency,
+        ),
+    };
+}
+
+/**
+ * The bag line for a product's variant, as a product page or card knows it.
+ */
+export function toCartLine(
+    product: {
+        id: number;
+        name: string;
+        slug: string;
+        main_image?: string | null;
+        brand?: { id: number; name: string; slug: string } | null;
+        category?: { id: number; name: string; slug: string } | null;
+    },
+    variant: ProductVariantItem,
+): CartLineInput {
+    return {
+        variant_id: variant.id,
+        product_id: product.id,
+        name: product.name,
+        variant_name: variant.name,
+        slug: product.slug,
+        sku: variant.sku,
+        image: variant.image ?? product.main_image ?? null,
+        price: variant.price,
+        compare_at_price: variant.compare_at_price ?? null,
+        discount_percentage: variant.discount_percentage ?? null,
+        track_inventory: variant.track_inventory,
+        available_quantity: variant.available_quantity,
+        is_in_stock: variant.is_in_stock,
+        formatted_unit_price: variant.formatted_unit_price ?? null,
+        brand: product.brand ?? null,
+        category: product.category ?? null,
+    };
+}
+
+export function useCart() {
+    const count = computed(() =>
+        items.value.reduce((sum, item) => sum + item.quantity, 0),
+    );
+
+    /** Recomputed from local lines in cents, so the drawer updates before the server answers. */
+    const subtotal = computed<Money>(() => {
+        const currency = items.value[0]?.price.currency;
+
+        return money(
+            items.value.reduce(
+                (sum, item) => sum + multiplyCents(item.price, item.quantity),
+                0,
+            ),
+            currency,
         );
-        return Math.round(sum * 100) / 100;
     });
 
     const isEmpty = computed(() => items.value.length === 0);
 
-    function qualifiesForFreeShipping(threshold: number): boolean {
-        return subtotal.value >= threshold;
+    /**
+     * Item count for badges. Until this browser changes the bag, an empty local bag may just
+     * mean the account's items live on another device, so the server's count is shown instead.
+     */
+    function badgeCount(serverCount: number | null | undefined): number {
+        if (count.value > 0 || hasLocalChanges.value) {
+            return count.value;
+        }
+
+        return serverCount ?? 0;
     }
 
-    function amountUntilFreeShipping(threshold: number): number {
-        return Math.max(
-            0,
-            Math.round((threshold - subtotal.value) * 100) / 100,
+    function qualifiesForFreeShipping(threshold: Money | null): boolean {
+        return threshold !== null && subtotal.value.cents >= threshold.cents;
+    }
+
+    function amountUntilFreeShipping(threshold: Money | null): Money {
+        if (threshold === null) {
+            return money(0);
+        }
+
+        return money(
+            Math.max(0, threshold.cents - subtotal.value.cents),
+            threshold.currency,
         );
     }
 
-    function freeShippingProgress(threshold: number): number {
-        if (threshold <= 0) return 100;
-        return Math.min(100, Math.round((subtotal.value / threshold) * 100));
+    function freeShippingProgress(threshold: Money | null): number {
+        if (threshold === null || threshold.cents <= 0) return 100;
+
+        return Math.min(
+            100,
+            Math.round((subtotal.value.cents / threshold.cents) * 100),
+        );
     }
 
     /**
-     * Add product to cart optimistically and trigger debounced sync
+     * Add a variant to the bag optimistically and schedule a debounced sync.
      */
-    function addItem(
-        product: {
-            id: number;
-            name: string;
-            slug: string;
-            sku?: string | null;
-            price: number;
-            compare_at_price?: number | null;
-            discount_percentage?: number | null;
-            main_image?: string | null;
-            volume?: number | null;
-            unit?: string | null;
-            formatted_unit_price?: string | null;
-            track_inventory?: boolean;
-            stock_quantity?: number;
-            is_in_stock?: boolean;
-            brand?: { id: number; name: string; slug: string } | null;
-            category?: { id: number; name: string; slug: string } | null;
-        },
-        quantity = 1,
-        openDrawer = false,
-    ) {
-        const existing = items.value.find((i) => i.product_id === product.id);
-        const maxStock = product.track_inventory
-            ? (product.stock_quantity ?? 99)
-            : 99;
+    function addItem(line: CartLineInput, quantity = 1, openDrawer = false) {
+        const existing = items.value.find(
+            (i) => i.variant_id === line.variant_id,
+        );
+        const maxQuantity = maxQuantityFor(line);
 
         if (existing) {
-            const targetQty = existing.quantity + quantity;
-            existing.quantity = Math.min(targetQty, maxStock);
+            const index = items.value.indexOf(existing);
+            items.value[index] = withQuantity(
+                line,
+                Math.min(existing.quantity + quantity, maxQuantity),
+            );
         } else {
-            const newItem: LocalCartItem = {
-                id: product.id,
-                product_id: product.id,
-                quantity: Math.min(quantity, maxStock),
-                name: product.name,
-                slug: product.slug,
-                sku: product.sku,
-                price: Number(product.price),
-                compare_at_price: product.compare_at_price
-                    ? Number(product.compare_at_price)
-                    : null,
-                discount_percentage: product.discount_percentage,
-                main_image: product.main_image,
-                volume: product.volume,
-                unit: product.unit,
-                formatted_unit_price: product.formatted_unit_price,
-                track_inventory: Boolean(product.track_inventory),
-                stock_quantity: product.stock_quantity ?? 99,
-                is_in_stock: product.is_in_stock ?? true,
-                brand: product.brand,
-                category: product.category,
-                added_at: Date.now(),
-            };
-            items.value.push(newItem);
+            items.value.push(
+                withQuantity(line, Math.min(quantity, maxQuantity)),
+            );
         }
 
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
 
         if (openDrawer) {
             isDrawerOpen.value = true;
@@ -313,82 +260,68 @@ export function useCart() {
     }
 
     /**
-     * Update quantity optimistically and trigger debounced sync
+     * Update quantity optimistically and schedule a debounced sync.
      */
-    function updateQuantity(productId: number, newQuantity: number) {
+    function updateQuantity(variantId: number, newQuantity: number) {
         if (newQuantity <= 0) {
-            removeItem(productId);
+            removeItem(variantId);
             return;
         }
 
-        const item = items.value.find((i) => i.product_id === productId);
+        const index = items.value.findIndex((i) => i.variant_id === variantId);
+        const item = items.value[index];
         if (!item) return;
 
-        const maxStock = item.track_inventory ? item.stock_quantity : 99;
-        item.quantity = Math.min(newQuantity, maxStock);
+        items.value[index] = withQuantity(
+            item,
+            Math.min(newQuantity, maxQuantityFor(item)),
+        );
 
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
     }
 
     /**
-     * Remove item optimistically and trigger debounced sync
+     * Remove a line optimistically and schedule a debounced sync.
      */
-    function removeItem(productId: number) {
-        const idx = items.value.findIndex((i) => i.product_id === productId);
+    function removeItem(variantId: number) {
+        const idx = items.value.findIndex((i) => i.variant_id === variantId);
         if (idx === -1) return;
 
         items.value.splice(idx, 1);
-        saveToStorage(items.value);
-        scheduleSync();
+        commitLocalChange();
     }
 
-    /**
-     * Clear all items
-     */
     function clearCart() {
         items.value = [];
         appliedPromotion.value = null;
-        saveToStorage([]);
-        scheduleSync();
+        commitLocalChange();
     }
 
     /**
-     * Immediately flush any pending debounced sync
+     * Immediately flush any pending debounced sync.
      */
-    async function flushSync(): Promise<CartSyncResponse | null> {
-        if (debounceTimer) {
-            clearTimeout(debounceTimer);
-            debounceTimer = null;
-        }
-        if (activeSyncPromise) {
-            return await activeSyncPromise;
-        }
-        return await executeSync();
+    function flushSync(): Promise<CartSyncResponse | null> {
+        return cartSyncer.flush();
     }
 
-    const discountAmount = computed(() => {
-        return appliedPromotion.value
-            ? appliedPromotion.value.discount_amount
-            : 0;
-    });
+    const discount = computed<Money>(
+        () =>
+            appliedPromotion.value?.discount ??
+            money(0, subtotal.value.currency),
+    );
 
-    const totalAfterDiscount = computed(() => {
-        return Math.max(
-            0,
-            Math.round((subtotal.value - discountAmount.value) * 100) / 100,
-        );
-    });
+    const total = computed<Money>(() =>
+        money(
+            Math.max(0, subtotal.value.cents - discount.value.cents),
+            subtotal.value.currency,
+        ),
+    );
 
-    /**
-     * Apply a promotion by code or ID
-     */
     async function applyPromotion(params: {
         code?: string;
         promotion_id?: number;
     }): Promise<{ success: boolean; message?: string; error?: string }> {
-        isSyncing.value = true;
-        syncError.value = null;
+        isUpdatingPromotion.value = true;
         try {
             const data = await postJson<{
                 applied_promotion?: AppliedPromotionData | null;
@@ -408,18 +341,15 @@ export function useCart() {
                     : 'Network error while applying promotion';
             return { success: false, error: message };
         } finally {
-            isSyncing.value = false;
+            isUpdatingPromotion.value = false;
         }
     }
 
-    /**
-     * Remove the active promotion
-     */
     async function removePromotion(): Promise<{
         success: boolean;
         message?: string;
     }> {
-        isSyncing.value = true;
+        isUpdatingPromotion.value = true;
         try {
             const data = await deleteJson<{
                 available_promotions?: AvailablePromotionData[];
@@ -434,18 +364,22 @@ export function useCart() {
         } catch {
             return { success: false };
         } finally {
-            isSyncing.value = false;
+            isUpdatingPromotion.value = false;
         }
     }
 
     /**
-     * Initialize/hydrate from server payload on page load or cart page visit
+     * Initialise from a server payload once the page has mounted: on every page through the
+     * storefront layout, and with the full bag on the bag and checkout pages. Loads the
+     * browser's saved bag first, so it must not be called during server rendering.
      */
     function initFromServer(
         serverItems: CartItemData[],
         serverAppliedPromotion?: AppliedPromotionData | null,
         serverAvailablePromotions?: AvailablePromotionData[],
     ) {
+        hydrateFromStorage();
+
         if (serverAppliedPromotion !== undefined) {
             appliedPromotion.value = serverAppliedPromotion;
         }
@@ -454,30 +388,10 @@ export function useCart() {
         }
 
         if (items.value.length === 0 && serverItems && serverItems.length > 0) {
-            const mapped: LocalCartItem[] = serverItems.map((si) => ({
-                id: si.id,
-                product_id: si.product.id,
-                quantity: si.quantity,
-                name: si.product.name,
-                slug: si.product.slug,
-                sku: si.product.sku,
-                price: Number(si.product.price),
-                compare_at_price: si.product.compare_at_price
-                    ? Number(si.product.compare_at_price)
-                    : null,
-                discount_percentage: si.product.discount_percentage,
-                main_image: si.product.main_image,
-                track_inventory: Boolean(si.product.track_inventory),
-                stock_quantity: si.product.stock_quantity,
-                is_in_stock: si.product.is_in_stock,
-                category: si.product.category,
-                added_at: Date.now(),
-            }));
-
-            items.value = mapped;
-            saveToStorage(mapped);
+            items.value = [...serverItems];
+            saveToStorage(items.value);
         } else if (items.value.length > 0 && !isInitialized.value) {
-            scheduleSync();
+            cartSyncer.schedule();
         }
 
         isInitialized.value = true;
@@ -491,64 +405,22 @@ export function useCart() {
         isDrawerOpen.value = false;
     }
 
-    function saveForLater(productId: number | string) {
-        const pId = Number(productId);
-        const item = items.value.find((i) => i.product_id === pId);
-        if (!item) return;
-
-        removeItem(pId);
-
-        const exists = savedItems.value.some((i) => i.product_id === pId);
-        if (!exists) {
-            savedItems.value = [item, ...savedItems.value];
-            saveSavedToStorage(savedItems.value);
-        }
-    }
-
-    function moveToCart(productId: number | string) {
-        const pId = Number(productId);
-        const item = savedItems.value.find((i) => i.product_id === pId);
-        if (!item) return;
-
-        savedItems.value = savedItems.value.filter((i) => i.product_id !== pId);
-        saveSavedToStorage(savedItems.value);
-
-        addItem(
-            {
-                ...item,
-                id: item.product_id,
-            },
-            item.quantity,
-            true,
-        );
-    }
-
-    function removeSavedItem(productId: number | string) {
-        const pId = Number(productId);
-        savedItems.value = savedItems.value.filter((i) => i.product_id !== pId);
-        saveSavedToStorage(savedItems.value);
-    }
-
     return {
         items,
         count,
         subtotal,
-        discountAmount,
-        totalAfterDiscount,
+        discount,
+        total,
         appliedPromotion,
         availablePromotions,
         isEmpty,
         isInitialized,
+        badgeCount,
         isSyncing,
-        syncError,
         syncWarnings,
         isDrawerOpen,
         openDrawer,
         closeDrawer,
-        savedItems,
-        saveForLater,
-        moveToCart,
-        removeSavedItem,
         addItem,
         updateQuantity,
         removeItem,

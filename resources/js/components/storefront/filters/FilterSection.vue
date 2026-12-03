@@ -7,7 +7,6 @@ import { CheckboxInput, SearchInput } from '@/components/form';
 const props = withDefaults(
     defineProps<{
         title: string;
-        filterKey?: string;
         options?: FacetOption[];
         selected: string[];
         searchPlaceholder?: string;
@@ -21,7 +20,6 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    (e: 'update:selected', value: string[]): void;
     (e: 'toggle', value: string): void;
 }>();
 
@@ -49,7 +47,6 @@ function toggle(val: string) {
         v-if="options && options.length > 0"
         v-model:is-open="isOpen"
         :title="title"
-        :filter-key="filterKey"
         :count="selected.length"
     >
         <SearchInput

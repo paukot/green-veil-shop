@@ -1,37 +1,54 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
-import { Head, Link } from '@inertiajs/vue3';
-import AccountLayout from '@/layouts/AccountLayout.vue';
+import SeoHead from '@/components/storefront/SeoHead';
+import { computed, ref } from 'vue';
+import { useTimedFlag } from '@/composables/useTimedFlag';
+import { Link } from '@inertiajs/vue3';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderTrackingStepper from '@/components/storefront/OrderTrackingStepper.vue';
+import OrderHistory from '@/components/storefront/OrderHistory.vue';
 import { useCart } from '@/composables/useCart';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
-import type { AccountOrderDetailProps } from '@/types/storefront';
+import OrderAddress from '@/components/storefront/order/OrderAddress.vue';
+import OrderLineItem from '@/components/storefront/order/OrderLineItem.vue';
+import { formatDateTime } from '@/lib/utils';
+import type {
+    AccountOrderDetailProps,
+    OrderItemData,
+} from '@/types/storefront';
 import { index as ordersIndex } from '@/actions/App/Http/Controllers/OrderController';
 import { retry as checkoutRetry } from '@/actions/App/Http/Controllers/CheckoutResultController';
+import { invoice as invoiceDownload } from '@/routes/orders';
 import {
     CheckIcon,
     ChevronLeftIcon,
     InfoIcon,
+    FileDownIcon,
     PrinterIcon,
     RefreshCwIcon,
     XIcon,
 } from '@lucide/vue';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
+import ReviewForm from '@/components/storefront/reviews/ReviewForm.vue';
+import Badge from '@/components/ui/Badge.vue';
+import Modal from '@/components/ui/Modal.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
-defineOptions({ layout: AccountLayout });
-
 const props = defineProps<AccountOrderDetailProps>();
 const cart = useCart();
-const reorderSuccessMessage = ref(false);
+const {
+    isOn: reorderSuccessMessage,
+    trigger: flashReorderSuccess,
+    reset: dismissReorderSuccess,
+} = useTimedFlag(4000);
+
+/** The line being reviewed in the modal. */
+const reviewingItem = ref<OrderItemData | null>(null);
+
+function reviewStateOf(item: OrderItemData) {
+    return item.product_id ? props.reviewStates[item.product_id] : undefined;
+}
 
 const isUnpaid = computed(
     () =>
@@ -39,25 +56,30 @@ const isUnpaid = computed(
         props.order.status !== 'cancelled',
 );
 
-const isStripe = computed(() => props.paymentOption?.driver === 'stripe');
-
-let reorderTimer: ReturnType<typeof setTimeout> | null = null;
-onUnmounted(() => {
-    if (reorderTimer) clearTimeout(reorderTimer);
-});
+const items = computed(() => props.order.items ?? []);
+const deliveryOption = computed(() => props.order.deliveryOption);
+const paymentOption = computed(() => props.order.paymentOption);
+const isStripe = computed(() => paymentOption.value?.driver === 'stripe');
 
 function handleReorder() {
     let addedCount = 0;
-    for (const item of props.items) {
-        if (item.product_id) {
+    for (const item of items.value) {
+        if (item.product_id && item.product_variant_id) {
+            // Built from the order snapshot; the next bag sync re-prices it and drops it
+            // if the variant can no longer be bought.
             cart.addItem(
                 {
-                    id: item.product_id,
+                    variant_id: item.product_variant_id,
+                    product_id: item.product_id,
                     name: item.product_name,
+                    variant_name: item.variant_name ?? '',
                     slug: item.product_slug || '',
+                    sku: item.sku ?? '',
+                    image: item.product_image,
                     price: item.unit_price,
-                    main_image: item.product_image,
-                    sku: item.product_sku,
+                    track_inventory: false,
+                    available_quantity: null,
+                    is_in_stock: true,
                 },
                 item.quantity,
             );
@@ -65,12 +87,8 @@ function handleReorder() {
         }
     }
     if (addedCount > 0) {
-        reorderSuccessMessage.value = true;
+        flashReorderSuccess();
         cart.openDrawer();
-        if (reorderTimer) clearTimeout(reorderTimer);
-        reorderTimer = setTimeout(() => {
-            reorderSuccessMessage.value = false;
-        }, 4000);
     }
 }
 
@@ -80,7 +98,7 @@ function handlePrint() {
 </script>
 
 <template>
-    <Head :title="`Order ${order.number}`" />
+    <SeoHead :title="`Order ${order.number}`" noindex />
 
     <div class="flex flex-col gap-6">
         <Button
@@ -107,7 +125,7 @@ function handlePrint() {
                 label="Dismiss reorder message"
                 size="sm"
                 class="text-success-700 hover:bg-success-100"
-                @click="reorderSuccessMessage = false"
+                @click="dismissReorderSuccess"
             >
                 <XIcon class="size-4" aria-hidden="true" />
             </IconButton>
@@ -128,8 +146,18 @@ function handlePrint() {
                 <p
                     class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
                 >
-                    <span>Placed {{ order.placed_at }}</span>
-                    <span v-if="order.paid_at">Paid {{ order.paid_at }}</span>
+                    <span v-if="order.placed_at">
+                        Placed
+                        <time :datetime="order.placed_at">{{
+                            formatDateTime(order.placed_at)
+                        }}</time>
+                    </span>
+                    <span v-if="order.paid_at">
+                        Paid
+                        <time :datetime="order.paid_at">{{
+                            formatDateTime(order.paid_at)
+                        }}</time>
+                    </span>
                 </p>
             </div>
             <div class="flex flex-wrap gap-2 print:hidden">
@@ -138,6 +166,21 @@ function handlePrint() {
                         <PrinterIcon class="size-4" aria-hidden="true" />
                     </template>
                     Print
+                </Button>
+                <Button
+                    v-if="order.invoice_number"
+                    as="a"
+                    :href="invoiceDownload.url(order.public_id)"
+                    variant="outline"
+                    size="sm"
+                >
+                    <template #icon>
+                        <FileDownIcon class="size-4" aria-hidden="true" />
+                    </template>
+                    Invoice
+                    <span class="sr-only"
+                        >{{ order.invoice_number }} (PDF)</span
+                    >
                 </Button>
                 <Button
                     v-if="order.status !== 'cancelled' && items.length > 0"
@@ -165,8 +208,7 @@ function handlePrint() {
         <OrderTrackingStepper
             :status="order.status"
             :payment-status="order.payment_status"
-            :placed-at="order.placed_at"
-            :paid-at="order.paid_at"
+            :timeline="timeline"
         />
 
         <div
@@ -208,46 +250,45 @@ function handlePrint() {
                 class="flex flex-col divide-y divide-border"
                 aria-labelledby="order-items-heading"
             >
-                <li
+                <OrderLineItem
                     v-for="item in items"
                     :key="item.id"
-                    class="flex items-center gap-4 py-4 first:pt-0"
+                    :item="item"
+                    show-sku
+                    class="first:pt-0"
                 >
-                    <div
-                        class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
+                    <Button
+                        v-if="reviewStateOf(item) === 'can_review'"
+                        variant="outline"
+                        size="sm"
+                        class="print:hidden"
+                        @click="reviewingItem = item"
                     >
-                        <img
-                            v-if="item.product_image"
-                            :src="resolveStorageUrl(item.product_image)"
-                            :alt="item.product_name"
-                            class="size-full object-cover"
-                            @error="showPlaceholderOnError"
-                        />
-                    </div>
-                    <div class="flex min-w-0 flex-1 flex-col gap-1">
-                        <p class="truncate text-sm font-medium text-ink">
-                            {{ item.product_name }}
-                        </p>
-                        <p class="text-xs text-ink-subtle tabular-nums">
-                            {{ item.quantity }} ×
-                            {{ formatCurrency(item.unit_price) }}
-                            <template v-if="item.product_sku"
-                                >· {{ item.product_sku }}</template
-                            >
-                        </p>
-                    </div>
-                    <p class="text-sm font-semibold text-ink tabular-nums">
-                        {{ formatCurrency(item.subtotal) }}
-                    </p>
-                </li>
+                        Write a review
+                        <span class="sr-only">of {{ item.product_name }}</span>
+                    </Button>
+                    <Badge
+                        v-else-if="reviewStateOf(item) === 'pending'"
+                        tone="warning"
+                    >
+                        Review awaiting moderation
+                    </Badge>
+                    <Badge
+                        v-else-if="reviewStateOf(item) === 'approved'"
+                        tone="success"
+                    >
+                        Reviewed
+                    </Badge>
+                </OrderLineItem>
             </ul>
             <div class="border-t border-border pt-6 sm:ml-auto sm:w-80">
                 <PriceBreakdown
                     :subtotal="order.subtotal"
-                    :discount-amount="order.discount_amount"
-                    :shipping="order.delivery_amount"
+                    :discount="order.discount"
+                    :shipping="order.shipping"
                     :total="order.total"
-                    :note="`Includes ${formatCurrency(order.tax_amount)} VAT`"
+                    :tax="order.tax"
+                    :tax-rate-bps="order.tax_rate_bps"
                 />
             </div>
         </Card>
@@ -264,32 +305,19 @@ function handlePrint() {
                 >
                     Delivery
                 </h3>
-                <address
-                    class="flex flex-col gap-1 text-sm text-ink-muted not-italic"
-                >
-                    <span class="font-medium text-ink">{{
-                        order.customer_name
-                    }}</span>
-                    <span>{{ order.shipping_address.line1 }}</span>
-                    <span v-if="order.shipping_address.line2">
-                        {{ order.shipping_address.line2 }}
-                    </span>
-                    <span>
-                        {{ order.shipping_address.city }},
-                        {{ order.shipping_address.postal_code }}
-                    </span>
-                    <span>{{ order.shipping_address.country }}</span>
-                    <span v-if="order.customer_phone">{{
-                        order.customer_phone
-                    }}</span>
-                </address>
+                <OrderAddress
+                    class="text-sm"
+                    :name="order.customer_name"
+                    :address="order.shipping_address"
+                    :phone="order.customer_phone"
+                />
                 <p
                     v-if="deliveryOption"
                     class="border-t border-border pt-3 text-sm text-ink-muted"
                 >
                     {{ deliveryOption.name }}
-                    <template v-if="deliveryOption.estimated_delivery_label">
-                        · {{ deliveryOption.estimated_delivery_label }}
+                    <template v-if="deliveryOption.delivery_label">
+                        · {{ deliveryOption.delivery_label }}
                     </template>
                 </p>
             </Card>
@@ -320,5 +348,26 @@ function handlePrint() {
                 </div>
             </Card>
         </div>
+
+        <OrderHistory
+            :order-public-id="order.public_id"
+            :timeline="timeline"
+            :refunds="refunds"
+        />
+
+        <Modal
+            :open="reviewingItem !== null"
+            :title="`Review ${reviewingItem?.product_name ?? ''}`"
+            description="Your review is checked by our team before it appears on the product page."
+            @close="reviewingItem = null"
+        >
+            <ReviewForm
+                v-if="reviewingItem?.product_slug"
+                :product-slug="reviewingItem.product_slug"
+                :product-name="reviewingItem.product_name"
+                @submitted="reviewingItem = null"
+                @cancel="reviewingItem = null"
+            />
+        </Modal>
     </div>
 </template>

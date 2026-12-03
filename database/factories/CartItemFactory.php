@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\CartItem;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,8 +24,7 @@ class CartItemFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'session_id' => null,
-            'product_id' => Product::factory(),
+            'product_variant_id' => ProductVariant::factory(),
             'quantity' => 1,
         ];
     }
@@ -31,14 +33,22 @@ class CartItemFactory extends Factory
     {
         return $this->state(fn () => [
             'user_id' => $user->id,
-            'session_id' => null,
         ]);
     }
 
+    /** A line for the product's default variant. */
     public function forProduct(Product $product, int $quantity = 1): static
     {
         return $this->state(fn () => [
-            'product_id' => $product->id,
+            'product_variant_id' => $product->purchasableVariant()->id ?? ProductVariant::factory()->for($product),
+            'quantity' => $quantity,
+        ]);
+    }
+
+    public function forVariant(ProductVariant $variant, int $quantity = 1): static
+    {
+        return $this->state(fn () => [
+            'product_variant_id' => $variant->id,
             'quantity' => $quantity,
         ]);
     }

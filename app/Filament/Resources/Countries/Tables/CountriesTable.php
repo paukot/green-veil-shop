@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Countries\Tables;
 
 use Filament\Actions\BulkActionGroup;
@@ -38,6 +40,10 @@ class CountriesTable
                 IconColumn::make('is_shipping_available')
                     ->label('Shipping Available')
                     ->boolean()
+                    ->sortable(),
+                TextColumn::make('vat_rate_bps')
+                    ->label('VAT')
+                    ->formatStateUsing(fn (int $state): string => rtrim(rtrim(number_format($state / 100, 2, '.', ''), '0'), '.').'%')
                     ->sortable(),
                 TextColumn::make('sort_order')
                     ->label('Order')

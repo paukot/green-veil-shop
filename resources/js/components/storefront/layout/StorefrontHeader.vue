@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { formatShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import MegaMenuDropdown from '@/components/storefront/layout/MegaMenuDropdown.vue';
 import LiveSearchAutocomplete from '@/components/storefront/layout/LiveSearchAutocomplete.vue';
@@ -9,11 +10,14 @@ import { home, login, logout } from '@/routes';
 import { index as productsIndex } from '@/routes/products';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import { index as favouritesIndex } from '@/routes/favourites';
-import { profile, rituals as accountRituals } from '@/routes/account';
+import { profile } from '@/routes/account';
+import { index as notificationsIndex } from '@/routes/account/notifications';
 
 import { useCart } from '@/composables/useCart';
+import { useDisclosureGroup } from '@/composables/useDisclosureGroup';
 import { useFavourites } from '@/composables/useFavourites';
 import {
+    BellIcon,
     ChevronDownIcon,
     HeartIcon,
     LogOutIcon,
@@ -36,33 +40,47 @@ const mobileMenuOpen = defineModel<boolean>('mobileMenuOpen', {
 });
 
 const page = usePage<SharedProps>();
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
 const searchOpen = ref(false);
+const headerRef = ref<HTMLElement | null>(null);
+const menus = useDisclosureGroup(headerRef);
+
+/** The button that opened search, so closing it (Escape, a pick) hands focus back there. */
+let searchTrigger: HTMLElement | null = null;
+
+function toggleSearch(event: Event) {
+    searchTrigger =
+        event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    searchOpen.value = !searchOpen.value;
+}
+
+async function closeSearch() {
+    searchOpen.value = false;
+    await nextTick();
+
+    // A pick navigates away and focus moves to the new page; Escape stays here.
+    if (document.activeElement === document.body) {
+        searchTrigger?.focus();
+    }
+}
 const cart = useCart();
 const favourites = useFavourites();
 
 const user = computed(() => page.props.auth?.user);
 const navigation = computed(() => page.props.navigation || []);
-const cartCount = computed(() => {
-    return cart.count.value > 0
-        ? cart.count.value
-        : (page.props.cart?.count ?? 0);
-});
-const favouritesCount = computed(() => {
-    return favourites.productIds.value.length > 0
-        ? favourites.count.value
-        : (page.props.favourites?.length ?? 0);
-});
-const isDemoMode = computed(() => Boolean(page.props.demo_mode));
-const demoNotice = computed(
-    () =>
-        page.props.demo_notice ||
-        'This website is for demonstration purposes only. Payments are not processed and orders will not be fulfilled.',
+const cartCount = computed(() => cart.badgeCount(page.props.cart?.count));
+const unreadNotifications = computed(
+    () => page.props.notifications?.unread_count ?? 0,
 );
+const favouritesCount = computed(() =>
+    favourites.badgeCount(page.props.favourites?.length),
+);
+const demo = computed(() => page.props.demo);
 
-const isFavouritesPage = computed(
-    () =>
-        page.url.startsWith(favouritesIndex.url()) ||
-        page.url.startsWith(accountRituals.url()),
+const isFavouritesPage = computed(() =>
+    page.url.startsWith(favouritesIndex.url()),
 );
 </script>
 
@@ -70,29 +88,39 @@ const isFavouritesPage = computed(
     <aside
         aria-label="Announcement"
         :class="
-            isDemoMode
-                ? 'bg-clay-800 text-clay-50'
-                : 'bg-rose-950 text-cream-100'
+            demo ? 'bg-clay-800 text-clay-50' : 'bg-rose-950 text-cream-100'
         "
     >
         <Container
             class="flex min-h-8 items-center justify-center gap-2 py-2 text-center text-xs"
         >
-            <template v-if="isDemoMode">
+            <template v-if="demo">
                 <span
                     class="inline-flex h-6 shrink-0 items-center rounded-full bg-clay-950/40 px-2 font-semibold tracking-wider uppercase"
                 >
                     Demo
                 </span>
-                <span>{{ demoNotice }}</span>
+                <span>
+                    {{ demo.notice }}
+                    <span class="hidden md:inline">
+                        Test card {{ demo.test_card.number }}.
+                        {{ demo.resets }}.
+                    </span>
+                </span>
             </template>
             <span v-else>
-                Skincare, makeup & fragrance · Complimentary delivery over €50
+                Skincare, makeup & fragrance<template
+                    v-if="freeShippingThreshold"
+                >
+                    · Complimentary delivery over
+                    {{ formatShort(freeShippingThreshold) }}</template
+                >
             </span>
         </Container>
     </aside>
 
     <header
+        ref="headerRef"
         v-bind="$attrs"
         class="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md"
     >
@@ -118,7 +146,8 @@ const isFavouritesPage = computed(
                     label="Search"
                     class="lg:hidden"
                     :aria-expanded="searchOpen"
-                    @click="searchOpen = !searchOpen"
+                    aria-controls="storefront-search"
+                    @click="toggleSearch"
                 >
                     <SearchIcon class="size-6" aria-hidden="true" />
                 </IconButton>
@@ -127,7 +156,8 @@ const isFavouritesPage = computed(
                     size="sm"
                     class="-ml-4 hidden lg:inline-flex"
                     :aria-expanded="searchOpen"
-                    @click="searchOpen = !searchOpen"
+                    aria-controls="storefront-search"
+                    @click="toggleSearch"
                 >
                     <template #icon>
                         <SearchIcon class="size-4" aria-hidden="true" />
@@ -158,8 +188,8 @@ const isFavouritesPage = computed(
             <!-- Right: favourites, bag, account -->
             <div class="flex items-center justify-end gap-2">
                 <IconButton
-                    label="Favourites"
-                    :href="user ? accountRituals.url() : favouritesIndex.url()"
+                    label="Wishlist"
+                    :href="favouritesIndex.url()"
                     :badge="favouritesCount"
                     :aria-current="isFavouritesPage ? 'page' : undefined"
                     :class="
@@ -173,6 +203,20 @@ const isFavouritesPage = computed(
                 </IconButton>
 
                 <IconButton
+                    v-if="user"
+                    :label="
+                        unreadNotifications > 0
+                            ? `Notifications, ${unreadNotifications} unread`
+                            : 'Notifications'
+                    "
+                    :href="notificationsIndex.url()"
+                    :badge="unreadNotifications || undefined"
+                    class="hidden sm:inline-flex"
+                >
+                    <BellIcon class="size-6" aria-hidden="true" />
+                </IconButton>
+
+                <IconButton
                     label="Shopping bag"
                     :badge="cartCount"
                     @click="cart.openDrawer()"
@@ -181,16 +225,35 @@ const isFavouritesPage = computed(
                 </IconButton>
 
                 <div class="group relative -mr-3">
+                    <!-- Guests go straight to sign in; signed-in shoppers get a small menu. -->
                     <IconButton
-                        :label="user ? 'Your account' : 'Sign in'"
-                        :href="user ? profile.url() : login.url()"
+                        v-if="!user"
+                        label="Sign in"
+                        :href="login.url()"
+                    >
+                        <UserIcon class="size-6" aria-hidden="true" />
+                    </IconButton>
+                    <IconButton
+                        v-else
+                        label="Your account"
+                        :aria-expanded="menus.isOpen('account')"
+                        aria-controls="account-menu"
+                        @click="menus.toggle('account', $event)"
                     >
                         <UserIcon class="size-6" aria-hidden="true" />
                     </IconButton>
 
                     <div
                         v-if="user"
-                        class="invisible absolute top-full right-0 z-50 w-64 pt-2 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+                        id="account-menu"
+                        :class="
+                            cn(
+                                'absolute top-full right-0 z-50 w-64 pt-2 transition-[opacity,visibility] duration-150',
+                                menus.isOpen('account')
+                                    ? 'visible opacity-100'
+                                    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100',
+                            )
+                        "
                     >
                         <div
                             class="flex flex-col gap-1 rounded-lg border border-border bg-surface-raised p-2 shadow-lg"
@@ -230,12 +293,16 @@ const isFavouritesPage = computed(
         </Container>
 
         <!-- Search panel: one instance for every screen size -->
-        <div v-if="searchOpen" class="border-t border-border py-4">
+        <div
+            v-if="searchOpen"
+            id="storefront-search"
+            class="border-t border-border py-4"
+        >
             <Container size="narrow">
                 <LiveSearchAutocomplete
                     placeholder="Search skincare, makeup, perfumes…"
                     :autofocus="true"
-                    @close="searchOpen = false"
+                    @close="closeSearch"
                 />
             </Container>
         </div>
@@ -266,19 +333,44 @@ const isFavouritesPage = computed(
                         <Link
                             :href="categoryShow.url(cat.slug)"
                             prefetch
-                            class="flex items-center gap-2 border-b-2 border-transparent text-ink transition-colors group-hover:border-ink"
+                            class="flex items-center border-b-2 border-transparent text-ink transition-colors group-hover:border-ink"
                         >
                             {{ cat.name }}
+                        </Link>
+                        <!--
+                            The department name links to its page; this button opens its menu for
+                            keyboard and touch users (the mouse opens it on hover).
+                        -->
+                        <button
+                            v-if="cat.children && cat.children.length > 0"
+                            type="button"
+                            :aria-label="`${cat.name} menu`"
+                            :aria-expanded="
+                                menus.isOpen(`department-${cat.id}`)
+                            "
+                            :aria-controls="`department-menu-${cat.id}`"
+                            class="flex w-6 items-center justify-center text-ink-subtle hover:text-ink"
+                            @click="
+                                menus.toggle(`department-${cat.id}`, $event)
+                            "
+                        >
                             <ChevronDownIcon
-                                v-if="cat.children && cat.children.length > 0"
-                                class="size-4 text-ink-subtle transition-transform duration-200 group-hover:rotate-180"
+                                :class="
+                                    cn(
+                                        'size-4 transition-transform duration-200 group-hover:rotate-180',
+                                        menus.isOpen(`department-${cat.id}`) &&
+                                            'rotate-180',
+                                    )
+                                "
                                 aria-hidden="true"
                             />
-                        </Link>
+                        </button>
 
                         <MegaMenuDropdown
                             v-if="cat.children && cat.children.length > 0"
+                            :id="`department-menu-${cat.id}`"
                             :category="cat"
+                            :open="menus.isOpen(`department-${cat.id}`)"
                         />
                     </li>
                 </ul>

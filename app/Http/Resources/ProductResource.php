@@ -1,15 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
+use App\Models\Brand;
+use App\Models\Claim;
 use App\Models\Country;
+use App\Models\Effect;
+use App\Models\HairType;
+use App\Models\Ingredient;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\SkinType;
 use App\Services\StorageImageService;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 
-/** @mixin Product */
-class ProductResource extends JsonResource
+/**
+ * The product page: everything the card shows (SimpleProductResource), plus the editorial,
+ * regulatory and lookup detail and the variants to choose from.
+ *
+ * @mixin Product
+ */
+class ProductResource extends SimpleProductResource
 {
     /**
      * @return array<string, mixed>
@@ -19,29 +33,12 @@ class ProductResource extends JsonResource
         $imageService = new StorageImageService;
 
         return [
-            'id' => $this->id,
-            'sku' => $this->sku,
-            'barcode' => $this->barcode,
-            'slug' => $this->slug,
+            // The page lists every variant, so the card's quick-add shortcut is not needed.
+            ...Arr::except(parent::toArray($request), ['quick_add_variant']),
 
-            'name' => $this->name,
             'description' => $this->description,
-            'short_description' => $this->short_description,
-            'main_image' => $imageService->getImage($this->main_image),
-            'main_image_srcset' => $imageService->getSrcset($this->main_image, 'product'),
-
-            'price' => (float) $this->price,
-            'compare_at_price' => $this->compare_at_price ? (float) $this->compare_at_price : null,
-            'discount_percentage' => $this->discountPercentage(),
-            'stock_quantity' => $this->stock_quantity,
-            'track_inventory' => $this->track_inventory,
-            'is_in_stock' => $this->isInStock(),
-
-            // Volume & EU Unit Pricing (Directive 98/6/EC)
-            'volume' => $this->volume ? (float) $this->volume : null,
-            'unit' => $this->unit,
+            'default_variant_id' => $this->purchasableVariant()?->id,
             'unit_price_base_amount' => $this->unit_price_base_amount,
-            'formatted_unit_price' => $this->formattedUnitPrice(),
 
             // Cosmetic Classification & Demographics
             'classification' => $this->classification,
@@ -62,47 +59,45 @@ class ProductResource extends JsonResource
             'warnings' => $this->warnings,
             'custom_characteristics' => $this->custom_characteristics,
 
-            // Brand & Series
-            'brand' => $this->when($this->relationLoaded('brand') && $this->brand, fn () => [
-                'id' => $this->brand->id,
-                'name' => $this->brand->name,
-                'slug' => $this->brand->slug,
-                'logo_path' => $imageService->getImage($this->brand->logo_path),
+            // Brand & Series: the page also shows the brand's logo.
+            'brand' => $this->whenLoaded('brand', fn (Brand $brand): array => [
+                'id' => $brand->id,
+                'name' => $brand->name,
+                'slug' => $brand->slug,
+                'logo_path' => $imageService->getImage($brand->logo_path),
             ]),
             'series' => $this->series,
 
             // Relationships
-            'images' => ProductImageResource::collection($this->images),
-            'category' => SimpleCategoryResource::make($this->whenLoaded('category')),
+            'images' => ProductImageResource::collection($this->whenLoaded('images')),
             'promotions' => PromotionResource::collection($this->whenLoaded('promotions')),
-            'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),
+            'variants' => $this->whenLoaded('activeVariants', fn () => $this->activeVariants
+                ->map(fn (ProductVariant $variant): ProductVariantResource => ProductVariantResource::make($variant)->forProduct($this->resource))
+                ->values()),
 
             // Cosmetic Attribute Lookups
-            'skin_types' => $this->whenLoaded('skinTypes', fn () => $this->skinTypes->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'hair_types' => $this->whenLoaded('hairTypes', fn () => $this->hairTypes->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'effects' => $this->whenLoaded('effects', fn () => $this->effects->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'ingredients' => $this->whenLoaded('ingredients', fn () => $this->ingredients->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
-            'claims' => $this->whenLoaded('claims', fn () => $this->claims->map(fn ($item) => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'slug' => $item->slug,
-            ])->values()),
+            'skin_types' => $this->whenLoaded('skinTypes', fn (): array => self::terms($this->skinTypes)),
+            'hair_types' => $this->whenLoaded('hairTypes', fn (): array => self::terms($this->hairTypes)),
+            'effects' => $this->whenLoaded('effects', fn (): array => self::terms($this->effects)),
+            'ingredients' => $this->whenLoaded('ingredients', fn (): array => self::terms($this->ingredients)),
+            'claims' => $this->whenLoaded('claims', fn (): array => self::terms($this->claims)),
         ];
+    }
+
+    /**
+     * The cosmetic lookups (skin types, effects, ingredients...) all share one shape.
+     *
+     * @param  iterable<SkinType|HairType|Effect|Ingredient|Claim>  $terms
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    private static function terms(iterable $terms): array
+    {
+        $rows = [];
+
+        foreach ($terms as $term) {
+            $rows[] = ['id' => $term->id, 'name' => $term->name, 'slug' => $term->slug];
+        }
+
+        return $rows;
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\CartItem;
@@ -12,6 +14,7 @@ use App\Models\Promotion;
 use App\Models\User;
 use App\Payments\DTOs\CheckoutResult;
 use App\Payments\Stripe\StripeGateway;
+use App\Services\GuestOrderSession;
 
 /**
  * A complete checkout form for the given delivery and payment options.
@@ -52,6 +55,12 @@ describe('Checkout Order Submission', function () {
             'shipping_address.postal_code',
             'shipping_address.country',
         ]);
+
+        // Shown to the shopper in the checkout's error summary, so the form's own labels.
+        $response->assertSessionHasErrors([
+            'customer_name' => 'The full name field is required.',
+            'shipping_address.line1' => 'The address line 1 field is required.',
+        ]);
     });
 
     it('rejects order submission when shipping country is not available for shipping', function () {
@@ -65,17 +74,13 @@ describe('Checkout Order Submission', function () {
     });
 
     it('rejects order placement when item becomes out of stock during submission', function () {
-        $product = Product::factory()->create([
-            'stock_quantity' => 1,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
+        $product = Product::factory()->withDefaultVariant(['stock_quantity' => 1, 'track_inventory' => true])->create(['is_active' => true]);
         $delivery = DeliveryOption::factory()->standard()->create();
         $payment = PaymentOption::factory()->bankTransfer()->create();
 
         $sessionCart = [
             'cart' => [
-                $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 5],
+                defaultVariant($product)->id => 5,
             ],
         ];
 
@@ -106,18 +111,13 @@ describe('Checkout Order Submission', function () {
     });
 
     it('completes order via bank transfer and redirects to success page', function () {
-        $product = Product::factory()->create([
-            'price' => 40.00,
-            'stock_quantity' => 5,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
-        $delivery = DeliveryOption::factory()->create(['price' => 5.00, 'free_threshold' => 100.00]);
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 4000, 'stock_quantity' => 5, 'track_inventory' => true])->create(['is_active' => true]);
+        $delivery = DeliveryOption::factory()->create(['price_cents' => 500, 'free_threshold_cents' => 10000]);
         $payment = PaymentOption::factory()->bankTransfer()->create();
 
         $sessionCart = [
             'cart' => [
-                $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 2],
+                defaultVariant($product)->id => 2,
             ],
         ];
 
@@ -147,20 +147,17 @@ describe('Checkout Order Submission', function () {
         expect($order)->not->toBeNull();
         expect($order->status)->toBe(OrderStatus::PendingPayment);
         expect($order->payment_status)->toBe(PaymentStatus::Unpaid);
-        expect((float) $order->total)->toBe(85.00);
+        expect($order->total_cents)->toBe(8500);
 
-        expect($product->fresh()->stock_quantity)->toBe(3);
+        expect(defaultVariant($product)->stock_quantity)->toBe(3);
 
         $response->assertRedirect(route('checkout.success', ['order' => $order->public_id]));
+        expect(session(GuestOrderSession::SESSION_KEY))->toBe([$order->public_id]);
     });
 
     it('initiates Stripe checkout session and redirects to Stripe URL', function () {
-        $product = Product::factory()->price(50.00)->create([
-            'stock_quantity' => 10,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
-        $delivery = DeliveryOption::factory()->standard()->create(['price' => 5.00]);
+        $product = Product::factory()->price(50.00)->withDefaultVariant(['stock_quantity' => 10, 'track_inventory' => true])->create(['is_active' => true]);
+        $delivery = DeliveryOption::factory()->standard()->create(['price_cents' => 500]);
         $payment = PaymentOption::factory()->stripe()->create();
 
         $mockGateway = Mockery::mock(StripeGateway::class);
@@ -174,7 +171,7 @@ describe('Checkout Order Submission', function () {
 
         $sessionCart = [
             'cart' => [
-                $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 1],
+                defaultVariant($product)->id => 1,
             ],
         ];
 
@@ -211,7 +208,7 @@ describe('Checkout Order Submission', function () {
     });
 
     it('cancels the order and gives back its stock and promotion when the gateway fails', function () {
-        $product = Product::factory()->create(['price' => 40.00, 'stock_quantity' => 3, 'track_inventory' => true]);
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 4000, 'stock_quantity' => 3, 'track_inventory' => true])->create([]);
         $promotion = Promotion::factory()->automatic()->percentage(10)->create(['times_used' => 0]);
         $delivery = DeliveryOption::factory()->standard()->create();
         $payment = PaymentOption::factory()->stripe()->create();
@@ -220,25 +217,25 @@ describe('Checkout Order Submission', function () {
         $this->app->instance(StripeGateway::class, $gateway);
 
         $response = $this->withSession(['cart' => [
-            $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 2],
+            defaultVariant($product)->id => 2,
         ]])->post(route('checkout.store'), validCheckoutPayload($delivery, $payment));
 
         $response->assertSessionHasErrors(['payment' => 'Stripe is unavailable.']);
         $order = Order::sole();
         expect($order->status)->toBe(OrderStatus::Cancelled);
         expect($order->payment_status)->toBe(PaymentStatus::Failed);
-        expect($product->fresh()->stock_quantity)->toBe(3);
+        expect(defaultVariant($product)->stock_quantity)->toBe(3);
         expect($promotion->fresh()->times_used)->toBe(0);
     });
 
     it('ignores a promotion id sent with the checkout form', function () {
-        $product = Product::factory()->create(['price' => 40.00, 'track_inventory' => false]);
+        $product = Product::factory()->withDefaultVariant(['price_cents' => 4000, 'track_inventory' => false])->create([]);
         $codedPromotion = Promotion::factory()->percentage(50)->create();
         $delivery = DeliveryOption::factory()->standard()->create();
         $payment = PaymentOption::factory()->bankTransfer()->create();
 
         $this->withSession(['cart' => [
-            $product->id => ['id' => $product->id, 'product_id' => $product->id, 'quantity' => 1],
+            defaultVariant($product)->id => 1,
         ]])->post(route('checkout.store'), [
             ...validCheckoutPayload($delivery, $payment),
             'promotion_id' => $codedPromotion->id,
@@ -246,17 +243,13 @@ describe('Checkout Order Submission', function () {
 
         $order = Order::sole();
         expect($order->promotion_id)->toBeNull();
-        expect((float) $order->discount_amount)->toBe(0.0);
+        expect($order->discount_cents)->toBe(0);
     });
 
     it('associates authenticated user with placed order', function () {
         $user = User::factory()->create();
-        $product = Product::factory()->price(30.00)->create([
-            'stock_quantity' => 5,
-            'track_inventory' => true,
-            'is_active' => true,
-        ]);
-        $delivery = DeliveryOption::factory()->standard()->create(['price' => 5.00]);
+        $product = Product::factory()->price(30.00)->withDefaultVariant(['stock_quantity' => 5, 'track_inventory' => true])->create(['is_active' => true]);
+        $delivery = DeliveryOption::factory()->standard()->create(['price_cents' => 500]);
         $payment = PaymentOption::factory()->bankTransfer()->create();
 
         CartItem::factory()->forUser($user)->forProduct($product, 1)->create();
@@ -288,13 +281,13 @@ describe('Checkout Order Submission', function () {
     });
 
     describe('Order Confirmation Access Control', function () {
-        it('allows guest to access guest-placed order confirmation page', function () {
-            $order = Order::factory()->create([
-                'user_id' => null,
+        it('allows the guest session that placed the order to access its confirmation page', function () {
+            $order = Order::factory()->guest()->create([
                 'customer_name' => 'Guest Shopper',
             ]);
 
-            $response = $this->get(route('checkout.success', ['order' => $order->public_id]));
+            $response = $this->withSession(guestOrderSession($order))
+                ->get(route('checkout.success', ['order' => $order->public_id]));
             $response->assertOk();
         });
 

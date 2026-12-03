@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Filament\Resources\Orders\OrderResource;
@@ -68,15 +70,53 @@ test('admin can mark order as shipped and delivered via filament action', functi
         ->callAction('markDelivered');
 
     expect($order->fresh()->status)->toBe(OrderStatus::Delivered);
+
+    $history = $order->transitions()->with('actor')->get();
+    expect($history->last()->actor?->is($admin))->toBeTrue();
+    expect($history->pluck('to_status')->all())->toBe([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered]);
+});
+
+test('cancel is not offered for a paid order, which is refunded instead', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create();
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->assertActionHidden('cancelOrder')
+        ->assertActionVisible('refund');
+});
+
+test('saving the order form cannot change its status around the lifecycle rules', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create();
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->fillForm(['status' => OrderStatus::Delivered->value])
+        ->call('save');
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Processing);
+});
+
+test('staff confirm a bank transfer from the order page', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->pendingPayment()->create([
+        'payment_option_id' => PaymentOption::factory()->bankTransfer()->create()->id,
+    ]);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->callAction('confirmOfflinePayment');
+
+    $order->refresh();
+    expect($order->payment_status)->toBe(PaymentStatus::Paid);
+    expect($order->status)->toBe(OrderStatus::Processing);
 });
 
 test('admin can cancel order in filament and reserved stock is released to inventory', function () {
     $admin = AdminUser::factory()->superAdmin()->create();
 
-    $product = Product::factory()->create([
-        'track_inventory' => true,
-        'stock_quantity' => 5,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['track_inventory' => true, 'stock_quantity' => 5])->create([]);
 
     $order = Order::factory()->create([
         'status' => OrderStatus::PendingPayment,
@@ -86,6 +126,7 @@ test('admin can cancel order in filament and reserved stock is released to inven
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 2,
     ]);
 
@@ -94,16 +135,13 @@ test('admin can cancel order in filament and reserved stock is released to inven
         ->callAction('cancelOrder');
 
     expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
-    expect($product->fresh()->stock_quantity)->toBe(7);
+    expect(defaultVariant($product)->stock_quantity)->toBe(7);
 });
 
 test('admin can issue full refund in filament and inventory is restocked', function () {
     $admin = AdminUser::factory()->superAdmin()->create();
 
-    $product = Product::factory()->create([
-        'track_inventory' => true,
-        'stock_quantity' => 10,
-    ]);
+    $product = Product::factory()->withDefaultVariant(['track_inventory' => true, 'stock_quantity' => 10])->create([]);
 
     $paymentOption = PaymentOption::factory()->bankTransfer()->create();
 
@@ -111,19 +149,20 @@ test('admin can issue full refund in filament and inventory is restocked', funct
         'payment_option_id' => $paymentOption->id,
         'status' => OrderStatus::Processing,
         'payment_status' => PaymentStatus::Paid,
-        'total' => 60.00,
+        'total_cents' => 6000,
     ]);
 
     OrderItem::factory()->create([
         'order_id' => $order->id,
         'product_id' => $product->id,
+        'product_variant_id' => defaultVariant($product)->id,
         'quantity' => 3,
     ]);
 
     Livewire::actingAs($admin, 'admin')
         ->test(EditOrder::class, ['record' => $order->id])
         ->callAction('refund', [
-            'amount' => 60.00,
+            'amount_cents' => 60.00,
             'reason' => 'requested_by_customer',
             'restore_inventory' => true,
         ]);
@@ -131,7 +170,7 @@ test('admin can issue full refund in filament and inventory is restocked', funct
     $order->refresh();
     expect($order->payment_status)->toBe(PaymentStatus::Refunded);
     expect($order->status)->toBe(OrderStatus::Refunded);
-    expect($product->fresh()->stock_quantity)->toBe(13);
+    expect(defaultVariant($product)->stock_quantity)->toBe(13);
 });
 
 test('admin can issue partial refund in filament without changing order status to refunded', function () {
@@ -143,13 +182,13 @@ test('admin can issue partial refund in filament without changing order status t
         'payment_option_id' => $paymentOption->id,
         'status' => OrderStatus::Shipped,
         'payment_status' => PaymentStatus::Paid,
-        'total' => 100.00,
+        'total_cents' => 10000,
     ]);
 
     Livewire::actingAs($admin, 'admin')
         ->test(EditOrder::class, ['record' => $order->id])
         ->callAction('refund', [
-            'amount' => 30.00,
+            'amount_cents' => 30.00,
             'reason' => 'requested_by_customer',
             'restore_inventory' => false,
         ]);
@@ -175,4 +214,14 @@ test('refund action is not visible on unpaid orders', function () {
 test('order resource defines globally searchable attributes', function () {
     $attributes = OrderResource::getGloballySearchableAttributes();
     expect($attributes)->toContain('number', 'customer_name', 'customer_email');
+});
+
+test('staff download the invoice of a paid order from its page', function () {
+    $admin = AdminUser::factory()->superAdmin()->create();
+    $order = Order::factory()->paid()->create(['invoice_number' => 'GV-INV-2026-000042']);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditOrder::class, ['record' => $order->id])
+        ->callAction('downloadInvoice')
+        ->assertFileDownloaded('GV-INV-2026-000042.pdf');
 });

@@ -3,12 +3,19 @@
 # Server-side half of deploy.sh. Runs inside the git checkout on the server
 # (deploy.sh has already moved it to the latest commit of the branch).
 #
-#   remote-deploy.sh deploy [--app-url URL] [--public-port N]
-#                                     back up, build, restart (migrations run on start)
+#   remote-deploy.sh deploy [--app-url URL] [--public-port N] [--build]
+#                                     back up, pull the image, restart (migrations run on start)
 #   remote-deploy.sh backup           MySQL dump + uploaded images into backups/
 #   remote-deploy.sh restore FILE     restore backups/db-*.sql.gz or backups/files-*.tar.gz
 #   remote-deploy.sh status           docker compose ps
 #   remote-deploy.sh logs             follow container logs
+#
+# Image source. With APP_IMAGE set in .env (e.g. ghcr.io/<owner>/<repo>), a deploy
+# pulls ${APP_IMAGE}:${APP_TAG}: the image CI built and tested for this commit.
+# APP_TAG defaults to the commit this checkout is on (override it in the
+# environment to roll back to an earlier image). Fallback: without APP_IMAGE, or
+# with --build, the image is built here from the Dockerfile, as before.
+# A private GHCR package needs a one-time `docker login ghcr.io` on the server.
 #
 # The data (MySQL, Redis and uploaded images) lives in Docker volumes
 # (`mysql_data`, `redis_data`, `storage`). A deploy never touches them: it only
@@ -35,6 +42,7 @@ mode=${1:-deploy}
 
 app_url=
 public_port=
+force_build=0
 restore_file=
 if [[ $mode == restore ]]; then
     restore_file=${1:?restore needs a backups/ file}
@@ -50,6 +58,7 @@ while (($#)); do
             public_port=${2:?--public-port needs a value}
             shift
             ;;
+        --build) force_build=1 ;;
         *) die "unknown argument: $1" ;;
     esac
     shift
@@ -71,6 +80,36 @@ take_lock() {
     flock -n 9 || die 'another deploy is already running'
 }
 
+# Reads KEY from .env (last assignment wins, surrounding quotes removed).
+env_value() {
+    local value
+    value=$(grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2-) || true
+    value=${value#\"}
+    value=${value%\"}
+    printf '%s' "$value"
+}
+
+# Decides where the app image comes from and exports what compose.yaml needs
+# (APP_IMAGE / APP_TAG), so every mode (deploy, restore, status) resolves the same
+# image. Sets image_source to "registry" or "build".
+image_source=build
+resolve_image() {
+    APP_IMAGE=${APP_IMAGE:-$(env_value APP_IMAGE)}
+    if [[ -n $APP_IMAGE ]] && ((!force_build)); then
+        [[ $APP_IMAGE =~ ^[a-z0-9._/:-]+$ ]] || die "APP_IMAGE must be a lowercase image name (got: $APP_IMAGE)"
+        APP_TAG=${APP_TAG:-$(git rev-parse HEAD 2>/dev/null)} || true
+        [[ $APP_TAG =~ ^[A-Za-z0-9_.-]{1,128}$ ]] || die 'cannot tell which image to deploy: set APP_TAG or run from the git checkout'
+        image_source=registry
+        export APP_IMAGE APP_TAG
+    else
+        # Local build: exported so they win over an APP_IMAGE in .env (compose reads both).
+        APP_IMAGE=green-veil-cosmetic-shop-app
+        APP_TAG=latest
+        image_source=build
+        export APP_IMAGE APP_TAG
+    fi
+}
+
 ensure_env() {
     [[ -f .env ]] && return 0
     [[ -f .env.docker.example ]] || die '.env.docker.example is missing from the deployed tree'
@@ -80,6 +119,7 @@ ensure_env() {
         -e "s|^APP_KEY=\$|APP_KEY=base64:$(openssl rand -base64 32)|" \
         -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 16)|" \
         -e "s|^DB_ROOT_PASSWORD=.*|DB_ROOT_PASSWORD=$(openssl rand -hex 16)|" \
+        -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -hex 24)|" \
         .env
     if [[ -n $app_url ]]; then
         sed -i "s|^APP_URL=.*|APP_URL=${app_url}|" .env
@@ -102,6 +142,21 @@ apply_public_port() {
         printf 'PUBLIC_PORT=%s\n' "$public_port" >>.env
     fi
     info "Proxy will listen on port $public_port"
+}
+
+# Redis now runs with requirepass. A .env from before that has REDIS_PASSWORD empty or
+# "null" (Laravel reads "null" as no password): give it a generated one, once. Safe on a
+# running server: Redis and the app only pick it up together, when the stack restarts.
+ensure_redis_password() {
+    local current
+    current=$(env_value REDIS_PASSWORD)
+    [[ -z $current || $current == null ]] || return 0
+    info 'Generating REDIS_PASSWORD in .env (Redis now requires a password)'
+    if grep -q '^REDIS_PASSWORD=' .env; then
+        sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -hex 24)|" .env
+    else
+        printf 'REDIS_PASSWORD=%s\n' "$(openssl rand -hex 24)" >>.env
+    fi
 }
 
 require_certs() {
@@ -197,6 +252,29 @@ dump_diagnostics() {
     "${COMPOSE[@]}" logs --tail=100 || true
 }
 
+# Gets the app image ready: pulled from the registry, or built here as the fallback.
+prepare_image() {
+    if [[ $image_source == registry ]]; then
+        info "Pulling $APP_IMAGE:$APP_TAG"
+        docker pull --quiet "$APP_IMAGE:$APP_TAG" >/dev/null \
+            || die "cannot pull $APP_IMAGE:$APP_TAG. Has CI pushed it yet (it only builds master)? Is the package public, or did you run 'docker login ghcr.io'? To build on the server instead: remote-deploy.sh deploy --build"
+    else
+        info 'Building the image on the server (APP_IMAGE is not set, or --build was given)'
+        "${COMPOSE[@]}" build --pull app
+    fi
+}
+
+# Dangling layers always go. For registry images, the current tag and the two before it
+# stay for a quick rollback (APP_TAG=<sha> remote-deploy.sh deploy); older ones are removed.
+prune_images() {
+    docker image prune -f >/dev/null
+    [[ $image_source == registry ]] || return 0
+    docker image ls "$APP_IMAGE" --format '{{.Tag}}' \
+        | grep -vxF -e "$APP_TAG" -e '<none>' \
+        | tail -n +3 \
+        | xargs -r -I{} docker image rm "$APP_IMAGE:{}" >/dev/null 2>&1 || true
+}
+
 # The real proof that the public path works: TLS on the proxy answering /up.
 smoke_test() {
     local port
@@ -218,6 +296,8 @@ deploy() {
     require_certs
     ensure_env
     apply_public_port
+    ensure_redis_password
+    resolve_image
 
     if app_running; then
         info 'Backing up the data before touching anything'
@@ -226,20 +306,20 @@ deploy() {
         info 'No running stack yet, skipping the pre-deploy backup'
     fi
 
-    info 'Building images'
-    "${COMPOSE[@]}" build --pull
+    prepare_image
 
     # Migrations and storage:link run in the app container's entrypoint, so --wait
     # only returns once they have finished. The worker and scheduler start after it.
+    # --no-build: the image is ready by now, compose must never build it implicitly.
     info 'Starting the stack'
-    if ! "${COMPOSE[@]}" up -d --wait --remove-orphans; then
+    if ! "${COMPOSE[@]}" up -d --wait --remove-orphans --no-build; then
         dump_diagnostics
         die 'the stack did not become healthy (see above). Data is untouched; the last backup is in backups/ (restore with ./deploy.sh restore backups/FILE)'
     fi
 
     "${COMPOSE[@]}" ps
     smoke_test
-    docker image prune -f >/dev/null
+    prune_images
     info 'Done'
 }
 
@@ -253,6 +333,7 @@ case $mode in
     restore)
         require_docker
         take_lock
+        resolve_image
         restore
         ;;
     status)

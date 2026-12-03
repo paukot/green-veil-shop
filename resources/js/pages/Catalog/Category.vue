@@ -1,40 +1,37 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import SeoHead from '@/components/storefront/SeoHead';
+import { breadcrumbJsonLd } from '@/lib/seo';
+import type { SharedProps } from '@/types/storefront';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import Chip from '@/components/ui/Chip.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import CatalogListingLayout from '@/components/storefront/CatalogListingLayout.vue';
-import StorefrontLayout from '@/layouts/StorefrontLayout.vue';
 import type { CategoryPageProps } from '@/types/storefront';
 
-defineOptions({
-    layout: StorefrontLayout,
-});
+const props = defineProps<CategoryPageProps>();
 
-defineProps<CategoryPageProps>();
+const page = usePage<SharedProps>();
+const jsonLd = computed(() =>
+    props.breadcrumbs?.length
+        ? [breadcrumbJsonLd(props.breadcrumbs, page.props.app_url)]
+        : [],
+);
 </script>
 
 <template>
-    <Head :title="`${category.name}`">
-        <meta
-            name="description"
-            :content="
-                category.description ||
-                `Shop our curated ${category.name} collection of skincare and cosmetics.`
-            "
-        />
-        <meta property="og:title" :content="`${category.name} | Green Veil`" />
-        <meta
-            property="og:description"
-            :content="
-                category.description ||
-                `Shop our curated ${category.name} collection of skincare and cosmetics.`
-            "
-        />
-        <meta property="og:type" content="website" />
-    </Head>
+    <SeoHead
+        :title="category.name"
+        :description="
+            category.description ||
+            `Shop our curated ${category.name} collection of skincare and cosmetics.`
+        "
+        :image="category.image"
+        :json-ld="jsonLd"
+    />
 
     <!-- Breadcrumbs Navigation -->
     <Breadcrumbs :items="breadcrumbs" />
@@ -71,9 +68,7 @@ defineProps<CategoryPageProps>();
         :products="products"
         :filters="filters"
         :facets="facets"
-        :price-range="priceRange"
         :base-url="categoryShow.url(category.slug)"
         :show-categories-in-sidebar="false"
-        :reset-url="categoryShow.url(category.slug)"
     />
 </template>

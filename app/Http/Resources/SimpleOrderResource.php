@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use App\Models\Order;
@@ -20,9 +22,9 @@ class SimpleOrderResource extends JsonResource
             'number' => $this->number,
             'status' => $this->status->value,
             'payment_status' => $this->payment_status->value,
-            'total' => (float) $this->total,
+            'total' => $this->total,
             'currency' => $this->currency,
-            'placed_at' => $this->placed_at?->format('M j, Y') ?? 'Recently',
+            'placed_at' => $this->placed_at?->toISOString(),
             'delivery_name' => $this->deliveryOption?->name,
             'payment_driver' => $this->paymentOption?->driver,
 

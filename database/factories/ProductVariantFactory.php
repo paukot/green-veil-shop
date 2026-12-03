@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\Product;
@@ -15,7 +17,7 @@ class ProductVariantFactory extends Factory
 
     public function definition(): array
     {
-        $price = fake()->randomFloat(2, 5, 80);
+        $priceCents = fake()->numberBetween(500, 8000);
 
         return [
             'product_id' => Product::factory(),
@@ -24,13 +26,13 @@ class ProductVariantFactory extends Factory
             'color_hex' => fake()->hexColor(),
             'sku' => fake()->unique()->bothify('VAR-####-??'),
             'barcode' => fake()->ean13(),
-            'price' => $price,
-            'compare_at_price' => fake()->boolean(40) ? round($price * 1.25, 2) : null,
-            'stock_quantity' => fake()->numberBetween(0, 50),
+            'price_cents' => $priceCents,
+            'compare_at_price_cents' => fake()->boolean(40) ? (int) round($priceCents * 1.25) : null,
+            'stock_quantity' => fake()->numberBetween(5, 50),
             'track_inventory' => true,
             'is_active' => true,
             'is_default' => false,
-            'image' => 'product-variants/'.fake()->uuid().'.jpg',
+            'image' => null,
             'sort_order' => 0,
         ];
     }
@@ -40,6 +42,22 @@ class ProductVariantFactory extends Factory
         return $this->state(fn () => [
             'is_default' => true,
         ]);
+    }
+
+    /** Price in major units (euros). */
+    public function price(float $amount): static
+    {
+        return $this->state(fn () => ['price_cents' => (int) round($amount * 100)]);
+    }
+
+    public function inStock(int $quantity = 10): static
+    {
+        return $this->state(fn () => ['stock_quantity' => $quantity, 'track_inventory' => true]);
+    }
+
+    public function outOfStock(): static
+    {
+        return $this->state(fn () => ['stock_quantity' => 0, 'track_inventory' => true]);
     }
 
     public function inactive(): static

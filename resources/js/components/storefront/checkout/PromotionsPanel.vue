@@ -5,8 +5,9 @@ import { TextInput } from '@/components/form';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
+import { usePromotionCode } from '@/composables/usePromotionCode';
 import { formatDiscount } from '@/lib/formatters';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -22,24 +23,15 @@ const props = withDefaults(
         idPrefix?: string;
         appliedPromotion?: AppliedPromotionData | null;
         availablePromotions?: AvailablePromotionData[];
-        isApplying?: boolean;
-        error?: string | null;
-        success?: string | null;
     }>(),
     {
         appliedPromotion: null,
         availablePromotions: () => [],
-        isApplying: false,
-        error: null,
-        success: null,
     },
 );
 
-const emit = defineEmits<{
-    (e: 'apply-code', code: string): void;
-    (e: 'apply-offer', promoId: number): void;
-    (e: 'remove'): void;
-}>();
+const { isApplying, error, success, applyCode, applyOffer, remove } =
+    usePromotionCode();
 
 const code = ref('');
 const generatedId = useId();
@@ -51,7 +43,7 @@ const offersHeadingId = useId();
 function submit() {
     const trimmed = code.value.trim();
     if (!trimmed) return;
-    emit('apply-code', trimmed);
+    applyCode(trimmed);
     code.value = '';
 }
 </script>
@@ -81,7 +73,7 @@ function submit() {
                     </Badge>
                 </p>
                 <p class="text-xs text-success-700">
-                    {{ appliedPromotion.formatted_discount }} applied
+                    −{{ appliedPromotion.discount.formatted }} applied
                 </p>
             </div>
             <IconButton
@@ -89,7 +81,7 @@ function submit() {
                 size="sm"
                 :disabled="isApplying"
                 class="-mt-1 -mr-1"
-                @click="emit('remove')"
+                @click="remove"
             >
                 <XIcon class="size-4" aria-hidden="true" />
             </IconButton>
@@ -173,17 +165,20 @@ function submit() {
                                 )
                             }}
                             off
-                            <template v-if="offer.minimum_order_amount">
+                            <template v-if="offer.minimum_order">
                                 · orders over
-                                {{ formatCurrency(offer.minimum_order_amount) }}
+                                {{ offer.minimum_order.formatted }}
                             </template>
                         </p>
                         <p
-                            v-if="!offer.is_eligible && offer.amount_needed > 0"
+                            v-if="
+                                !offer.is_eligible &&
+                                offer.amount_needed.cents > 0
+                            "
                             class="text-xs font-medium text-warning-700"
                         >
-                            Add {{ formatCurrency(offer.amount_needed) }} more
-                            to unlock
+                            Add {{ offer.amount_needed.formatted }} more to
+                            unlock
                         </p>
                     </div>
                     <Badge v-if="offer.is_applied" tone="success">
@@ -196,7 +191,7 @@ function submit() {
                         variant="outline"
                         :aria-label="`Apply offer ${offer.name}`"
                         :disabled="isApplying"
-                        @click="emit('apply-offer', offer.id)"
+                        @click="applyOffer(offer.id)"
                     >
                         {{ appliedPromotion ? 'Switch' : 'Apply' }}
                     </Button>

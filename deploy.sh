@@ -4,9 +4,10 @@
 #
 # It connects to the server over SSH, updates the git checkout there (fetch +
 # reset to the remote branch), then runs docker/remote-deploy.sh, which backs up
-# the data, builds the images on the server and restarts the stack (migrations
-# run when the app container starts). Nothing is uploaded: push your commits
-# first. The same script runs from a workstation and from CI.
+# the data, pulls the image CI built for that commit (or builds it on the server
+# when APP_IMAGE is not set) and restarts the stack (migrations run when the app
+# container starts). Nothing is uploaded: push your commits first. The same
+# script runs from a workstation and from CI.
 #
 # Usage:
 #   ./deploy.sh [deploy] [--dry-run]            update the checkout, back up, build, restart

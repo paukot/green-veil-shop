@@ -10,17 +10,11 @@ import {
 import Badge from '@/components/ui/Badge.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import { useDialogBehaviour } from '@/composables/useDialogBehaviour';
+import type { GalleryImage } from '@/composables/useProductVariant';
 import { cn, resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 
-export type GalleryImageItem = {
-    id: number | string;
-    path: string;
-    srcset?: string | null;
-    alt_text?: string | null;
-};
-
 const props = defineProps<{
-    images: GalleryImageItem[];
+    images: GalleryImage[];
     productName: string;
     discountPercentage?: number | null;
     class?: string;

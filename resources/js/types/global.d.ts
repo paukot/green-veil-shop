@@ -1,16 +1,10 @@
 import type { Directive } from 'vue';
 import type { SharedProps } from '@/types/storefront';
 
-// Extend ImportMeta interface for Vite...
-declare module 'vite/client' {
+declare global {
+    /** The `VITE_*` values this app reads; the rest of `import.meta` comes from vite/client. */
     interface ImportMetaEnv {
-        readonly VITE_APP_NAME: string;
-        [key: string]: string | boolean | undefined;
-    }
-
-    interface ImportMeta {
-        readonly env: ImportMetaEnv;
-        readonly glob: <T>(pattern: string) => Record<string, () => Promise<T>>;
+        readonly VITE_APP_NAME?: string;
     }
 }
 

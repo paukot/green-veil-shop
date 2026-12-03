@@ -2,13 +2,14 @@
 import Chip from '@/components/ui/Chip.vue';
 import { computed } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { CATALOG_RELOAD_PROPS, FACETS, parseList } from '@/lib/catalogFacets';
+import { formatMajorUnits } from '@/lib/money';
 import type { CatalogFilters, FilterFacets } from '@/types/storefront';
 
 const props = defineProps<{
     filters: CatalogFilters;
     facets?: FilterFacets;
     baseUrl: string;
-    resetUrl?: string;
 }>();
 
 export type FilterChip = {
@@ -49,9 +50,18 @@ const activeChips = computed<FilterChip[]>(() => {
         });
     }
 
+    if (f.min_rating) {
+        chips.push({
+            key: 'min_rating',
+            value: String(f.min_rating),
+            label: `Rated ${f.min_rating}★ & up`,
+            isMulti: false,
+        });
+    }
+
     if (f.min_price || f.max_price) {
-        const min = f.min_price ? `€${f.min_price}` : '€0';
-        const max = f.max_price ? `€${f.max_price}` : 'Any';
+        const min = formatMajorUnits(f.min_price || 0);
+        const max = f.max_price ? formatMajorUnits(f.max_price) : 'Any';
         chips.push({
             key: 'min_price',
             value: `${f.min_price}_${f.max_price}`,
@@ -67,8 +77,7 @@ const activeChips = computed<FilterChip[]>(() => {
         facetList?: Array<{ slug?: string; name?: string; value?: string }>,
     ) => {
         if (!val) return;
-        const items = val.split(',').filter(Boolean);
-        for (const item of items) {
+        for (const item of parseList(val)) {
             let display = item;
             if (facetList) {
                 const found = facetList.find(
@@ -88,32 +97,14 @@ const activeChips = computed<FilterChip[]>(() => {
         }
     };
 
-    addMulti('brands', f.brands, 'Brand', props.facets?.brands);
-    addMulti('skin_types', f.skin_types, 'Skin', props.facets?.skin_types);
-    addMulti('hair_types', f.hair_types, 'Hair', props.facets?.hair_types);
-    addMulti('effects', f.effects, 'Effect', props.facets?.effects);
-    addMulti('ingredients', f.ingredients, 'Active', props.facets?.ingredients);
-    addMulti('claims', f.claims, 'Claim', props.facets?.claims);
-    addMulti(
-        'classifications',
-        f.classifications,
-        'Classification',
-        props.facets?.classifications,
-    );
-    addMulti(
-        'formula_types',
-        f.formula_types,
-        'Texture',
-        props.facets?.formula_types,
-    );
-    addMulti('genders', f.genders, 'Target', props.facets?.genders);
-    addMulti('spf', f.spf, 'SPF', props.facets?.spf);
-    addMulti(
-        'manufactured_in',
-        f.manufactured_in,
-        'Origin',
-        props.facets?.origins,
-    );
+    for (const facet of FACETS) {
+        addMulti(
+            facet.param,
+            f[facet.param],
+            facet.chipPrefix,
+            props.facets?.[facet.facet],
+        );
+    }
 
     return chips;
 });
@@ -143,6 +134,7 @@ function removeChip(chip: FilterChip) {
     }
 
     router.get(props.baseUrl, currentParams, {
+        only: CATALOG_RELOAD_PROPS,
         preserveState: true,
         preserveScroll: true,
     });
@@ -150,9 +142,10 @@ function removeChip(chip: FilterChip) {
 
 function clearAllFilters() {
     router.get(
-        props.resetUrl || props.baseUrl,
+        props.baseUrl,
         {},
         {
+            only: CATALOG_RELOAD_PROPS,
             preserveState: false,
             preserveScroll: true,
         },

@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import AccountLayout from '@/layouts/AccountLayout.vue';
+import SeoHead from '@/components/storefront/SeoHead';
+
+import { formatDate } from '@/lib/utils';
 import Pagination from '@/components/storefront/Pagination.vue';
 import OrderStatusBadge from '@/components/storefront/OrderStatusBadge.vue';
 import PaymentStatusBadge from '@/components/storefront/PaymentStatusBadge.vue';
 import OrderCardSkeleton from '@/components/storefront/skeletons/OrderCardSkeleton.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
-import {
-    formatCurrency,
-    resolveStorageUrl,
-    showPlaceholderOnError,
-} from '@/lib/utils';
+import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { AccountOrdersPageProps } from '@/types/storefront';
 import { show as ordersShow } from '@/actions/App/Http/Controllers/OrderController';
 import { index as productsIndex } from '@/routes/products';
@@ -19,15 +16,13 @@ import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 
-defineOptions({ layout: AccountLayout });
-
 defineProps<AccountOrdersPageProps>();
 
 const { isLoading } = usePageLoading();
 </script>
 
 <template>
-    <Head title="Order History" />
+    <SeoHead title="Order History" noindex />
 
     <section class="flex flex-col gap-6" aria-labelledby="orders-heading">
         <div class="flex items-baseline justify-between gap-4">
@@ -87,7 +82,11 @@ const { isLoading } = usePageLoading();
                     <p
                         class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
                     >
-                        <span>{{ order.placed_at }}</span>
+                        <time
+                            v-if="order.placed_at"
+                            :datetime="order.placed_at"
+                            >{{ formatDate(order.placed_at) }}</time
+                        >
                         <span>
                             {{ order.items_count }}
                             {{ order.items_count === 1 ? 'item' : 'items' }}
@@ -102,7 +101,7 @@ const { isLoading } = usePageLoading();
                     class="flex items-center justify-between gap-4 sm:justify-end"
                 >
                     <p class="text-lg font-semibold text-ink tabular-nums">
-                        {{ formatCurrency(order.total) }}
+                        {{ order.total.formatted }}
                     </p>
                     <Button
                         :href="ordersShow.url(order.public_id)"

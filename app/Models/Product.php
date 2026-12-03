@@ -1,11 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Casts\MoneyCast;
+use App\Observers\StorefrontCacheObserver;
 use App\Services\Images\Contracts\ImageVariantOwner;
+use App\Support\Money;
 use App\Traits\HasImageVariants;
+use Carbon\CarbonImmutable;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,18 +22,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int|null $category_id
  * @property int|null $brand_id
  * @property string|null $series
- * @property string|null $sku
- * @property string|null $barcode
  * @property string $slug
- * @property float $price
- * @property float|null $compare_at_price
+ * @property int|null $min_price_cents
+ * @property-read Money|null $min_price
+ * @property float|null $rating_avg
+ * @property int $rating_count
  * @property float|null $volume
  * @property string $unit
  * @property int $unit_price_base_amount
@@ -41,8 +48,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $manufactured_in
  * @property int|null $pao_months
  * @property string|null $responsible_person
- * @property int $stock_quantity
- * @property bool $track_inventory
  * @property bool $is_active
  * @property bool $is_featured
  * @property int $sort_order
@@ -52,26 +57,25 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property string|null $meta_title
  * @property string|null $meta_description
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  * @property-read Category|null $category
  * @property-read Brand|null $brand
+ * @property-read Collection<int, ProductVariant> $variants
+ * @property-read Collection<int, ProductVariant> $activeVariants
  * @property-read Collection<int, SkinType> $skinTypes
  * @property-read Collection<int, HairType> $hairTypes
  * @property-read Collection<int, Effect> $effects
  * @property-read Collection<int, Ingredient> $ingredients
  * @property-read Collection<int, Claim> $claims
+ * @property-read Collection<int, Review> $reviews
  */
 #[Fillable([
     'category_id',
     'brand_id',
     'series',
-    'sku',
-    'barcode',
     'slug',
-    'price',
-    'compare_at_price',
     'volume',
     'unit',
     'unit_price_base_amount',
@@ -87,8 +91,6 @@ use Illuminate\Support\Carbon;
     'manufactured_in',
     'pao_months',
     'responsible_person',
-    'stock_quantity',
-    'track_inventory',
     'is_active',
     'is_featured',
     'sort_order',
@@ -99,6 +101,7 @@ use Illuminate\Support\Carbon;
     'meta_title',
     'meta_description',
 ])]
+#[ObservedBy([StorefrontCacheObserver::class])]
 class Product extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<ProductFactory> */
@@ -113,15 +116,16 @@ class Product extends Model implements ImageVariantOwner
     protected function casts(): array
     {
         return [
-            'price' => 'decimal:2',
-            'compare_at_price' => 'decimal:2',
+            'min_price_cents' => 'integer',
+            'min_price' => MoneyCast::class.':min_price_cents',
+            'rating_avg' => 'float',
+            'rating_count' => 'integer',
             'volume' => 'decimal:2',
             'unit_price_base_amount' => 'integer',
             'pao_months' => 'integer',
             'custom_characteristics' => 'array',
             'is_active' => 'boolean',
             'is_featured' => 'boolean',
-            'track_inventory' => 'boolean',
             'sort_order' => 'integer',
         ];
     }
@@ -144,16 +148,36 @@ class Product extends Model implements ImageVariantOwner
         return $this->hasMany(ProductImage::class)->orderBy('sort_order');
     }
 
-    /** @return HasMany<ProductVariant, $this> */
+    /**
+     * Every variant, including inactive ones (admin views).
+     *
+     * @return HasMany<ProductVariant, $this>
+     */
     public function variants(): HasMany
     {
-        return $this->hasMany(ProductVariant::class)->orderBy('sort_order');
+        return $this->hasMany(ProductVariant::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * The variants a shopper can pick and buy.
+     *
+     * @return HasMany<ProductVariant, $this>
+     */
+    public function activeVariants(): HasMany
+    {
+        return $this->variants()->where('is_active', true);
     }
 
     /** @return BelongsToMany<Promotion, $this> */
     public function promotions(): BelongsToMany
     {
         return $this->belongsToMany(Promotion::class, 'promotion_product');
+    }
+
+    /** @return HasMany<Review, $this> */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 
     /** @return BelongsToMany<SkinType, $this> */
@@ -190,7 +214,8 @@ class Product extends Model implements ImageVariantOwner
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
@@ -199,59 +224,110 @@ class Product extends Model implements ImageVariantOwner
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    public function scopeFeatured(Builder $query): Builder
+    #[Scope]
+    protected function featured(Builder $query): Builder
     {
         return $query->where('is_featured', true);
     }
 
-    /** Whether the product is in stock. */
-    public function isInStock(): bool
+    /**
+     * The variant a shopper gets without choosing: the default one, else the first active one.
+     */
+    public function purchasableVariant(): ?ProductVariant
     {
-        if (! $this->track_inventory) {
-            return true;
-        }
-
-        return $this->stock_quantity > 0;
+        return $this->activeVariants->firstWhere('is_default', true) ?? $this->activeVariants->first();
     }
 
-    /** The discount percentage vs. compare_at_price, if any. */
-    public function discountPercentage(): ?int
+    /** The cheapest active variant, whose price listings show ("from €X" when prices differ). */
+    public function cheapestVariant(): ?ProductVariant
     {
-        if ($this->compare_at_price === null || $this->compare_at_price <= $this->price) {
-            return null;
-        }
+        return $this->activeVariants->sortBy('price_cents')->first();
+    }
 
-        return (int) round((1 - $this->price / $this->compare_at_price) * 100);
+    /** Whether any active variant can be bought right now. */
+    public function isInStock(): bool
+    {
+        return $this->activeVariants->contains(fn (ProductVariant $variant): bool => $variant->isInStock());
+    }
+
+    /** Whether the active variants differ in price, so listings say "from €X". */
+    public function hasPriceRange(): bool
+    {
+        return $this->activeVariants->pluck('price_cents')->unique()->count() > 1;
     }
 
     /**
-     * Calculate unit price per base amount (e.g. price per 100 ml or per 100 g)
-     * as required by EU Directive 98/6/EC.
+     * Recompute the cached cheapest active price used for catalogue sorting and filtering.
      */
-    public function calculateUnitPrice(): ?float
+    public function refreshMinPrice(): void
     {
-        if (! $this->volume || (float) $this->volume <= 0 || ! $this->price) {
+        /** @var int|string|null $minPriceCents */
+        $minPriceCents = $this->activeVariants()->min('price_cents');
+
+        $this->writeCachedColumns(['min_price_cents' => $minPriceCents === null ? null : (int) $minPriceCents]);
+    }
+
+    /**
+     * Recompute the cached average of approved reviews used by listings and the catalogue's
+     * "top rated" sort and rating filter.
+     */
+    public function refreshRating(): void
+    {
+        $stats = $this->reviews()
+            ->approved()
+            ->toBase()
+            ->selectRaw('COUNT(*) as review_count, AVG(rating) as average_rating')
+            ->first();
+
+        $count = (int) ($stats->review_count ?? 0);
+        $rating = [
+            'rating_count' => $count,
+            'rating_avg' => $stats !== null && $count > 0 ? round((float) $stats->average_rating, 2) : null,
+        ];
+
+        $this->writeCachedColumns($rating);
+    }
+
+    /**
+     * Store recomputed summary columns straight to the row, without model events.
+     *
+     * Not through save(): this instance may be stale (loaded before another variant or review
+     * changed the value), and a dirty check against stale values would silently skip the write.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function writeCachedColumns(array $values): void
+    {
+        static::query()->withTrashed()->whereKey($this->getKey())->toBase()->update($values);
+        $this->forceFill($values)->syncOriginalAttributes(array_keys($values));
+    }
+
+    /**
+     * Price per base amount (e.g. per 100 ml), required by EU Directive 98/6/EC.
+     */
+    public function unitPrice(?ProductVariant $variant = null): ?Money
+    {
+        $variant ??= $this->purchasableVariant();
+        $volume = (float) $this->volume;
+
+        if ($variant === null || $volume <= 0) {
             return null;
         }
 
         $baseAmount = $this->unit_price_base_amount ?: 100;
 
-        return round(((float) $this->price / (float) $this->volume) * $baseAmount, 2);
+        return Money::ofCents((int) round($variant->price_cents / $volume * $baseAmount));
     }
 
-    /**
-     * Formatted unit price string (e.g. "427.64 € / 100 ml").
-     */
-    public function formattedUnitPrice(): ?string
+    /** "€30.79 / 100 ml" */
+    public function formattedUnitPrice(?ProductVariant $variant = null): ?string
     {
-        $unitPrice = $this->calculateUnitPrice();
+        $unitPrice = $this->unitPrice($variant);
+
         if ($unitPrice === null) {
             return null;
         }
 
-        $base = $this->unit_price_base_amount ?: 100;
-        $unit = $this->unit ?: 'ml';
-
-        return number_format($unitPrice, 2).' € / '.$base.' '.$unit;
+        return $unitPrice->format().' / '.($this->unit_price_base_amount ?: 100).' '.($this->unit ?: 'ml');
     }
 }

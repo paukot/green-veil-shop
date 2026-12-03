@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\AdminRoleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -16,14 +18,17 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property array<string> $permissions
  * @property bool $is_system
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
+ * @property CarbonImmutable|null $created_at
+ * @property CarbonImmutable|null $updated_at
  */
 #[Fillable(['name', 'slug', 'description', 'permissions', 'is_system'])]
 class AdminRole extends Model
 {
     /** @use HasFactory<AdminRoleFactory> */
     use HasFactory;
+
+    /** The read-only role of the public demo admin account. */
+    public const string DEMO_SLUG = 'demo';
 
     protected $table = 'admin_roles';
 
@@ -49,13 +54,30 @@ class AdminRole extends Model
     }
 
     /**
-     * Check if the role grants access to a specific category.
+     * Check if the role grants access to a specific category: the whole category, or at least
+     * one granular ability in it (a role holding only `view_any_order` still works in orders).
      */
     public function hasPermission(string $category): bool
     {
         $perms = $this->permissions ?? [];
 
-        return in_array('*', $perms, true) || in_array($category, $perms, true);
+        if (in_array('*', $perms, true) || in_array($category, $perms, true)) {
+            return true;
+        }
+
+        foreach ($perms as $permission) {
+            if (AdminUser::mapAbilityToCategory($permission) === $category) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The public demo account's role: it looks at everything but changes almost nothing. */
+    public function isDemo(): bool
+    {
+        return $this->slug === self::DEMO_SLUG;
     }
 
     /**

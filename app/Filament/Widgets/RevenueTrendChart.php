@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Widgets;
 
 use App\Enums\PaymentStatus;
+use App\Models\AdminUser;
 use App\Models\Order;
 use Filament\Widgets\ChartWidget;
 
@@ -18,7 +21,7 @@ class RevenueTrendChart extends ChartWidget
 
     public static function canView(): bool
     {
-        $user = filament()->auth()->user();
+        $user = AdminUser::current();
 
         return (bool) ($user?->hasCategoryAccess('finance') || $user?->hasCategoryAccess('orders'));
     }
@@ -57,7 +60,7 @@ class RevenueTrendChart extends ChartWidget
             $dailyTotals = Order::query()
                 ->where('payment_status', PaymentStatus::Paid)
                 ->where('created_at', '>=', $startOfYear)
-                ->selectRaw('DATE(created_at) as date_key, SUM(total) as daily_total')
+                ->selectRaw('DATE(created_at) as date_key, SUM(total_cents) / 100.0 as daily_total')
                 ->groupBy('date_key')
                 ->pluck('daily_total', 'date_key')
                 ->all();
@@ -88,7 +91,7 @@ class RevenueTrendChart extends ChartWidget
             $dailyTotals = Order::query()
                 ->where('payment_status', PaymentStatus::Paid)
                 ->where('created_at', '>=', $startDate)
-                ->selectRaw('DATE(created_at) as date_key, SUM(total) as daily_total')
+                ->selectRaw('DATE(created_at) as date_key, SUM(total_cents) / 100.0 as daily_total')
                 ->groupBy('date_key')
                 ->pluck('daily_total', 'date_key')
                 ->all();
@@ -104,7 +107,7 @@ class RevenueTrendChart extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Revenue (€)',
+                    'label' => 'Revenue ('.config('shop.currency').')',
                     'data' => $data,
                     'fill' => 'start',
                     'borderColor' => '#059669', // Emerald-600
