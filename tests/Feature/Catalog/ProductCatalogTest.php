@@ -144,6 +144,11 @@ describe('Product Catalog Index', function () {
         );
     });
 
+    it('rejects a sort order it does not offer', function () {
+        $this->get(route('products.index', ['sort' => 'random()']))
+            ->assertSessionHasErrors('sort');
+    });
+
     it('filters products by skin type and effect tags', function () {
         $skinType = SkinType::create(['name' => 'Sensitive', 'slug' => 'sensitive']);
         $effect = Effect::create(['name' => 'Hydrating', 'slug' => 'hydrating']);

@@ -29,32 +29,35 @@ class ProductCatalogService
     /** @var list<string> Product copy covered by the FULLTEXT index. */
     private const array SEARCH_COLUMNS = ['name', 'short_description', 'description'];
 
+    /** The listing orders a shopper can pick, as the `sort` URL value. */
+    public const array SORTS = ['featured', 'newest', 'top_rated', 'price_asc', 'price_desc', 'name_asc', 'name_desc'];
+
     /**
-     * Facets filtered through a relation, matched by slug: relation => its URL names.
+     * Facets filtered through a relation, matched by slug: relation => URL name.
      *
-     * @var array<string, list<string>>
+     * @var array<string, string>
      */
     private const array RELATION_FILTERS = [
-        'category' => ['category'],
-        'brand' => ['brand', 'brands'],
-        'skinTypes' => ['skin_type', 'skin_types'],
-        'hairTypes' => ['hair_type', 'hair_types'],
-        'effects' => ['effect', 'effects'],
-        'ingredients' => ['ingredient', 'ingredients'],
-        'claims' => ['claim', 'claims'],
+        'category' => 'category',
+        'brand' => 'brands',
+        'skinTypes' => 'skin_types',
+        'hairTypes' => 'hair_types',
+        'effects' => 'effects',
+        'ingredients' => 'ingredients',
+        'claims' => 'claims',
     ];
 
     /**
-     * Facets stored on the product row: column => its URL names.
+     * Facets stored on the product row: column => URL name.
      *
-     * @var array<string, list<string>>
+     * @var array<string, string>
      */
     private const array COLUMN_FILTERS = [
-        'classification' => ['classification', 'classifications'],
-        'formula_type' => ['formula_type', 'formula_types'],
-        'gender' => ['gender', 'genders'],
-        'spf' => ['spf'],
-        'manufactured_in' => ['manufactured_in', 'origin', 'origins'],
+        'classification' => 'classifications',
+        'formula_type' => 'formula_types',
+        'gender' => 'genders',
+        'spf' => 'spf',
+        'manufactured_in' => 'manufactured_in',
     ];
 
     /**
@@ -104,16 +107,16 @@ class ProductCatalogService
             }
         }
 
-        // Facets: each accepts a slug list (comma-separated or array) under any of its URL names.
-        foreach (self::RELATION_FILTERS as $relation => $keys) {
-            $slugs = $this->filterValues($filters, $keys);
+        // Facets: each takes a slug list, comma-separated or as an array.
+        foreach (self::RELATION_FILTERS as $relation => $param) {
+            $slugs = $this->parseList($filters[$param] ?? null);
             if ($slugs !== []) {
                 $query->whereHas($relation, fn (Builder $related) => $related->whereIn('slug', $slugs));
             }
         }
 
-        foreach (self::COLUMN_FILTERS as $column => $keys) {
-            $values = $this->filterValues($filters, $keys);
+        foreach (self::COLUMN_FILTERS as $column => $param) {
+            $values = $this->parseList($filters[$param] ?? null);
             if ($values !== []) {
                 $query->whereIn($column, $values);
             }
@@ -349,24 +352,6 @@ class ProductCatalogService
             ->select('product_id')
             ->selectRaw('max(relevance) as relevance')
             ->groupBy('product_id');
-    }
-
-    /**
-     * The values of the first of a facet's URL names that is present.
-     *
-     * @param  array<string, mixed>  $filters
-     * @param  list<string>  $keys
-     * @return list<string>
-     */
-    private function filterValues(array $filters, array $keys): array
-    {
-        foreach ($keys as $key) {
-            if (isset($filters[$key])) {
-                return $this->parseList($filters[$key]);
-            }
-        }
-
-        return [];
     }
 
     /**
