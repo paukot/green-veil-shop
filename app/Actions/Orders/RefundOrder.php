@@ -32,8 +32,7 @@ final class RefundOrder
         ?AdminUser $admin = null,
     ): RefundResult {
         return DB::transaction(function () use ($order, $amount, $reason, $restock, $admin): RefundResult {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->with('paymentOption')->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate()?->load('paymentOption');
 
             if (! $lockedOrder) {
                 return RefundResult::failed('The order no longer exists.');

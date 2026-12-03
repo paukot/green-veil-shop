@@ -65,8 +65,8 @@ class AuthController extends Controller
         $guestFavourites = $request->session()->get('favourites', []);
 
         $user = User::create([
-            'name' => $request->string('name')->trim()->value(),
-            'email' => $request->string('email')->trim()->lower()->value(),
+            'name' => $request->string('name')->value(),
+            'email' => $request->string('email')->lower()->value(),
             'password' => Hash::make($request->string('password')->value()),
         ]);
 

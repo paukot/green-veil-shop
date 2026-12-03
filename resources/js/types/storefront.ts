@@ -634,9 +634,6 @@ export type OrderRefundData = {
 
 export type AccountOrderDetailProps = {
     order: OrderDetailData;
-    items: OrderItemData[];
-    deliveryOption?: OrderDetailData['deliveryOption'];
-    paymentOption?: OrderDetailData['paymentOption'];
     timeline: OrderTimelineEntry[];
     refunds: OrderRefundData[];
     /** Per product id: 'can_review', or the status of the customer's review. Empty until delivered. */

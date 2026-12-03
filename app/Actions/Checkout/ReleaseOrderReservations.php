@@ -24,8 +24,7 @@ final class ReleaseOrderReservations
     public function execute(Order $order): bool
     {
         return DB::transaction(function () use ($order): bool {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             if (! $lockedOrder || $lockedOrder->reservations_released_at !== null) {
                 return false;

@@ -198,6 +198,23 @@ class Order extends Model
     }
 
     /**
+     * Re-read this order under a row lock, so a check made inside the caller's transaction sees
+     * committed state. Null when the order has since been deleted.
+     */
+    public function freshForUpdate(): ?self
+    {
+        return self::query()->whereKey($this->getKey())->lockForUpdate()->first();
+    }
+
+    /**
+     * Like freshForUpdate(), for callers that treat a vanished order as an error.
+     */
+    public function freshForUpdateOrFail(): self
+    {
+        return self::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    /**
      * The payment driver for this order: its payment option's, or Stripe, the default gateway,
      * when the option has since been deleted.
      */

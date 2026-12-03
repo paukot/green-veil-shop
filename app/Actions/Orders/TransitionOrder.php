@@ -108,10 +108,7 @@ final class TransitionOrder
      */
     private function lockAndRefresh(Order $order): void
     {
-        /** @var Order $locked */
-        $locked = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
-
-        $order->setRawAttributes($locked->getAttributes(), true);
+        $order->setRawAttributes($order->freshForUpdateOrFail()->getAttributes(), true);
     }
 
     private function record(Order $order, ?OrderStatus $fromStatus, ?PaymentStatus $fromPaymentStatus, ?string $note, ?Model $actor): OrderStatusTransition

@@ -29,7 +29,7 @@ class ApplyPromotionRequest extends FormRequest
     {
         $code = $this->validated('code');
 
-        return ! empty($code) ? trim((string) $code) : null;
+        return ! empty($code) ? (string) $code : null;
     }
 
     public function promotionId(): ?int

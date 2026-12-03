@@ -23,9 +23,9 @@ class SearchProductsRequest extends FormRequest
         ];
     }
 
-    /** The trimmed search term, empty when none was given. */
+    /** The search term (already trimmed by TrimStrings), empty when none was given. */
     public function term(): string
     {
-        return trim((string) $this->validated('q'));
+        return (string) $this->validated('q');
     }
 }

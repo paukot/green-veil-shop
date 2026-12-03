@@ -34,8 +34,7 @@ final class MarkOrderPaid
     public function execute(Order $order, array $sessionData): bool
     {
         return DB::transaction(function () use ($order, $sessionData): bool {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             if (! $lockedOrder) {
                 return false;

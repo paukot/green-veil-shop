@@ -29,8 +29,7 @@ final class CancelOrder
     public function execute(Order $order, ?string $note = null, ?Model $actor = null): void
     {
         DB::transaction(function () use ($order, $note, $actor): void {
-            /** @var Order $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder = $order->freshForUpdateOrFail();
 
             if ($lockedOrder->payment_status->isCaptured()) {
                 throw InvalidOrderTransition::paidOrderCancellation($lockedOrder);

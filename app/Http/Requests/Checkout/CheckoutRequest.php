@@ -20,13 +20,13 @@ class CheckoutRequest extends FormRequest
     {
         $shipping = $this->input('shipping_address');
         if (is_array($shipping) && isset($shipping['country']) && is_string($shipping['country'])) {
-            $shipping['country'] = strtoupper(trim($shipping['country']));
+            $shipping['country'] = strtoupper($shipping['country']);
             $this->merge(['shipping_address' => $shipping]);
         }
 
         $billing = $this->input('billing_address');
         if (is_array($billing) && isset($billing['country']) && is_string($billing['country'])) {
-            $billing['country'] = strtoupper(trim($billing['country']));
+            $billing['country'] = strtoupper($billing['country']);
             $this->merge(['billing_address' => $billing]);
         }
     }
@@ -122,7 +122,7 @@ class CheckoutRequest extends FormRequest
 
         return new CheckoutData(
             customerName: (string) $this->validated('customer_name'),
-            customerEmail: strtolower(trim((string) $this->validated('customer_email'))),
+            customerEmail: strtolower((string) $this->validated('customer_email')),
             customerPhone: $this->validated('customer_phone'),
             deliveryOptionId: (int) $this->validated('delivery_option_id'),
             paymentOptionId: (int) $this->validated('payment_option_id'),

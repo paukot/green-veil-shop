@@ -30,8 +30,7 @@ final class ExpireOrder
     public function execute(Order $order, string $reason): bool
     {
         return DB::transaction(function () use ($order, $reason): bool {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             if (! $lockedOrder || ! $this->isAwaitingPayment($lockedOrder)) {
                 return false;
@@ -60,6 +59,6 @@ final class ExpireOrder
     private function isAwaitingPayment(Order $order): bool
     {
         return in_array($order->status, [OrderStatus::PendingPayment, OrderStatus::Cancelled], true)
-            && in_array($order->payment_status, [PaymentStatus::Unpaid, PaymentStatus::Failed], true);
+            && $order->payment_status->isAwaitingPayment();
     }
 }

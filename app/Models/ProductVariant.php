@@ -122,12 +122,6 @@ class ProductVariant extends Model implements ImageVariantOwner
         return $this->track_inventory ? max(0, $this->stock_quantity) : null;
     }
 
-    /** Whether the product and this variant are both on sale. */
-    public function isPurchasable(): bool
-    {
-        return $this->is_active && $this->product !== null && $this->product->is_active;
-    }
-
     /** The saving against the compare-at price, in whole percent, if any. */
     public function discountPercentage(): ?int
     {

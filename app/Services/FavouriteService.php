@@ -57,54 +57,13 @@ class FavouriteService
     }
 
     /**
-     * Merge guest session favourites into the user account upon login/registration.
+     * Merge guest favourites into the user's account upon login/registration.
      *
-     * @param  Request|array<int, int>  $requestOrFavourites
+     * @param  array<int, mixed>  $guestFavourites
      */
-    public function mergeGuestFavourites(Request|array $requestOrFavourites, User $user): void
+    public function mergeGuestFavourites(array $guestFavourites, User $user): void
     {
-        $guestFavourites = $this->guestFavourites($requestOrFavourites);
-
-        if (empty($guestFavourites)) {
-            return;
-        }
-
-        foreach ($guestFavourites as $productId) {
-            $pId = (int) $productId;
-            if ($pId <= 0) {
-                continue;
-            }
-
-            if (! Product::query()->where('id', $pId)->where('is_active', true)->exists()) {
-                continue;
-            }
-
-            Favourite::firstOrCreate([
-                'user_id' => $user->id,
-                'product_id' => $pId,
-            ]);
-        }
-
-        if ($requestOrFavourites instanceof Request && $requestOrFavourites->hasSession()) {
-            $requestOrFavourites->session()->forget('favourites');
-        }
-    }
-
-    /**
-     * @param  Request|array<int, int>  $source
-     * @return array<int, int>
-     */
-    private function guestFavourites(Request|array $source): array
-    {
-        if (is_array($source)) {
-            return $source;
-        }
-
-        if ($source->hasSession()) {
-            return $source->session()->get('favourites', []);
-        }
-
-        return [];
+        $this->addFavourites($user, $this->activeProductIds($guestFavourites));
     }
 
     /**
@@ -116,23 +75,7 @@ class FavouriteService
      */
     public function syncFavourites(Request $request, array $productIds): array
     {
-        $sanitizedIds = collect($productIds)
-            ->map(fn (mixed $id) => (int) $id)
-            ->filter(fn (int $id) => $id > 0)
-            ->unique()
-            ->values()
-            ->all();
-
-        $validIds = Product::query()
-            ->whereIn('id', $sanitizedIds)
-            ->where('is_active', true)
-            ->pluck('id')
-            ->map(fn (mixed $id) => (int) $id)
-            ->values()
-            ->all();
-
-        $validIdSet = array_flip($validIds);
-        $reconciledIds = array_values(array_filter($sanitizedIds, fn (int $id) => isset($validIdSet[$id])));
+        $reconciledIds = $this->activeProductIds($productIds);
 
         $user = $request->user();
         if (! ($user instanceof User)) {
@@ -150,17 +93,48 @@ class FavouriteService
             ->whereNotIn('product_id', $reconciledIds)
             ->delete();
 
-        // Insert new favourites
-        foreach ($reconciledIds as $id) {
-            Favourite::firstOrCreate([
-                'user_id' => $user->id,
-                'product_id' => $id,
-            ]);
-        }
+        $this->addFavourites($user, $reconciledIds);
 
         return [
             'favourites' => $reconciledIds,
             'count' => count($reconciledIds),
         ];
+    }
+
+    /**
+     * The given IDs that name an active product, deduplicated, in the order given.
+     *
+     * @param  array<int, mixed>  $productIds
+     * @return list<int>
+     */
+    private function activeProductIds(array $productIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $productIds), fn (int $id): bool => $id > 0)));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $activeIds = array_flip(Product::query()->whereIn('id', $ids)->where('is_active', true)->pluck('id')->all());
+
+        return array_values(array_filter($ids, fn (int $id): bool => isset($activeIds[$id])));
+    }
+
+    /**
+     * Save the products to the user's favourites in one query, skipping ones already saved.
+     *
+     * @param  list<int>  $productIds
+     */
+    private function addFavourites(User $user, array $productIds): void
+    {
+        if ($productIds === []) {
+            return;
+        }
+
+        Favourite::query()->upsert(
+            array_map(fn (int $id): array => ['user_id' => $user->id, 'product_id' => $id], $productIds),
+            ['user_id', 'product_id'],
+            ['updated_at'],
+        );
     }
 }

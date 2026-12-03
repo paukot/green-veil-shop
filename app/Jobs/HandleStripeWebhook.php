@@ -150,8 +150,7 @@ class HandleStripeWebhook implements ShouldQueue
     protected function handleChargeRefunded(Order $order, array $chargeData): void
     {
         DB::transaction(function () use ($order, $chargeData): void {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             if (! $lockedOrder || ! $lockedOrder->payment_status->isCaptured()) {
                 return;

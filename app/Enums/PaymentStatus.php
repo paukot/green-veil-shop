@@ -44,6 +44,22 @@ enum PaymentStatus: string implements HasColor, HasIcon, HasLabel
         return in_array($status, $this->allowedTransitions(), true);
     }
 
+    /**
+     * Statuses of a checkout that hasn't been paid yet and can still be: never attempted, or
+     * declined and open to another try.
+     *
+     * @return list<self>
+     */
+    public static function awaitingPayment(): array
+    {
+        return [self::Unpaid, self::Failed];
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return in_array($this, self::awaitingPayment(), true);
+    }
+
     /** Whether money was captured for the order, so cancelling it needs a refund instead. */
     public function isCaptured(): bool
     {

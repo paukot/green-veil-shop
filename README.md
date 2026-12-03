@@ -111,7 +111,7 @@ composer dev                # app server, queue, logs and Vite together
 
 Seeding downloads a small set of product photos (`php artisan app:fetch-seed-images`). Offline it still finishes, and the shop shows placeholder images instead. Locally the admin panel at `/admin` accepts `admin@example.com` / `password`.
 
-To pay with Stripe locally, add test keys to `.env` (`STRIPE_KEY`, `STRIPE_SECRET`) and forward webhooks:
+To pay with Stripe locally, add a test secret key to `.env` (`STRIPE_SECRET`) and forward webhooks:
 
 ```bash
 stripe listen --forward-to http://127.0.0.1:8000/stripe/webhook

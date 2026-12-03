@@ -27,16 +27,6 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
 
     /**
-     * Determines the current asset version.
-     *
-     * @see https://inertiajs.com/asset-versioning
-     */
-    public function version(Request $request): ?string
-    {
-        return parent::version($request);
-    }
-
-    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -49,12 +39,13 @@ class HandleInertiaRequests extends Middleware
 
         // Closures: Inertia resolves shared props only for Inertia responses, and skips them on
         // partial reloads, so JSON endpoints and `only: [...]` visits don't pay for these queries.
-        $navigation = fn (): array => StorefrontCache::remember(
-            CacheKey::StorefrontNavigation,
-            function (): array {
-                $storageImageService = app(StorageImageService::class);
+        // Error pages render through Inertia too, so a database outage must not break the menu
+        // on the 500 page. Caught outside remember(), so a failure is never cached as an empty menu.
+        $navigation = function (): array {
+            try {
+                return StorefrontCache::remember(CacheKey::StorefrontNavigation, function (): array {
+                    $storageImageService = app(StorageImageService::class);
 
-                try {
                     return Category::query()
                         ->where('is_active', true)
                         ->whereNull('parent_id')
@@ -77,10 +68,11 @@ class HandleInertiaRequests extends Middleware
                         ])
                         ->values()
                         ->all();
-                } catch (\Throwable) {
-                    return [];
-                }
-            });
+                });
+            } catch (\Throwable) {
+                return [];
+            }
+        };
 
         return [
             ...parent::share($request),

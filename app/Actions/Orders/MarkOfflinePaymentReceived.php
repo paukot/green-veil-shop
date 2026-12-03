@@ -31,8 +31,7 @@ final class MarkOfflinePaymentReceived
     public function execute(Order $order, ?AdminUser $admin = null): void
     {
         DB::transaction(function () use ($order, $admin): void {
-            /** @var Order $lockedOrder */
-            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder = $order->freshForUpdateOrFail();
             $driver = $lockedOrder->paymentDriver();
 
             if (! $driver->isOffline()) {

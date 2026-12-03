@@ -38,7 +38,7 @@ class SweepStaleOrdersCommand extends Command
 
         $staleStripeOrders = Order::query()
             ->where('status', OrderStatus::PendingPayment)
-            ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::Failed])
+            ->whereIn('payment_status', PaymentStatus::awaitingPayment())
             ->where('placed_at', '<', $stripeCutoff)
             ->where(function (Builder $query) {
                 $query->whereHas('paymentOption', fn (Builder $q) => $q->where('driver', PaymentDriver::Stripe))
@@ -52,7 +52,7 @@ class SweepStaleOrdersCommand extends Command
 
         $staleBankOrders = Order::query()
             ->where('status', OrderStatus::PendingPayment)
-            ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::Failed])
+            ->whereIn('payment_status', PaymentStatus::awaitingPayment())
             ->where('placed_at', '<', $bankCutoff)
             ->whereHas('paymentOption', fn (Builder $q) => $q->where('driver', PaymentDriver::BankTransfer))
             ->with(['items', 'paymentOption'])

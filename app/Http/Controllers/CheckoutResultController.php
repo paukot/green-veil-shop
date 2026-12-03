@@ -7,7 +7,6 @@ namespace App\Http\Controllers;
 use App\Actions\Checkout\ReconcileStripeCheckoutSession;
 use App\Actions\Checkout\RecordPaymentSession;
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\OrderStatusTransitionResource;
 use App\Models\Order;
@@ -89,7 +88,7 @@ class CheckoutResultController extends Controller
 
         // An order whose stock was already given back cannot be paid for again.
         $isRetryable = $order->status === OrderStatus::PendingPayment
-            && in_array($order->payment_status, [PaymentStatus::Unpaid, PaymentStatus::Failed], true)
+            && $order->payment_status->isAwaitingPayment()
             && $order->reservations_released_at === null;
 
         if (! $isRetryable) {

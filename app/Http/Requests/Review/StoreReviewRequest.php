@@ -19,14 +19,6 @@ class StoreReviewRequest extends FormRequest
         return $this->user() instanceof User;
     }
 
-    protected function prepareForValidation(): void
-    {
-        $this->merge([
-            'title' => is_string($this->title) ? trim($this->title) : $this->title,
-            'body' => is_string($this->body) ? trim($this->body) : $this->body,
-        ]);
-    }
-
     /**
      * @return array<string, mixed>
      */

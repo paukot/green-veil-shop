@@ -66,7 +66,7 @@ Edit `/var/www/green-veil-cosmetic-shop/.env` on the server:
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`           | The super admin. If the password is empty, the seeder generates one and prints it once.        |
 | `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD` | The public demo admin shown in the README.                                                     |
 | `APP_DEMO_MODE`, `DEMO_RESET_AT`          | `true` turns on the demo notice, the test-card hint and the nightly reset (time in UTC).       |
-| `STRIPE_KEY`, `STRIPE_SECRET`             | Test-mode keys for the demo.                                                                   |
+| `STRIPE_SECRET`                           | Test-mode secret key for the demo.                                                             |
 | `STRIPE_WEBHOOK_SECRET`                   | From the webhook endpoint below.                                                               |
 
 If the GHCR package is private, run `docker login ghcr.io` on the server once, with a token that has `read:packages`. You can also make the package public.

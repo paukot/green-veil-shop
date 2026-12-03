@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Http\Resources\OrderItemResource;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\OrderStatusTransitionResource;
-use App\Http\Resources\PaymentOptionResource;
-use App\Http\Resources\SimpleDeliveryOptionResource;
 use App\Http\Resources\SimpleOrderResource;
 use App\Models\Order;
 use App\Models\Refund;
@@ -46,10 +43,8 @@ class OrderController extends Controller
         $order->loadMissing(['items.product', 'deliveryOption', 'paymentOption', 'transitions', 'refunds']);
 
         return Inertia::render('Account/Order', [
+            // Carries its items, delivery option and payment option (all loaded above).
             'order' => OrderResource::make($order),
-            'items' => OrderItemResource::collection($order->items),
-            'deliveryOption' => $order->deliveryOption ? SimpleDeliveryOptionResource::make($order->deliveryOption) : null,
-            'paymentOption' => $order->paymentOption ? PaymentOptionResource::make($order->paymentOption) : null,
             'timeline' => OrderStatusTransitionResource::collection($order->transitions),
             'refunds' => $order->refunds->map(fn (Refund $refund): array => [
                 'id' => $refund->id,

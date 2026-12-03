@@ -28,11 +28,10 @@ final class MarkOrderPaymentFailed
     public function execute(Order $order, ?string $reason = null, bool $releaseReservations = true): void
     {
         DB::transaction(function () use ($order, $reason, $releaseReservations): void {
-            /** @var Order|null $lockedOrder */
-            $lockedOrder = Order::query()->where('id', $order->id)->lockForUpdate()->first();
+            $lockedOrder = $order->freshForUpdate();
 
             // A failure reported after the order was paid, refunded or expired is stale.
-            if (! $lockedOrder || ! in_array($lockedOrder->payment_status, [PaymentStatus::Unpaid, PaymentStatus::Failed], true)) {
+            if (! $lockedOrder || ! $lockedOrder->payment_status->isAwaitingPayment()) {
                 return;
             }
 

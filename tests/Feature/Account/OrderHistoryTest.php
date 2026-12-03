@@ -93,6 +93,7 @@ describe('Account Order History', function () {
                 ->where('order.items.0.product_name', 'Rose Damascena Toner')
                 ->where('order.deliveryOption.name', 'Botanical Courier')
                 ->where('order.paymentOption.name', 'Credit Card')
+                ->missing('items')
             );
         });
 

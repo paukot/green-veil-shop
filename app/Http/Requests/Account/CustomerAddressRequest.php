@@ -16,7 +16,7 @@ abstract class CustomerAddressRequest extends FormRequest
     {
         if ($this->has('country') && is_string($this->country)) {
             $this->merge([
-                'country' => strtoupper(trim($this->country)),
+                'country' => strtoupper($this->country),
             ]);
         }
     }

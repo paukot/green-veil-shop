@@ -53,7 +53,10 @@ const isUnpaid = computed(
         props.order.status !== 'cancelled',
 );
 
-const isStripe = computed(() => props.paymentOption?.driver === 'stripe');
+const items = computed(() => props.order.items ?? []);
+const deliveryOption = computed(() => props.order.deliveryOption);
+const paymentOption = computed(() => props.order.paymentOption);
+const isStripe = computed(() => paymentOption.value?.driver === 'stripe');
 
 let reorderTimer: ReturnType<typeof setTimeout> | null = null;
 onUnmounted(() => {
@@ -62,7 +65,7 @@ onUnmounted(() => {
 
 function handleReorder() {
     let addedCount = 0;
-    for (const item of props.items) {
+    for (const item of items.value) {
         if (item.product_id && item.product_variant_id) {
             // Built from the order snapshot; the next bag sync re-prices it and drops it
             // if the variant can no longer be bought.
