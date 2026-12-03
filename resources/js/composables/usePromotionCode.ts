@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref } from 'vue';
 import { useCart } from '@/composables/useCart';
 import type {
     AppliedPromotionData,
@@ -8,19 +8,14 @@ import type {
 const SUCCESS_MESSAGE_MS = 3500;
 
 /**
- * Applying and removing a promotion on the bag, shared by the bag and checkout pages: one
- * request at a time, with a success message that fades and an error that stays until the
- * next attempt. The page's server props stand in until the cart store has its own answer.
+ * The bag's applied promotion and its offers. The page's server props stand in until the
+ * cart store has its own answer.
  */
-export function usePromotionCode(server: {
+export function useBagPromotions(server: {
     applied: () => AppliedPromotionData | null | undefined;
     available: () => AvailablePromotionData[] | undefined;
 }) {
     const cart = useCart();
-    const isApplying = ref(false);
-    const error = ref<string | null>(null);
-    const success = ref<string | null>(null);
-    let successTimer: ReturnType<typeof setTimeout> | null = null;
 
     const appliedPromotion = computed<AppliedPromotionData | null>(
         () => cart.appliedPromotion.value ?? server.applied() ?? null,
@@ -31,6 +26,20 @@ export function usePromotionCode(server: {
             ? cart.availablePromotions.value
             : (server.available() ?? []),
     );
+
+    return { appliedPromotion, availablePromotions };
+}
+
+/**
+ * Applying and removing a promotion on the bag: one request at a time, with a success
+ * message that fades and an error that stays until the next attempt.
+ */
+export function usePromotionCode() {
+    const cart = useCart();
+    const isApplying = ref(false);
+    const error = ref<string | null>(null);
+    const success = ref<string | null>(null);
+    let successTimer: ReturnType<typeof setTimeout> | null = null;
 
     function showSuccess(message: string): void {
         success.value = message;
@@ -96,9 +105,13 @@ export function usePromotionCode(server: {
         isApplying.value = false;
     }
 
+    onScopeDispose(() => {
+        if (successTimer) {
+            clearTimeout(successTimer);
+        }
+    });
+
     return {
-        appliedPromotion,
-        availablePromotions,
         isApplying,
         error,
         success,

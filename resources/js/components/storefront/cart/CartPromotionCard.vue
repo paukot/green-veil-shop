@@ -9,15 +9,6 @@ import type {
 defineProps<{
     appliedPromotion: AppliedPromotionData | null;
     availablePromotions: AvailablePromotionData[];
-    isApplying: boolean;
-    error?: string | null;
-    success?: string | null;
-}>();
-
-const emit = defineEmits<{
-    (e: 'apply-code', code: string): void;
-    (e: 'apply-offer', promoId: number): void;
-    (e: 'remove'): void;
 }>();
 </script>
 
@@ -34,12 +25,6 @@ const emit = defineEmits<{
         <PromotionsPanel
             :applied-promotion="appliedPromotion"
             :available-promotions="availablePromotions"
-            :is-applying="isApplying"
-            :error="error"
-            :success="success"
-            @apply-code="emit('apply-code', $event)"
-            @apply-offer="emit('apply-offer', $event)"
-            @remove="emit('remove')"
         />
     </Card>
 </template>

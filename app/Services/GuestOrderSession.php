@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Order;
-use App\Models\User;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Session\Session;
 
 /**
@@ -39,18 +37,6 @@ class GuestOrderSession
     public function placed(Order $order): bool
     {
         return $order->user_id === null && in_array($order->public_id, $this->publicIds(), true);
-    }
-
-    /**
-     * Whether the visitor may see the order: its owner when signed in, or the session that placed it as a guest.
-     */
-    public function canView(Order $order, ?Authenticatable $user): bool
-    {
-        if ($order->user_id !== null) {
-            return $user instanceof User && (int) $order->user_id === $user->id;
-        }
-
-        return $this->placed($order);
     }
 
     /**

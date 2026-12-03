@@ -7,8 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Refund;
 use App\Services\Documents\OrderDocuments;
-use App\Services\GuestOrderSession;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -17,21 +16,18 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class OrderDocumentController extends Controller
 {
-    public function __construct(
-        protected OrderDocuments $documents,
-        protected GuestOrderSession $guestOrderSession,
-    ) {}
+    public function __construct(protected OrderDocuments $documents) {}
 
-    public function invoice(Request $request, Order $order): Response
+    public function invoice(Order $order): Response
     {
-        abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
+        Gate::authorize('view', $order);
 
         return $this->documents->downloadInvoice($order);
     }
 
-    public function creditNote(Request $request, Order $order, Refund $refund): Response
+    public function creditNote(Order $order, Refund $refund): Response
     {
-        abort_unless($this->guestOrderSession->canView($order, $request->user()), 403);
+        Gate::authorize('view', $order);
 
         return $this->documents->downloadCreditNote($refund);
     }

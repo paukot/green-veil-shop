@@ -6,7 +6,6 @@ namespace App\Filament\Resources\Products\RelationManagers;
 
 use App\Filament\Forms\MoneyInput;
 use App\Models\ProductVariant;
-use App\Services\StorageImageService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -125,7 +124,7 @@ class VariantsRelationManager extends RelationManager
                     ->label('Image')
                     ->square()
                     ->imageSize(40)
-                    ->getStateUsing(fn (ProductVariant $record): ?string => $record->image ? app(StorageImageService::class)->getImage($record->image) : null),
+                    ->defaultImageUrl(null),
                 ColorColumn::make('color_hex')
                     ->label('Swatch')
                     ->copyable(),

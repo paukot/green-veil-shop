@@ -15,10 +15,15 @@ use App\Models\ProductVariant;
 use App\Models\SkinType;
 use App\Services\StorageImageService;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 
-/** @mixin Product */
-class ProductResource extends JsonResource
+/**
+ * The product page: everything the card shows (SimpleProductResource), plus the editorial,
+ * regulatory and lookup detail and the variants to choose from.
+ *
+ * @mixin Product
+ */
+class ProductResource extends SimpleProductResource
 {
     /**
      * @return array<string, mixed>
@@ -26,33 +31,14 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $imageService = new StorageImageService;
-        $cheapest = $this->cheapestVariant();
 
         return [
-            'id' => $this->id,
-            'slug' => $this->slug,
+            // The page lists every variant, so the card's quick-add shortcut is not needed.
+            ...Arr::except(parent::toArray($request), ['quick_add_variant']),
 
-            'name' => $this->name,
             'description' => $this->description,
-            'short_description' => $this->short_description,
-            'main_image' => $imageService->getImage($this->main_image),
-            'main_image_srcset' => $imageService->getSrcset($this->main_image, 'product'),
-
-            // "From" price; the page prices the selected variant from `variants`.
-            'price' => $cheapest?->price,
-            'compare_at_price' => $cheapest?->compare_at_price,
-            'discount_percentage' => $cheapest?->discountPercentage(),
-            'has_price_range' => $this->hasPriceRange(),
-            'is_in_stock' => $this->isInStock(),
-            'rating_avg' => $this->rating_avg,
-            'rating_count' => $this->rating_count ?? 0,
             'default_variant_id' => $this->purchasableVariant()?->id,
-
-            // Volume & EU Unit Pricing (Directive 98/6/EC)
-            'volume' => $this->volume ? (float) $this->volume : null,
-            'unit' => $this->unit,
             'unit_price_base_amount' => $this->unit_price_base_amount,
-            'formatted_unit_price' => $this->formattedUnitPrice($cheapest),
 
             // Cosmetic Classification & Demographics
             'classification' => $this->classification,
@@ -73,7 +59,7 @@ class ProductResource extends JsonResource
             'warnings' => $this->warnings,
             'custom_characteristics' => $this->custom_characteristics,
 
-            // Brand & Series
+            // Brand & Series: the page also shows the brand's logo.
             'brand' => $this->whenLoaded('brand', fn (Brand $brand): array => [
                 'id' => $brand->id,
                 'name' => $brand->name,
@@ -84,7 +70,6 @@ class ProductResource extends JsonResource
 
             // Relationships
             'images' => ProductImageResource::collection($this->whenLoaded('images')),
-            'category' => SimpleCategoryResource::make($this->whenLoaded('category')),
             'promotions' => PromotionResource::collection($this->whenLoaded('promotions')),
             'variants' => $this->whenLoaded('activeVariants', fn () => $this->activeVariants
                 ->map(fn (ProductVariant $variant): ProductVariantResource => ProductVariantResource::make($variant)->forProduct($this->resource))

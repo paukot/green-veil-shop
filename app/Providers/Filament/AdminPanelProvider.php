@@ -7,6 +7,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Models\AdminUser;
+use App\Services\StorageImageService;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -19,6 +20,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -28,6 +30,17 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Every stored image (products, categories, slides, avatars...) lives on the public disk, and
+     * one that is missing shows the shop's placeholder instead of a broken image.
+     */
+    public function boot(): void
+    {
+        ImageColumn::configureUsing(fn (ImageColumn $column): ImageColumn => $column
+            ->disk('public')
+            ->defaultImageUrl(asset(StorageImageService::PLACEHOLDER_PATH)));
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel

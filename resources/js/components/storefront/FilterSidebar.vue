@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { reactive, ref, useId, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import {
     CheckboxField,
@@ -10,13 +10,7 @@ import {
 import FilterSection from '@/components/storefront/filters/FilterSection.vue';
 import FilterAccordion from '@/components/storefront/filters/FilterAccordion.vue';
 import Button from '@/components/ui/Button.vue';
-import Chip from '@/components/ui/Chip.vue';
-import {
-    CATALOG_RELOAD_PROPS,
-    countActiveFilters,
-    FACETS,
-    parseList,
-} from '@/lib/catalogFacets';
+import { CATALOG_RELOAD_PROPS, FACETS, parseList } from '@/lib/catalogFacets';
 import type { MultiFacetParam } from '@/lib/catalogFacets';
 import { currencySymbol } from '@/lib/money';
 import { usePageLoading } from '@/composables/usePageLoading';
@@ -37,20 +31,18 @@ const props = withDefaults(
         facets?: FilterFacets;
         baseUrl?: string;
         showCategories?: boolean;
-        /**
-         * Unique per rendered instance (e.g. `desktop` / `mobile`) so ids and radio
-         * group names don't collide when the sidebar is mounted twice.
-         */
-        idPrefix?: string;
     }>(),
     {
         categories: () => [],
         facets: undefined,
         baseUrl: () => productsIndex.url(),
         showCategories: true,
-        idPrefix: 'filters',
     },
 );
+
+// Unique per mounted instance (desktop sidebar and mobile drawer), so ids and radio group
+// names never collide.
+const idPrefix = useId();
 
 const emit = defineEmits<{
     (e: 'close'): void;
@@ -176,59 +168,10 @@ function clearAllFilters() {
 
     visit({});
 }
-
-/** Counted from the local state, so it reflects choices not yet applied. */
-const totalActiveFilters = computed(() =>
-    countActiveFilters({
-        q: searchQuery.value,
-        category: selectedCategory.value,
-        min_price: minPrice.value,
-        max_price: maxPrice.value,
-        in_stock: inStock.value,
-        min_rating: highlyRated.value ? 4 : null,
-        sort: selectedSort.value,
-        ...Object.fromEntries(
-            FACETS.map((facet) => [
-                facet.param,
-                selected[facet.param].join(','),
-            ]),
-        ),
-    }),
-);
 </script>
 
 <template>
     <div class="flex flex-col" role="group" aria-label="Filters and sorting">
-        <div
-            v-if="totalActiveFilters > 0 || searchQuery"
-            class="flex flex-col gap-3 border-b border-border pb-4"
-        >
-            <div class="flex items-center justify-between gap-4">
-                <p class="text-sm font-medium text-ink">
-                    {{ totalActiveFilters }} active
-                    {{ totalActiveFilters === 1 ? 'filter' : 'filters' }}
-                </p>
-                <button
-                    type="button"
-                    aria-label="Clear all filters"
-                    class="text-sm font-medium text-rose-800 underline-offset-4 hover:underline"
-                    @click="clearAllFilters"
-                >
-                    Clear all
-                </button>
-            </div>
-            <div v-if="searchQuery">
-                <Chip
-                    removable
-                    static
-                    remove-label="Remove search"
-                    @remove="applyFilters({ q: '' })"
-                >
-                    Search: “{{ searchQuery }}”
-                </Chip>
-            </div>
-        </div>
-
         <FilterAccordion v-model:is-open="openSections.sort" title="Sort by">
             <SelectInput
                 v-model="selectedSort"

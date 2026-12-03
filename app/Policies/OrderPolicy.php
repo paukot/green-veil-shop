@@ -8,10 +8,11 @@ use App\Models\AdminUser;
 use App\Models\Order;
 use App\Models\User;
 use App\Policies\Concerns\ChecksAdminPermissions;
+use App\Services\GuestOrderSession;
 
 /**
- * Orders are seen from two sides: a customer may view only their own, while admins act on any
- * order their role covers.
+ * Orders are seen from three sides: a customer may view only their own, a guest only the ones
+ * their browser session placed, and admins act on any order their role covers.
  */
 class OrderPolicy
 {
@@ -26,15 +27,20 @@ class OrderPolicy
     }
 
     /**
-     * Determine whether the user can view the specific order.
+     * Determine whether the visitor can view the specific order. Without email verification an
+     * email address proves nothing, so a guest order is shown only to the session that placed it.
      */
-    public function view(User|AdminUser $user, Order $order): bool
+    public function view(User|AdminUser|null $user, Order $order): bool
     {
-        if ($user instanceof User) {
-            return (int) $order->user_id === $user->id;
+        if ($user instanceof AdminUser) {
+            return $this->allowsAdmin($user, 'view_order', 'orders');
         }
 
-        return $this->allowsAdmin($user, 'view_order', 'orders');
+        if ($order->user_id !== null) {
+            return $user instanceof User && (int) $order->user_id === $user->id;
+        }
+
+        return app(GuestOrderSession::class)->placed($order);
     }
 
     /**

@@ -27,8 +27,7 @@ class ItemsRelationManager extends RelationManager
             ->columns([
                 ImageColumn::make('product_image')
                     ->label('Image')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('product_name')
                     ->label('Product')
                     ->description(fn (OrderItem $record): ?string => $record->variant_name)

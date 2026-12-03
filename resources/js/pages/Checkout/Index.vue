@@ -26,7 +26,7 @@ import { store as checkoutStore } from '@/actions/App/Http/Controllers/CheckoutC
 import { index as cartIndex } from '@/routes/cart';
 import { login } from '@/routes';
 import { useCart } from '@/composables/useCart';
-import { usePromotionCode } from '@/composables/usePromotionCode';
+import { useBagPromotions } from '@/composables/usePromotionCode';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
@@ -143,19 +143,12 @@ onMounted(() => {
     );
 });
 
-const {
-    appliedPromotion: activePromo,
-    availablePromotions,
-    isApplying: isApplyingPromo,
-    error: promoError,
-    success: promoSuccess,
-    applyCode,
-    applyOffer,
-    remove: removePromotion,
-} = usePromotionCode({
-    applied: () => props.appliedPromotion,
-    available: () => props.availablePromotions,
-});
+const { appliedPromotion: activePromo, availablePromotions } = useBagPromotions(
+    {
+        applied: () => props.appliedPromotion,
+        available: () => props.availablePromotions,
+    },
+);
 
 const discount = computed<Money>(
     () => activePromo.value?.discount ?? props.summary.discount,
@@ -236,9 +229,6 @@ const summaryProps = computed(() => ({
     tax: tax.value,
     taxRateBps: taxRateBps.value,
     processing: form.processing,
-    isApplyingPromo: isApplyingPromo.value,
-    promoError: promoError.value,
-    promoSuccess: promoSuccess.value,
 }));
 
 // A `location` visit after submitting is the hand-off to the payment provider, so the bag
@@ -309,9 +299,6 @@ function submit() {
                         bare
                         :show-submit="false"
                         v-bind="summaryProps"
-                        @apply-promo="applyCode"
-                        @apply-offer="applyOffer"
-                        @remove-promo="removePromotion"
                     />
                 </CheckoutMobileSummary>
 
@@ -503,9 +490,6 @@ function submit() {
                     test-id-suffix="-desktop"
                     form-id="checkout-form"
                     v-bind="summaryProps"
-                    @apply-promo="applyCode"
-                    @apply-offer="applyOffer"
-                    @remove-promo="removePromotion"
                 />
             </div>
         </div>

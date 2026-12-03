@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\SliderItems\Tables;
 
 use App\Models\SliderItem;
-use App\Services\StorageImageService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -28,8 +27,7 @@ class SliderItemsTable
                 ImageColumn::make('image')
                     ->label('Image')
                     ->imageHeight(60)
-                    ->width(120)
-                    ->getStateUsing(fn (SliderItem $record): ?string => app(StorageImageService::class)->getImage($record->image)),
+                    ->width(120),
                 TextColumn::make('title')
                     ->label('Title')
                     ->searchable()

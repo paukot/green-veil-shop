@@ -5,6 +5,7 @@ import { TextInput } from '@/components/form';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
+import { usePromotionCode } from '@/composables/usePromotionCode';
 import { formatDiscount } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type {
@@ -22,24 +23,15 @@ const props = withDefaults(
         idPrefix?: string;
         appliedPromotion?: AppliedPromotionData | null;
         availablePromotions?: AvailablePromotionData[];
-        isApplying?: boolean;
-        error?: string | null;
-        success?: string | null;
     }>(),
     {
         appliedPromotion: null,
         availablePromotions: () => [],
-        isApplying: false,
-        error: null,
-        success: null,
     },
 );
 
-const emit = defineEmits<{
-    (e: 'apply-code', code: string): void;
-    (e: 'apply-offer', promoId: number): void;
-    (e: 'remove'): void;
-}>();
+const { isApplying, error, success, applyCode, applyOffer, remove } =
+    usePromotionCode();
 
 const code = ref('');
 const generatedId = useId();
@@ -51,7 +43,7 @@ const offersHeadingId = useId();
 function submit() {
     const trimmed = code.value.trim();
     if (!trimmed) return;
-    emit('apply-code', trimmed);
+    applyCode(trimmed);
     code.value = '';
 }
 </script>
@@ -89,7 +81,7 @@ function submit() {
                 size="sm"
                 :disabled="isApplying"
                 class="-mt-1 -mr-1"
-                @click="emit('remove')"
+                @click="remove"
             >
                 <XIcon class="size-4" aria-hidden="true" />
             </IconButton>
@@ -199,7 +191,7 @@ function submit() {
                         variant="outline"
                         :aria-label="`Apply offer ${offer.name}`"
                         :disabled="isApplying"
-                        @click="emit('apply-offer', offer.id)"
+                        @click="applyOffer(offer.id)"
                     >
                         {{ appliedPromotion ? 'Switch' : 'Apply' }}
                     </Button>

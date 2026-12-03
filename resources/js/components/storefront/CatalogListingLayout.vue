@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import FilterSidebar from '@/components/storefront/FilterSidebar.vue';
 import Pagination from '@/components/storefront/Pagination.vue';
 import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
 import ActiveFilterChips from '@/components/storefront/filters/ActiveFilterChips.vue';
-import { useCatalogFilters } from '@/composables/useCatalogFilters';
-import { CATALOG_RELOAD_PROPS } from '@/lib/catalogFacets';
+import { CATALOG_RELOAD_PROPS, countActiveFilters } from '@/lib/catalogFacets';
 import { Deferred } from '@inertiajs/vue3';
 import FilterSidebarSkeleton from '@/components/storefront/skeletons/FilterSidebarSkeleton.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
@@ -44,9 +44,8 @@ const props = withDefaults(
 );
 
 const { isLoading } = usePageLoading();
-const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
-    () => props.filters,
-);
+const mobileFilterOpen = ref(false);
+const activeFilterCount = computed(() => countActiveFilters(props.filters));
 </script>
 
 <template>
@@ -62,7 +61,6 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                         <FilterSidebarSkeleton />
                     </template>
                     <FilterSidebar
-                        id-prefix="desktop"
                         :categories="categories"
                         :filters="filters"
                         :facets="facets"
@@ -161,7 +159,6 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                     <FilterSidebarSkeleton />
                 </template>
                 <FilterSidebar
-                    id-prefix="mobile"
                     :categories="categories"
                     :filters="filters"
                     :facets="facets"

@@ -30,8 +30,7 @@ class UserCartRelationManager extends RelationManager
             ->columns([
                 ImageColumn::make('variant.product.main_image')
                     ->label('')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('variant.product.name')
                     ->label('Product')
                     ->description(fn (CartItem $record): ?string => $record->variant?->name)

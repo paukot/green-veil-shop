@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { usePage } from '@inertiajs/vue3';
+import { usePointerDownOutside } from '@/composables/usePointerDownOutside';
 
 /**
  * A set of disclosure panels where at most one is open, such as the header's department
@@ -49,15 +50,7 @@ export function useDisclosureGroup(container: Ref<HTMLElement | null>) {
         }
     }
 
-    function onPointerDown(event: PointerEvent): void {
-        if (
-            openKey.value !== null &&
-            container.value &&
-            !container.value.contains(event.target as Node)
-        ) {
-            close();
-        }
-    }
+    usePointerDownOutside(container, () => close());
 
     // The URL, not router events: partial reloads (lazy sections, prefetches) must not
     // close a menu the shopper is using.
@@ -69,12 +62,10 @@ export function useDisclosureGroup(container: Ref<HTMLElement | null>) {
 
     onMounted(() => {
         document.addEventListener('keydown', onKeydown);
-        document.addEventListener('pointerdown', onPointerDown);
     });
 
     onBeforeUnmount(() => {
         document.removeEventListener('keydown', onKeydown);
-        document.removeEventListener('pointerdown', onPointerDown);
     });
 
     return { openKey, isOpen, toggle, close };

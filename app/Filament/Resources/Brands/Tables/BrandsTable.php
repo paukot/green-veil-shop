@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Brands\Tables;
 
-use App\Models\Brand;
 use App\Models\Country;
-use App\Services\StorageImageService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -31,7 +29,7 @@ class BrandsTable
                     ->label('Logo')
                     ->square()
                     ->imageSize(40)
-                    ->getStateUsing(fn (Brand $record): ?string => $record->logo_path ? app(StorageImageService::class)->getImage($record->logo_path) : null),
+                    ->defaultImageUrl(null),
                 TextColumn::make('name')
                     ->label('Name')
                     ->searchable()

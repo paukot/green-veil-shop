@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Chip from '@/components/ui/Chip.vue';
+import Price from '@/components/ui/Price.vue';
 import SearchAutocompleteSkeleton from '@/components/storefront/skeletons/SearchAutocompleteSkeleton.vue';
+import { usePointerDownOutside } from '@/composables/usePointerDownOutside';
 import { useRecentSearches } from '@/composables/useRecentSearches';
 import { useSearchSuggestions } from '@/composables/useSearchSuggestions';
 import { fieldStateClasses, fieldSurfaceClasses } from '@/lib/fieldStyles';
@@ -117,25 +119,11 @@ onMounted(() => {
     if (props.autofocus) {
         inputRef.value?.focus();
     }
-
-    // pointerdown, not click: the header's "Search" click that mounts this component is
-    // still bubbling while onMounted runs, and a click listener would treat it as an
-    // outside click and close the dropdown the moment it opens.
-    document.addEventListener('pointerdown', handleOutsideClick);
 });
 
-onUnmounted(() => {
-    document.removeEventListener('pointerdown', handleOutsideClick);
+usePointerDownOutside(searchContainer, () => {
+    isOpen.value = false;
 });
-
-function handleOutsideClick(event: PointerEvent) {
-    if (
-        searchContainer.value &&
-        !searchContainer.value.contains(event.target as Node)
-    ) {
-        isOpen.value = false;
-    }
-}
 
 watch(query, () => {
     // Typing always reopens the suggestions, even if they were dismissed earlier.
@@ -419,27 +407,17 @@ function onEnter() {
                                     >
                                         {{ option.product.name }}
                                     </p>
-                                    <p
+                                    <div
                                         class="flex items-center gap-2 text-xs text-ink-subtle"
                                     >
-                                        <span class="font-semibold text-ink">
-                                            <template
-                                                v-if="option.product.price"
-                                            >
-                                                <span
-                                                    v-if="
-                                                        option.product
-                                                            .has_price_range
-                                                    "
-                                                    class="font-normal"
-                                                    >from</span
-                                                >
-                                                {{
-                                                    option.product.price
-                                                        .formatted
-                                                }}
-                                            </template>
-                                        </span>
+                                        <Price
+                                            v-if="option.product.price"
+                                            :amount="option.product.price"
+                                            :is-from="
+                                                option.product.has_price_range
+                                            "
+                                            size="sm"
+                                        />
                                         <span
                                             v-if="option.product.category"
                                             class="truncate"
@@ -452,7 +430,7 @@ function onEnter() {
                                         >
                                             Out of stock
                                         </span>
-                                    </p>
+                                    </div>
                                 </div>
                             </div>
                         </template>

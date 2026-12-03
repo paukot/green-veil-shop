@@ -91,8 +91,8 @@ describe('useFavourites', () => {
         const favourites = await freshFavourites();
         favourites.initFromServer([]);
 
-        favourites.add(5);
-        favourites.add(6);
+        favourites.toggle(5);
+        favourites.toggle(6);
         await vi.advanceTimersByTimeAsync(500);
         requests[0]!.resolve({ favourites: [5], count: 1 });
         await vi.advanceTimersByTimeAsync(0);

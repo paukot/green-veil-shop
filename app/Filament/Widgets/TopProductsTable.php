@@ -48,8 +48,7 @@ class TopProductsTable extends BaseWidget
             ->columns([
                 ImageColumn::make('main_image')
                     ->label('')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('name')
                     ->label('Product')
                     ->limit(20)

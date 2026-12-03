@@ -11,7 +11,7 @@ import CartPromotionCard from '@/components/storefront/cart/CartPromotionCard.vu
 import CartSummaryCard from '@/components/storefront/cart/CartSummaryCard.vue';
 import SavedForLaterList from '@/components/storefront/cart/SavedForLaterList.vue';
 import { useCart } from '@/composables/useCart';
-import { usePromotionCode } from '@/composables/usePromotionCode';
+import { useBagPromotions } from '@/composables/usePromotionCode';
 import { useSavedForLater } from '@/composables/useSavedForLater';
 import { money } from '@/lib/money';
 import type { CartPageProps, DeliveryOptionItem } from '@/types/storefront';
@@ -32,16 +32,7 @@ onMounted(() => {
     );
 });
 
-const {
-    appliedPromotion,
-    availablePromotions,
-    isApplying: isApplyingPromo,
-    error: promoError,
-    success: promoSuccess,
-    applyCode,
-    applyOffer,
-    remove: removePromotion,
-} = usePromotionCode({
+const { appliedPromotion, availablePromotions } = useBagPromotions({
     applied: () => props.appliedPromotion,
     available: () => props.availablePromotions,
 });
@@ -139,12 +130,6 @@ async function proceedToCheckout() {
                 <CartPromotionCard
                     :applied-promotion="appliedPromotion"
                     :available-promotions="availablePromotions"
-                    :is-applying="isApplyingPromo"
-                    :error="promoError"
-                    :success="promoSuccess"
-                    @apply-code="applyCode"
-                    @apply-offer="applyOffer"
-                    @remove="removePromotion"
                 />
 
                 <ul

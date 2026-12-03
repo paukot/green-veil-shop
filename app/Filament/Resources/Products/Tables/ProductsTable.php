@@ -6,7 +6,6 @@ namespace App\Filament\Resources\Products\Tables;
 
 use App\Filament\Resources\Products\Schemas\ProductForm;
 use App\Models\Product;
-use App\Services\StorageImageService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -34,8 +33,7 @@ class ProductsTable
                 ImageColumn::make('main_image')
                     ->label('Image')
                     ->square()
-                    ->imageSize(48)
-                    ->getStateUsing(fn (Product $record): ?string => app(StorageImageService::class)->getImage($record->main_image)),
+                    ->imageSize(48),
                 TextColumn::make('name')
                     ->label('Name')
                     ->searchable()

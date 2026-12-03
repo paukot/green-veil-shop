@@ -34,9 +34,6 @@ const props = withDefaults(
         tax?: Money | null;
         taxRateBps?: number | null;
         processing: boolean;
-        isApplyingPromo?: boolean;
-        promoError?: string | null;
-        promoSuccess?: string | null;
         /** The mobile summary sits above the form, so it has no submit button of its own. */
         showSubmit?: boolean;
         /** The checkout form the submit button belongs to; the summary sits outside it. */
@@ -51,21 +48,12 @@ const props = withDefaults(
         availablePromotions: () => [],
         selectedDelivery: null,
         selectedPayment: null,
-        isApplyingPromo: false,
-        promoError: null,
-        promoSuccess: null,
         tax: null,
         taxRateBps: null,
         showSubmit: true,
         bare: false,
     },
 );
-
-const emit = defineEmits<{
-    (e: 'apply-promo', code: string): void;
-    (e: 'apply-offer', promoId: number): void;
-    (e: 'remove-promo'): void;
-}>();
 </script>
 
 <template>
@@ -151,12 +139,6 @@ const emit = defineEmits<{
                 :id-prefix="idPrefix"
                 :applied-promotion="appliedPromotion"
                 :available-promotions="availablePromotions"
-                :is-applying="isApplyingPromo"
-                :error="promoError"
-                :success="promoSuccess"
-                @apply-code="emit('apply-promo', $event)"
-                @apply-offer="emit('apply-offer', $event)"
-                @remove="emit('remove-promo')"
             />
         </div>
 

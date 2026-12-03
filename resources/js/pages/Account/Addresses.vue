@@ -76,34 +76,33 @@ function selectPresetLabel(preset: string) {
 
 function openCreateForm() {
     editingAddressId.value = null;
-    form.reset();
-    form.clearErrors();
-    form.label = 'Home';
-    form.country = defaultCountry;
+    form.resetAndClearErrors();
+    // The first address saved becomes the default.
     form.is_default = props.addresses.length === 0;
     isFormOpen.value = true;
 }
 
 function openEditForm(address: SavedAddressItem) {
     editingAddressId.value = address.id;
-    form.clearErrors();
-    form.label = address.label;
-    form.recipient_name = address.recipient_name;
-    form.phone = address.phone ?? '';
-    form.line1 = address.line1;
-    form.line2 = address.line2 ?? '';
-    form.city = address.city;
-    form.postal_code = address.postal_code;
-    form.country = address.country;
-    form.is_default = address.is_default;
+    form.resetAndClearErrors();
+    Object.assign(form, {
+        label: address.label,
+        recipient_name: address.recipient_name,
+        phone: address.phone ?? '',
+        line1: address.line1,
+        line2: address.line2 ?? '',
+        city: address.city,
+        postal_code: address.postal_code,
+        country: address.country,
+        is_default: address.is_default,
+    } satisfies AddressFormData);
     isFormOpen.value = true;
 }
 
 function closeForm() {
     isFormOpen.value = false;
     editingAddressId.value = null;
-    form.reset();
-    form.clearErrors();
+    form.resetAndClearErrors();
 }
 
 function submitForm() {

@@ -1,4 +1,4 @@
-import { computed, readonly, ref } from 'vue';
+import { readonly, ref } from 'vue';
 import { sync as favouriteSync } from '@/actions/App/Http/Controllers/FavouriteController';
 import { postJson } from '@/lib/api';
 import { createDebouncedSync } from '@/lib/debouncedSync';
@@ -17,7 +17,6 @@ const DEBOUNCE_DELAY_MS = 500;
 // server-rendered markup and the browser's first render agree.
 const productIds = ref<number[]>([]);
 let isHydratedFromStorage = false;
-const syncError = ref<string | null>(null);
 const isInitialized = ref(false);
 
 function loadFromStorage(): number[] {
@@ -50,24 +49,15 @@ function hydrateFromStorage(): void {
  */
 const favouritesSyncer = createDebouncedSync<FavouriteSyncResponse>({
     delayMs: DEBOUNCE_DELAY_MS,
-    send: () => {
-        syncError.value = null;
-
-        return postJson<FavouriteSyncResponse>(favouriteSync.url(), {
+    send: () =>
+        postJson<FavouriteSyncResponse>(favouriteSync.url(), {
             product_ids: productIds.value,
-        });
-    },
+        }),
     apply: (data) => {
         productIds.value = data.favourites;
         saveToStorage(data.favourites);
     },
-    onError: (err) => {
-        syncError.value =
-            err instanceof Error ? err.message : 'Favourites sync failed';
-    },
 });
-
-const isSyncing = favouritesSyncer.isSyncing;
 
 /** Persist a shopper's change locally and queue it for the server. */
 function commitLocalChange() {
@@ -76,12 +66,11 @@ function commitLocalChange() {
 }
 
 export function useFavourites() {
-    const count = computed(() => productIds.value.length);
-    const isEmpty = computed(() => productIds.value.length === 0);
-
     /** Count for badges: the server's until this browser's favourites have loaded. */
     function badgeCount(serverCount: number | null | undefined): number {
-        return isInitialized.value ? count.value : (serverCount ?? 0);
+        return isInitialized.value
+            ? productIds.value.length
+            : (serverCount ?? 0);
     }
 
     function isFavourited(productId: number): boolean {
@@ -106,30 +95,6 @@ export function useFavourites() {
 
         commitLocalChange();
         return added;
-    }
-
-    function add(productId: number) {
-        if (productIds.value.includes(productId)) return;
-        productIds.value.push(productId);
-        commitLocalChange();
-    }
-
-    function remove(productId: number) {
-        const idx = productIds.value.indexOf(productId);
-        if (idx === -1) return;
-        productIds.value.splice(idx, 1);
-        commitLocalChange();
-    }
-
-    function clear() {
-        productIds.value = [];
-        commitLocalChange();
-    }
-
-    async function flushSync(): Promise<number[] | null> {
-        const response = await favouritesSyncer.flush();
-
-        return response?.favourites ?? null;
     }
 
     /**
@@ -158,19 +123,11 @@ export function useFavourites() {
     }
 
     return {
-        productIds,
-        count,
-        isEmpty,
+        productIds: readonly(productIds),
         isInitialized: readonly(isInitialized),
         badgeCount,
-        isSyncing,
-        syncError,
         isFavourited,
         toggle,
-        add,
-        remove,
-        clear,
-        flushSync,
         initFromServer,
     };
 }

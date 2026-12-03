@@ -44,8 +44,7 @@ class InventoryAlertsTable extends BaseWidget
             ->columns([
                 ImageColumn::make('product.main_image')
                     ->label('')
-                    ->square()
-                    ->defaultImageUrl(asset('images/placeholder.png')),
+                    ->square(),
                 TextColumn::make('product.name')
                     ->label('Product')
                     ->description(fn (ProductVariant $record): string => $record->name)

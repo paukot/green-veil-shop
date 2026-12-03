@@ -20,8 +20,8 @@ function emptySuggestions(): SearchSuggestions {
 
 /**
  * Product and category suggestions for what the shopper is typing: debounced, with the
- * previous request cancelled when a new one starts. Only the latest request's answer is
- * shown, so a slow early response can never replace the results for a longer query.
+ * previous request cancelled when a new one starts, so a slow early response can never
+ * replace the results for a longer query.
  */
 export function useSearchSuggestions(query: Ref<string>) {
     const suggestions = ref<SearchSuggestions>(emptySuggestions());
@@ -29,33 +29,24 @@ export function useSearchSuggestions(query: Ref<string>) {
     const request = useHttp<{ q: string }, SearchSuggestions>({ q: '' });
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    let latestRequest = 0;
 
     async function fetchSuggestions(term: string): Promise<void> {
-        const requestNumber = ++latestRequest;
-
         request.cancel();
         request.q = term;
 
         try {
-            const response = await request.get(productSearch.url());
-
-            if (requestNumber === latestRequest) {
-                suggestions.value = response ?? emptySuggestions();
-            }
+            suggestions.value =
+                (await request.get(productSearch.url())) ?? emptySuggestions();
         } catch (error) {
+            // A cancelled request was replaced by a newer one, which owns the loading state.
             if (error instanceof HttpCancelledError) {
                 return;
             }
 
-            if (requestNumber === latestRequest) {
-                suggestions.value = emptySuggestions();
-            }
-        } finally {
-            if (requestNumber === latestRequest) {
-                isLoading.value = false;
-            }
+            suggestions.value = emptySuggestions();
         }
+
+        isLoading.value = false;
     }
 
     watch(query, (value) => {
@@ -66,7 +57,6 @@ export function useSearchSuggestions(query: Ref<string>) {
         const term = value.trim();
 
         if (term.length < MIN_LENGTH) {
-            latestRequest++;
             request.cancel();
             suggestions.value = emptySuggestions();
             isLoading.value = false;
