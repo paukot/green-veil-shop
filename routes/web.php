@@ -6,7 +6,6 @@ use App\Http\Controllers\AccountAddressController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
-use App\Http\Controllers\CartItemController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CheckoutResultController;
@@ -35,9 +34,6 @@ Route::post('/cart/promotion', [CartController::class, 'applyPromotion'])->name(
 Route::middleware('throttle:cart')->group(function () {
     Route::post('/cart/sync', [CartController::class, 'sync'])->name('cart.sync');
     Route::delete('/cart/promotion', [CartController::class, 'removePromotion'])->name('cart.promotion.remove');
-    Route::post('/cart/items', [CartItemController::class, 'store'])->name('cart.items.store');
-    Route::patch('/cart/items/{variant}', [CartItemController::class, 'update'])->name('cart.items.update')->whereNumber('variant');
-    Route::delete('/cart/items/{variant}', [CartItemController::class, 'destroy'])->name('cart.items.destroy')->whereNumber('variant');
 });
 
 // Checkout routes
@@ -56,7 +52,6 @@ Route::get('/favourites', [FavouriteController::class, 'index'])->name('favourit
 Route::permanentRedirect('/account/saved-rituals', '/favourites');
 Route::middleware('throttle:favourites')->group(function () {
     Route::post('/favourites/sync', [FavouriteController::class, 'sync'])->name('favourites.sync');
-    Route::post('/favourites/{product}', [FavouriteController::class, 'toggle'])->name('favourites.toggle');
 });
 
 // Customer Authentication routes

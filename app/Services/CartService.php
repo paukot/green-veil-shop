@@ -234,66 +234,6 @@ class CartService
         return $this->overview($request, $warnings);
     }
 
-    /**
-     * Add units of a variant, refusing more than the stock allows.
-     *
-     * @throws ValidationException
-     */
-    public function addItem(Request $request, int $variantId, int $quantity = 1): void
-    {
-        $variant = $this->findPurchasableVariant($variantId);
-        $storage = $this->storage($request);
-        $inBag = $storage->quantities()[$variantId] ?? 0;
-        $available = $variant->availableQuantity();
-
-        if ($available === 0) {
-            throw ValidationException::withMessages(['variant_id' => ['This product is currently out of stock.']]);
-        }
-
-        if ($available !== null && $inBag + $quantity > $available) {
-            $remaining = $available - $inBag;
-
-            throw ValidationException::withMessages(['quantity' => [$remaining > 0
-                ? "Only {$remaining} more units available in stock."
-                : "You already have all {$available} available units in your bag."]]);
-        }
-
-        $storage->set($variantId, $inBag + $quantity);
-    }
-
-    /**
-     * Set a line's quantity, refusing more than the stock allows.
-     *
-     * @throws ValidationException
-     */
-    public function updateItem(Request $request, int $variantId, int $quantity): void
-    {
-        $storage = $this->storage($request);
-
-        abort_unless(array_key_exists($variantId, $storage->quantities()), 404, 'Cart item not found.');
-
-        $variant = $this->purchasableVariants([$variantId])->first();
-
-        if (! $variant) {
-            $storage->remove($variantId);
-
-            throw ValidationException::withMessages(['cart' => ['This product is no longer available and was removed from your bag.']]);
-        }
-
-        $available = $variant->availableQuantity();
-
-        if ($available !== null && $quantity > $available) {
-            throw ValidationException::withMessages(['quantity' => ["Only {$available} units available in stock."]]);
-        }
-
-        $storage->set($variantId, $quantity);
-    }
-
-    public function removeItem(Request $request, int $variantId): void
-    {
-        $this->storage($request)->remove($variantId);
-    }
-
     /** Empty the bag and forget its promotion, e.g. once an order is placed. */
     public function clear(Request $request): void
     {
@@ -480,14 +420,5 @@ class CartService
                 'amount_needed' => $promotion->minimum_order?->subtract($subtotal)->clampToZero() ?? Money::zero(),
             ])
             ->all());
-    }
-
-    /**
-     * @throws ValidationException
-     */
-    private function findPurchasableVariant(int $variantId): ProductVariant
-    {
-        return $this->purchasableVariants([$variantId])->first()
-            ?? throw ValidationException::withMessages(['variant_id' => ['The selected product is unavailable or inactive.']]);
     }
 }

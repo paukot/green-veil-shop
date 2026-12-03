@@ -34,14 +34,6 @@ class DatabaseCartStorage implements CartStorage
         );
     }
 
-    public function remove(int $variantId): void
-    {
-        CartItem::query()
-            ->where('user_id', $this->user->id)
-            ->where('product_variant_id', $variantId)
-            ->delete();
-    }
-
     public function replace(array $quantities): void
     {
         CartItem::query()

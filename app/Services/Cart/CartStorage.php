@@ -16,8 +16,6 @@ interface CartStorage
 
     public function set(int $variantId, int $quantity): void;
 
-    public function remove(int $variantId): void;
-
     /**
      * Replace the whole bag.
      *

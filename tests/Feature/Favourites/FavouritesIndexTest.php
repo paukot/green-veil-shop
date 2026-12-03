@@ -7,7 +7,7 @@ use App\Models\Product;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-describe('Favourites Toggle & Listing', function () {
+describe('Favourites listing', function () {
     describe('index', function () {
         it('renders empty favourites page when guest has no favourites', function () {
             $response = $this->get(route('favourites.index'));
@@ -56,59 +56,6 @@ describe('Favourites Toggle & Listing', function () {
             $this->get('/account/saved-rituals')
                 ->assertStatus(301)
                 ->assertRedirect(route('favourites.index'));
-        });
-    });
-
-    describe('toggle', function () {
-        it('toggles favourite on and off in guest session', function () {
-            $product = Product::factory()->create(['is_active' => true]);
-
-            // Add to session favourites
-            $responseAdd = $this->post(route('favourites.toggle', $product));
-
-            $responseAdd->assertSessionHasNoErrors();
-            $responseAdd->assertRedirect();
-            $responseAdd->assertSessionHas('favourites', [$product->id]);
-
-            $currentFavourites = session('favourites');
-
-            // Remove from session favourites on second toggle
-            $responseRemove = $this->withSession(['favourites' => $currentFavourites])
-                ->post(route('favourites.toggle', $product));
-
-            $responseRemove->assertSessionHasNoErrors();
-            $responseRemove->assertSessionHas('favourites', []);
-        });
-
-        it('toggles favourite on and off in database for authenticated customer', function () {
-            $user = User::factory()->create();
-            $product = Product::factory()->create(['is_active' => true]);
-
-            // Add
-            $responseAdd = actingAsCustomer($user)->post(route('favourites.toggle', $product));
-
-            $responseAdd->assertSessionHasNoErrors();
-            $this->assertDatabaseHas('favourites', [
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-            ]);
-
-            // Remove
-            $responseRemove = actingAsCustomer($user)->post(route('favourites.toggle', $product));
-
-            $responseRemove->assertSessionHasNoErrors();
-            $this->assertDatabaseMissing('favourites', [
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-            ]);
-        });
-
-        it('cannot favourite an inactive product', function () {
-            $inactive = Product::factory()->create(['is_active' => false]);
-
-            $response = $this->post(route('favourites.toggle', $inactive));
-
-            $response->assertNotFound();
         });
     });
 });

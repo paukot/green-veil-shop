@@ -57,47 +57,6 @@ class FavouriteService
     }
 
     /**
-     * Toggle a product in favourites. Returns true if added, false if removed.
-     */
-    public function toggle(Request $request, Product $product): bool
-    {
-        if ($user = $request->user()) {
-            $existing = Favourite::query()
-                ->where('user_id', $user->id)
-                ->where('product_id', $product->id)
-                ->first();
-
-            if ($existing) {
-                $existing->delete();
-
-                return false;
-            }
-
-            Favourite::create([
-                'user_id' => $user->id,
-                'product_id' => $product->id,
-            ]);
-
-            return true;
-        }
-
-        // Guest session
-        $favourites = $this->getFavouriteProductIds($request);
-
-        if (in_array($product->id, $favourites, true)) {
-            $updated = array_values(array_diff($favourites, [$product->id]));
-            $request->session()->put('favourites', $updated);
-
-            return false;
-        }
-
-        $favourites[] = $product->id;
-        $request->session()->put('favourites', array_values(array_unique($favourites)));
-
-        return true;
-    }
-
-    /**
      * Merge guest session favourites into the user account upon login/registration.
      *
      * @param  Request|array<int, int>  $requestOrFavourites

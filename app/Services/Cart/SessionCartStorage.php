@@ -49,14 +49,6 @@ class SessionCartStorage implements CartStorage
         $this->replace($quantities);
     }
 
-    public function remove(int $variantId): void
-    {
-        $quantities = $this->quantities();
-        unset($quantities[$variantId]);
-
-        $this->replace($quantities);
-    }
-
     public function replace(array $quantities): void
     {
         $this->session->put(self::SESSION_KEY, $quantities);

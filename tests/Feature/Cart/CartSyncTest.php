@@ -121,3 +121,33 @@ test('sync drops variants that no longer exist instead of rejecting the whole ba
     $response->assertOk()->assertJsonCount(1, 'items');
     expect($response->json('warnings'))->toBe(['Item #999999 is no longer available and was removed from your bag.']);
 });
+
+test('sync rejects a quantity below one', function () {
+    $this->postJson(route('cart.sync'), [
+        'items' => [['variant_id' => defaultVariant(Product::factory()->create())->id, 'quantity' => 0]],
+    ])->assertUnprocessable()->assertJsonValidationErrors('items.0.quantity');
+});
+
+test('sync keeps sibling variants of one product as separate lines', function () {
+    $user = User::factory()->create();
+    [$first, $second] = Product::factory()->withVariants(2)->create()->variants->all();
+
+    actingAsCustomer($user)->postJson(route('cart.sync'), [
+        'items' => [
+            ['variant_id' => $first->id, 'quantity' => 1],
+            ['variant_id' => $second->id, 'quantity' => 2],
+        ],
+    ])->assertOk();
+
+    expect(CartItem::query()->where('user_id', $user->id)->pluck('quantity', 'product_variant_id')->all())
+        ->toBe([$first->id => 1, $second->id => 2]);
+});
+
+test('one customer syncing their bag leaves another customer bag untouched', function () {
+    $owner = User::factory()->create();
+    $line = CartItem::factory()->forUser($owner)->forProduct(Product::factory()->create(), 1)->create();
+
+    actingAsCustomer(User::factory()->create())->postJson(route('cart.sync'), ['items' => []])->assertOk();
+
+    expect($line->fresh()?->quantity)->toBe(1);
+});
