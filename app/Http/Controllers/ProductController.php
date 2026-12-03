@@ -46,16 +46,11 @@ class ProductController extends Controller
             ->paginate(self::DEFAULT_PAGINATION)
             ->withQueryString();
 
-        // Everything except the product page itself is lazy, so pagination (a partial reload
-        // of `products`) skips the facet and category queries entirely.
-        $facets = null;
-        $resolveFacets = function () use (&$facets): array {
-            return $facets ??= $this->catalogService->getFilterFacets();
-        };
-
         return Inertia::render('Catalog/Index', [
             'products' => SimpleProductResource::collection($products)->additional(['total' => $products->total()]),
-            'categories' => fn (): array => StorefrontCache::remember(
+            // The sidebar doesn't depend on the active filters: it loads after the grid has
+            // painted, and filter, sort and page changes (partial reloads) never recompute it.
+            'categories' => Inertia::defer(fn (): array => StorefrontCache::remember(
                 CacheKey::CatalogCategoriesList,
                 fn (): array => SimpleCategoryResource::collection(
                     Category::query()
@@ -64,9 +59,8 @@ class ProductController extends Controller
                         ->orderBy('sort_order')
                         ->get(['id', 'slug', 'name'])
                 )->resolve(),
-            ),
-            'facets' => $resolveFacets,
-            'priceRange' => fn (): array => $resolveFacets()['price_bounds'],
+            ), 'sidebar'),
+            'facets' => Inertia::defer(fn (): array => $this->catalogService->getFilterFacets(), 'sidebar'),
             'filters' => $request->toInertiaFilters(includeCategory: true),
         ]);
     }
@@ -110,8 +104,9 @@ class ProductController extends Controller
                     ->latest('id')
                     ->paginate(self::REVIEWS_PER_PAGE, pageName: 'reviews_page')
             )),
-            'reviewSummary' => fn (): array => $this->reviewSummary($product),
-            'reviewState' => fn (): array => $this->reviewEligibility->stateFor($request->user('web'), $product),
+            // Below the fold and per visitor: loaded after the page has painted.
+            'reviewSummary' => Inertia::defer(fn (): array => $this->reviewSummary($product), 'reviews'),
+            'reviewState' => Inertia::defer(fn (): array => $this->reviewEligibility->stateFor($request->user('web'), $product), 'reviews'),
         ]);
     }
 

@@ -43,19 +43,12 @@ class CategoryController extends Controller
             ->paginate(self::DEFAULT_PAGINATION)
             ->withQueryString();
 
-        // Everything except the product page itself is lazy, so pagination (a partial reload
-        // of `products`) skips the facet, breadcrumb and category work entirely.
-        $facets = null;
-        $resolveFacets = function () use (&$facets, $categoryIds): array {
-            return $facets ??= $this->catalogService->getFilterFacets($categoryIds->all());
-        };
-
         return Inertia::render('Catalog/Category', [
             'category' => fn (): array => CategoryResource::make($category)->resolve(),
             'products' => SimpleProductResource::collection($products)->additional(['total' => $products->total()]),
             'breadcrumbs' => fn (): array => $this->breadcrumbService->getCategoryBreadcrumbs($category),
-            'facets' => $resolveFacets,
-            'priceRange' => fn (): array => $resolveFacets()['price_bounds'],
+            // Loads after the grid has painted; filter, sort and page changes never recompute it.
+            'facets' => Inertia::defer(fn (): array => $this->catalogService->getFilterFacets($categoryIds->all()), 'sidebar'),
             'filters' => $request->toInertiaFilters(includeCategory: false),
         ]);
     }

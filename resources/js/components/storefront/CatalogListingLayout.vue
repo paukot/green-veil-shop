@@ -5,6 +5,9 @@ import ProductGrid from '@/components/storefront/ProductGrid.vue';
 import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSkeleton.vue';
 import ActiveFilterChips from '@/components/storefront/filters/ActiveFilterChips.vue';
 import { useCatalogFilters } from '@/composables/useCatalogFilters';
+import { CATALOG_RELOAD_PROPS } from '@/lib/catalogFacets';
+import { Deferred } from '@inertiajs/vue3';
+import FilterSidebarSkeleton from '@/components/storefront/skeletons/FilterSidebarSkeleton.vue';
 import { usePageLoading } from '@/composables/usePageLoading';
 import type {
     CatalogFilters,
@@ -25,10 +28,6 @@ const props = withDefaults(
         filters: CatalogFilters;
         categories?: CategoryFilterItem[];
         facets?: FilterFacets;
-        priceRange?: {
-            min: number;
-            max: number;
-        };
         baseUrl: string;
         showCategoriesInSidebar?: boolean;
         resetUrl?: string;
@@ -38,7 +37,6 @@ const props = withDefaults(
     {
         categories: () => [],
         facets: undefined,
-        priceRange: () => ({ min: 0, max: 100 }),
         showCategoriesInSidebar: true,
         resetUrl: undefined,
         emptyTitle: 'No matching products',
@@ -61,15 +59,19 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                 class="hidden w-64 shrink-0 pr-4 lg:block"
                 aria-label="Filters"
             >
-                <FilterSidebar
-                    id-prefix="desktop"
-                    :categories="categories"
-                    :filters="filters"
-                    :facets="facets"
-                    :price-range="priceRange"
-                    :base-url="baseUrl"
-                    :show-categories="showCategoriesInSidebar"
-                />
+                <Deferred data="facets">
+                    <template #fallback>
+                        <FilterSidebarSkeleton />
+                    </template>
+                    <FilterSidebar
+                        id-prefix="desktop"
+                        :categories="categories"
+                        :filters="filters"
+                        :facets="facets"
+                        :base-url="baseUrl"
+                        :show-categories="showCategoriesInSidebar"
+                    />
+                </Deferred>
             </aside>
 
             <div
@@ -131,7 +133,7 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                     <ProductGrid :products="products.data" />
                     <Pagination
                         :links="products.meta.links"
-                        :only="['products', 'filters']"
+                        :only="CATALOG_RELOAD_PROPS"
                         scroll-target="catalog-results"
                     />
                 </div>
@@ -159,16 +161,20 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
         @close="mobileFilterOpen = false"
     >
         <div class="p-6">
-            <FilterSidebar
-                id-prefix="mobile"
-                :categories="categories"
-                :filters="filters"
-                :facets="facets"
-                :price-range="priceRange"
-                :base-url="baseUrl"
-                :show-categories="showCategoriesInSidebar"
-                @close="mobileFilterOpen = false"
-            />
+            <Deferred data="facets">
+                <template #fallback>
+                    <FilterSidebarSkeleton />
+                </template>
+                <FilterSidebar
+                    id-prefix="mobile"
+                    :categories="categories"
+                    :filters="filters"
+                    :facets="facets"
+                    :base-url="baseUrl"
+                    :show-categories="showCategoriesInSidebar"
+                    @close="mobileFilterOpen = false"
+                />
+            </Deferred>
         </div>
     </Drawer>
 </template>

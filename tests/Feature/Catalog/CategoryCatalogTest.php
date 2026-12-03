@@ -85,7 +85,7 @@ describe('Category Catalog', function () {
         );
     });
 
-    it('passes category-scoped facets and price range to Category view', function () {
+    it('loads category-scoped facets after the first paint', function () {
         $category = Category::factory()->create(['slug' => 'serums', 'name' => 'Botanical Serums']);
         $otherCategory = Category::factory()->create(['slug' => 'creams', 'name' => 'Day Creams']);
 
@@ -108,13 +108,13 @@ describe('Category Catalog', function () {
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Catalog/Category')
-            ->has('facets')
-            ->has('facets.brands', 1)
-            ->where('facets.brands.0.slug', 'apothecary-lab')
-            ->where('facets.brands.0.products_count', 1)
-            ->where('priceRange.min', 28)
-            ->where('priceRange.max', 29)
             ->has('filters')
+            ->missing('facets')
+            ->loadDeferredProps('sidebar', fn (Assert $reload) => $reload
+                ->has('facets.brands', 1)
+                ->where('facets.brands.0.slug', 'apothecary-lab')
+                ->where('facets.brands.0.products_count', 1)
+            )
         );
     });
 

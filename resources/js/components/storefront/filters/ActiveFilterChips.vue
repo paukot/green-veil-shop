@@ -2,7 +2,7 @@
 import Chip from '@/components/ui/Chip.vue';
 import { computed } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { FACETS, parseList } from '@/lib/catalogFacets';
+import { CATALOG_RELOAD_PROPS, FACETS, parseList } from '@/lib/catalogFacets';
 import { formatMajorUnits } from '@/lib/money';
 import type { CatalogFilters, FilterFacets } from '@/types/storefront';
 
@@ -135,6 +135,7 @@ function removeChip(chip: FilterChip) {
     }
 
     router.get(props.baseUrl, currentParams, {
+        only: CATALOG_RELOAD_PROPS,
         preserveState: true,
         preserveScroll: true,
     });
@@ -145,6 +146,7 @@ function clearAllFilters() {
         props.resetUrl || props.baseUrl,
         {},
         {
+            only: CATALOG_RELOAD_PROPS,
             preserveState: false,
             preserveScroll: true,
         },

@@ -221,7 +221,6 @@ export type FilterFacets = {
     genders: FacetOption[];
     spf: FacetOption[];
     origins: FacetOption[];
-    price_bounds: { min: number; max: number };
 };
 
 export type CatalogFilters = {
@@ -275,22 +274,16 @@ export type CategoryPageProps = {
     products: PaginatedData<ProductCardData>;
     breadcrumbs: BreadcrumbItem[];
     filters: CatalogFilters;
+    /** Deferred: loads after the first paint. */
     facets?: FilterFacets;
-    priceRange?: {
-        min: number;
-        max: number;
-    };
 };
 
 export type CatalogIndexProps = {
     products: PaginatedData<ProductCardData>;
     filters: CatalogFilters;
-    categories: CategoryFilterItem[];
+    /** Deferred, with `facets`: loads after the first paint. */
+    categories?: CategoryFilterItem[];
     facets?: FilterFacets;
-    priceRange: {
-        min: number;
-        max: number;
-    };
 };
 
 export type ProductImageDetail = {
@@ -401,8 +394,9 @@ export type ProductDetailPageProps = {
     breadcrumbs: BreadcrumbItem[];
     /** An Inertia scroll prop: "Show more" appends the next page to `data`. */
     reviews: { data: ReviewItem[] };
-    reviewSummary: ReviewSummary;
-    reviewState: ReviewState;
+    /** Deferred, with `reviewState`: loads after the first paint. */
+    reviewSummary?: ReviewSummary;
+    reviewState?: ReviewState;
 };
 
 /** One bag line, keyed by the variant bought (App\\Http\\Resources\\CartLineResource). */

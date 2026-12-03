@@ -46,7 +46,6 @@ const pageTitle = computed(() => {
         :filters="filters"
         :categories="categories"
         :facets="facets"
-        :price-range="priceRange"
         :base-url="productsIndex.url()"
         empty-title="No matching products"
     />

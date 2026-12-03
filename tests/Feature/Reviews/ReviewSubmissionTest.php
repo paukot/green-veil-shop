@@ -121,10 +121,13 @@ describe('product page', function () {
                 ->has('reviews.data', 2)
                 ->where('reviews.data.0.id', $newer->id)
                 ->where('reviews.data.1.id', $older->id)
-                ->where('reviewSummary.count', 2)
-                ->where('reviewSummary.average', 4)
-                ->where('reviewSummary.histogram', [5 => 1, 4 => 0, 3 => 1, 2 => 0, 1 => 0])
                 ->where('product.rating_count', 2)
+                ->missing('reviewSummary')
+                ->loadDeferredProps('reviews', fn (Assert $reload) => $reload
+                    ->where('reviewSummary.count', 2)
+                    ->where('reviewSummary.average', 4)
+                    ->where('reviewSummary.histogram', [5 => 1, 4 => 0, 3 => 1, 2 => 0, 1 => 0])
+                )
             );
     });
 
@@ -141,7 +144,10 @@ describe('product page', function () {
 
         ($user ? $this->actingAs($user) : $this)
             ->get(route('products.show', $this->product->slug))
-            ->assertInertia(fn (Assert $page) => $page->where('reviewState.state', $state));
+            ->assertInertia(fn (Assert $page) => $page
+                ->missing('reviewState')
+                ->loadDeferredProps('reviews', fn (Assert $reload) => $reload->where('reviewState.state', $state))
+            );
     })->with([
         'guest' => [fn () => null, 'guest'],
         'never bought it' => [fn () => User::factory()->create(), 'not_purchased'],

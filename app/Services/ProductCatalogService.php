@@ -198,7 +198,6 @@ class ProductCatalogService
                 fn (array $origin): array => [...$origin, 'name' => Country::getNameByCode($origin['value']) ?? $origin['value']],
                 $this->columnFacet('manufactured_in', $normalizedCategoryIds),
             ),
-            'price_bounds' => $this->priceBounds($normalizedCategoryIds),
         ]);
     }
 
@@ -281,25 +280,6 @@ class ProductCatalogService
             ])
             ->values()
             ->all();
-    }
-
-    /**
-     * Cheapest and dearest "from" prices in whole euros, rounded outwards, for the price slider.
-     *
-     * @param  list<int>|null  $categoryIds
-     * @return array{min: int, max: int}
-     */
-    private function priceBounds(?array $categoryIds): array
-    {
-        $bounds = $this->activeProducts($categoryIds)
-            ->toBase()
-            ->selectRaw('min(min_price_cents) as min_cents, max(min_price_cents) as max_cents')
-            ->first();
-
-        return [
-            'min' => (int) floor((int) ($bounds->min_cents ?? 0) / 100),
-            'max' => (int) ceil((int) ($bounds->max_cents ?? 0) / 100),
-        ];
     }
 
     /**

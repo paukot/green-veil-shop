@@ -6,6 +6,7 @@ import ReviewForm from '@/components/storefront/reviews/ReviewForm.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
+import Skeleton from '@/components/ui/Skeleton.vue';
 import StarRating from '@/components/ui/StarRating.vue';
 import { formatDate } from '@/lib/utils';
 import { login } from '@/routes';
@@ -19,23 +20,24 @@ const props = defineProps<{
     productSlug: string;
     productName: string;
     reviews: { data: ReviewItem[] };
-    summary: ReviewSummary;
-    state: ReviewState;
+    /** Deferred, with `state`: the list stays server-rendered while these load. */
+    summary?: ReviewSummary;
+    state?: ReviewState;
 }>();
 
 const isWriting = ref(false);
 const formHeading = ref<HTMLElement | null>(null);
 
-const average = computed(() => props.summary.average ?? 0);
+const average = computed(() => props.summary?.average ?? 0);
 
 const histogram = computed(() =>
     [5, 4, 3, 2, 1].map((stars) => {
-        const count = props.summary.histogram[stars] ?? 0;
+        const count = props.summary?.histogram[stars] ?? 0;
 
         return {
             stars,
             count,
-            percent: props.summary.count
+            percent: props.summary?.count
                 ? Math.round((count / props.summary.count) * 100)
                 : 0,
         };
@@ -59,7 +61,10 @@ async function startWriting() {
 
         <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
             <!-- Summary and call to action -->
-            <div class="flex flex-col gap-6 lg:col-span-4">
+            <div
+                v-if="summary && state"
+                class="flex flex-col gap-6 lg:col-span-4"
+            >
                 <div v-if="summary.count > 0" class="flex flex-col gap-4">
                     <div class="flex items-end gap-3">
                         <p
@@ -168,11 +173,21 @@ async function startWriting() {
                     </p>
                 </div>
             </div>
+            <div
+                v-else
+                class="flex flex-col gap-4 lg:col-span-4"
+                role="status"
+                aria-label="Loading rating summary"
+            >
+                <Skeleton class="h-12 w-24" />
+                <Skeleton v-for="row in 5" :key="row" class="h-2 w-full" />
+                <Skeleton class="mt-2 h-24 w-full" rounded="2xl" />
+            </div>
 
             <!-- Form and list -->
             <div class="flex flex-col gap-8 lg:col-span-8">
                 <div
-                    v-if="isWriting && state.state === 'eligible'"
+                    v-if="isWriting && state?.state === 'eligible'"
                     class="rounded-2xl border border-border bg-surface-raised p-6"
                 >
                     <h3

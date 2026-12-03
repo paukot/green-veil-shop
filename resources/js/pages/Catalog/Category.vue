@@ -68,7 +68,6 @@ const jsonLd = computed(() =>
         :products="products"
         :filters="filters"
         :facets="facets"
-        :price-range="priceRange"
         :base-url="categoryShow.url(category.slug)"
         :show-categories-in-sidebar="false"
         :reset-url="categoryShow.url(category.slug)"

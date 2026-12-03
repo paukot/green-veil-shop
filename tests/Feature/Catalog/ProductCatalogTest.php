@@ -21,14 +21,18 @@ describe('Product Catalog Index', function () {
             ->component('Catalog/Index')
             ->has('products.data', 12)
             ->where('products.total', 15)
-            ->has('categories', 1)
-            ->where('categories.0.name', 'Botanical Serums')
-            ->has('priceRange')
             ->has('filters')
+            ->missing('categories')
+            ->missing('facets')
+            ->loadDeferredProps('sidebar', fn (Assert $reload) => $reload
+                ->has('categories', 1)
+                ->where('categories.0.name', 'Botanical Serums')
+                ->has('facets.brands')
+            )
         );
     });
 
-    it('does not display inactive products in the catalog or price range', function () {
+    it('does not display inactive products in the catalog', function () {
         Product::factory()->withDefaultVariant(['price_cents' => 4500])->create(['name' => 'Active Pure Cream', 'is_active' => true]);
 
         Product::factory()->inactive()->withDefaultVariant(['price_cents' => 99900])->create(['name' => 'Secret Inactive Oil']);
@@ -40,7 +44,6 @@ describe('Product Catalog Index', function () {
             ->component('Catalog/Index')
             ->has('products.data', 1)
             ->where('products.data.0.name', 'Active Pure Cream')
-            ->where('priceRange.max', 45)
         );
     });
 
@@ -205,6 +208,20 @@ describe('Product Live Search', function () {
                 'categories' => [],
                 'total_matches' => 0,
             ]);
+    });
+
+    it('reloads only the product list when a filter changes', function () {
+        Product::factory()->count(2)->create(['is_active' => true]);
+
+        $this->get(route('products.index', ['in_stock' => 1]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->reloadOnly(['products', 'filters'], fn (Assert $reload) => $reload
+                    ->has('products.data', 2)
+                    ->where('filters.in_stock', true)
+                    ->missing('facets')
+                    ->missing('categories')
+                )
+            );
     });
 
     it('lists products from their cheapest variant and offers quick add only when there is nothing to choose', function () {

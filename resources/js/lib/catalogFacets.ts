@@ -18,7 +18,7 @@ export type FacetDefinition = {
     /** The query string key, e.g. `?brands=a,b`. */
     param: MultiFacetParam;
     /** Where the options and counts live in the `facets` prop. */
-    facet: Exclude<keyof FilterFacets, 'price_bounds'>;
+    facet: keyof FilterFacets;
     /** Sidebar heading. */
     title: string;
     /** Short prefix for the active-filter chip, e.g. "Brand: Rituals". */
@@ -101,6 +101,12 @@ export const FACETS: readonly FacetDefinition[] = [
         searchPlaceholder: 'Search origin...',
     },
 ];
+
+/**
+ * The props a filter, sort or page change reloads. The sidebar's facets and categories don't
+ * depend on the active filters, so they are fetched once per page and kept.
+ */
+export const CATALOG_RELOAD_PROPS = ['products', 'filters'];
 
 /** "a, b,,c" → ["a", "b", "c"]. */
 export function parseList(value?: string | null): string[] {

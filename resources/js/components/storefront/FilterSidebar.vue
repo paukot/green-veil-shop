@@ -11,7 +11,12 @@ import FilterSection from '@/components/storefront/filters/FilterSection.vue';
 import FilterAccordion from '@/components/storefront/filters/FilterAccordion.vue';
 import Button from '@/components/ui/Button.vue';
 import Chip from '@/components/ui/Chip.vue';
-import { countActiveFilters, FACETS, parseList } from '@/lib/catalogFacets';
+import {
+    CATALOG_RELOAD_PROPS,
+    countActiveFilters,
+    FACETS,
+    parseList,
+} from '@/lib/catalogFacets';
 import type { MultiFacetParam } from '@/lib/catalogFacets';
 import { currencySymbol } from '@/lib/money';
 import { usePageLoading } from '@/composables/usePageLoading';
@@ -30,10 +35,6 @@ const props = withDefaults(
         categories?: CategoryFilterItem[];
         filters: CatalogFilters;
         facets?: FilterFacets;
-        priceRange?: {
-            min: number;
-            max: number;
-        };
         baseUrl?: string;
         showCategories?: boolean;
         /**
@@ -45,7 +46,6 @@ const props = withDefaults(
     {
         categories: () => [],
         facets: undefined,
-        priceRange: () => ({ min: 0, max: 100 }),
         baseUrl: () => productsIndex.url(),
         showCategories: true,
         idPrefix: 'filters',
@@ -119,6 +119,7 @@ function toggleFacetValue(param: MultiFacetParam, value: string) {
 
 function visit(params: Record<string, string | number | boolean>) {
     router.get(props.baseUrl, params, {
+        only: CATALOG_RELOAD_PROPS,
         preserveState: true,
         preserveScroll: true,
         replace: true,
