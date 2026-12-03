@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed } from 'vue';
+import { useTimedFlag } from '@/composables/useTimedFlag';
 import { Link } from '@inertiajs/vue3';
 import FavouriteButton from '@/components/storefront/FavouriteButton.vue';
 import type { ProductCardData } from '@/types/storefront';
@@ -18,7 +19,7 @@ const props = defineProps<{
 }>();
 
 const cart = useCart();
-const justAdded = ref(false);
+const { isOn: justAdded, trigger: flashJustAdded } = useTimedFlag(800);
 
 /** Only a single-variant product can go straight into the bag; the rest need a choice first. */
 const quickAddVariant = computed(() => props.product.quick_add_variant);
@@ -47,17 +48,8 @@ function addToBag() {
     const variant = quickAddVariant.value;
     if (!variant || !variant.is_in_stock) return;
     cart.addItem(toCartLine(props.product, variant), 1);
-    justAdded.value = true;
-    if (justAddedTimer) clearTimeout(justAddedTimer);
-    justAddedTimer = setTimeout(() => {
-        justAdded.value = false;
-    }, 800);
+    flashJustAdded();
 }
-
-let justAddedTimer: ReturnType<typeof setTimeout> | null = null;
-onUnmounted(() => {
-    if (justAddedTimer) clearTimeout(justAddedTimer);
-});
 
 function incrementInBag() {
     const variant = quickAddVariant.value;
@@ -69,11 +61,8 @@ function decrementFromBag() {
     const variant = quickAddVariant.value;
     if (!variant) return;
 
-    if (quantityInCart.value <= 1) {
-        cart.removeItem(variant.id);
-    } else {
-        cart.updateQuantity(variant.id, quantityInCart.value - 1);
-    }
+    // Dropping to zero removes the line.
+    cart.updateQuantity(variant.id, quantityInCart.value - 1);
 }
 </script>
 

@@ -1,12 +1,12 @@
 import { ref } from 'vue';
 import { useCart } from '@/composables/useCart';
-import type { LocalCartItem } from '@/composables/useCart';
+import type { CartItemData } from '@/types/storefront';
 import { readStoredList, writeStored } from '@/lib/storage';
 
 const STORAGE_KEY = 'green_veil_saved_items_v2';
 
 // Module-level, like the bag: empty until the bag page mounts and loads it (server-safe).
-const savedItems = ref<LocalCartItem[]>([]);
+const savedItems = ref<CartItemData[]>([]);
 let isHydrated = false;
 
 function hydrate(): void {
@@ -15,7 +15,7 @@ function hydrate(): void {
     }
 
     isHydrated = true;
-    savedItems.value = readStoredList<LocalCartItem>(STORAGE_KEY);
+    savedItems.value = readStoredList<CartItemData>(STORAGE_KEY);
 }
 
 function persist(): void {

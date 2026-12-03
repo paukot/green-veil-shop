@@ -1,4 +1,4 @@
-import { computed, readonly, ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
     applyPromotion as cartApplyPromotion,
     removePromotion as cartRemovePromotion,
@@ -17,11 +17,6 @@ import type {
     Money,
     ProductVariantItem,
 } from '@/types/storefront';
-
-/** A bag line as kept in local storage: the server's line shape plus when it was added. */
-export type LocalCartItem = CartItemData & {
-    added_at: number;
-};
 
 /** What a page passes to add a variant to the bag. */
 export type CartLineInput = Omit<CartItemData, 'quantity' | 'line_total'>;
@@ -43,23 +38,22 @@ const DEBOUNCE_DELAY_MS = 600;
 // Module-level reactive singleton. The bag starts empty, in the browser as on the server,
 // and are read from local storage only once the app has mounted (see hydrateFromStorage),
 // so the server-rendered markup and the browser's first render agree.
-const items = ref<LocalCartItem[]>([]);
+const items = ref<CartItemData[]>([]);
 let isHydratedFromStorage = false;
 const appliedPromotion = ref<AppliedPromotionData | null>(null);
 const availablePromotions = ref<AvailablePromotionData[]>([]);
 const isUpdatingPromotion = ref(false);
-const syncError = ref<string | null>(null);
 const syncWarnings = ref<string[]>([]);
 const isInitialized = ref(false);
 const isDrawerOpen = ref(false);
 /** Set once the shopper edits the bag in this browser; from then on the local bag is the truth. */
 const hasLocalChanges = ref(false);
 
-function loadFromStorage(): LocalCartItem[] {
-    return readStoredList<LocalCartItem>(STORAGE_KEY);
+function loadFromStorage(): CartItemData[] {
+    return readStoredList<CartItemData>(STORAGE_KEY);
 }
 
-function saveToStorage(cartItems: LocalCartItem[]) {
+function saveToStorage(cartItems: CartItemData[]) {
     writeStored(STORAGE_KEY, cartItems);
 }
 
@@ -86,16 +80,13 @@ function hydrateFromStorage(): void {
  */
 const cartSyncer = createDebouncedSync<CartSyncResponse>({
     delayMs: DEBOUNCE_DELAY_MS,
-    send: () => {
-        syncError.value = null;
-
-        return postJson<CartSyncResponse>(cartSync.url(), {
+    send: () =>
+        postJson<CartSyncResponse>(cartSync.url(), {
             items: items.value.map((i) => ({
                 variant_id: i.variant_id,
                 quantity: i.quantity,
             })),
-        });
-    },
+        }),
     apply: (data) => {
         if (data.warnings && data.warnings.length > 0) {
             syncWarnings.value = data.warnings;
@@ -110,10 +101,6 @@ const cartSyncer = createDebouncedSync<CartSyncResponse>({
 
         reconcileWithServerItems(data.items);
     },
-    onError: (err) => {
-        syncError.value =
-            err instanceof Error ? err.message : 'Cart sync failed';
-    },
 });
 
 const isSyncing = computed(
@@ -127,16 +114,13 @@ function commitLocalChange() {
     cartSyncer.markChanged();
 }
 
-/** Keep the shopper's order and `added_at`, take everything else (price, stock) from the server. */
+/** Keep the shopper's order of lines, take everything else (price, stock) from the server. */
 function reconcileWithServerItems(serverItems: CartItemData[]) {
     const serverMap = new Map(serverItems.map((si) => [si.variant_id, si]));
 
     const updated = items.value
         .filter((local) => serverMap.has(local.variant_id))
-        .map((local) => ({
-            ...serverMap.get(local.variant_id)!,
-            added_at: local.added_at,
-        }));
+        .map((local) => serverMap.get(local.variant_id)!);
 
     items.value = updated;
     saveToStorage(updated);
@@ -146,11 +130,7 @@ function maxQuantityFor(line: { available_quantity: number | null }): number {
     return line.available_quantity ?? MAX_UNTRACKED_QUANTITY;
 }
 
-function withQuantity(
-    line: CartLineInput,
-    quantity: number,
-    addedAt = Date.now(),
-): LocalCartItem {
+function withQuantity(line: CartLineInput, quantity: number): CartItemData {
     return {
         ...line,
         quantity,
@@ -158,7 +138,6 @@ function withQuantity(
             multiplyCents(line.price, quantity),
             line.price.currency,
         ),
-        added_at: addedAt,
     };
 }
 
@@ -266,7 +245,6 @@ export function useCart() {
             items.value[index] = withQuantity(
                 line,
                 Math.min(existing.quantity + quantity, maxQuantity),
-                existing.added_at,
             );
         } else {
             items.value.push(
@@ -297,7 +275,6 @@ export function useCart() {
         items.value[index] = withQuantity(
             item,
             Math.min(newQuantity, maxQuantityFor(item)),
-            item.added_at,
         );
 
         commitLocalChange();
@@ -345,7 +322,6 @@ export function useCart() {
         promotion_id?: number;
     }): Promise<{ success: boolean; message?: string; error?: string }> {
         isUpdatingPromotion.value = true;
-        syncError.value = null;
         try {
             const data = await postJson<{
                 applied_promotion?: AppliedPromotionData | null;
@@ -412,14 +388,8 @@ export function useCart() {
         }
 
         if (items.value.length === 0 && serverItems && serverItems.length > 0) {
-            const now = Date.now();
-            const mapped: LocalCartItem[] = serverItems.map((si) => ({
-                ...si,
-                added_at: now,
-            }));
-
-            items.value = mapped;
-            saveToStorage(mapped);
+            items.value = [...serverItems];
+            saveToStorage(items.value);
         } else if (items.value.length > 0 && !isInitialized.value) {
             cartSyncer.schedule();
         }
@@ -445,10 +415,8 @@ export function useCart() {
         availablePromotions,
         isEmpty,
         isInitialized,
-        hasLocalChanges: readonly(hasLocalChanges),
         badgeCount,
         isSyncing,
-        syncError,
         syncWarnings,
         isDrawerOpen,
         openDrawer,

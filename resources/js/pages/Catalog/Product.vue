@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useTimedFlag } from '@/composables/useTimedFlag';
 import { Link, usePage, WhenVisible } from '@inertiajs/vue3';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
@@ -61,7 +62,7 @@ const {
 
 const cart = useCart();
 const quantity = ref(1);
-const justAdded = ref(false);
+const { isOn: justAdded, trigger: flashJustAdded } = useTimedFlag(2000);
 const purchaseControls = ref<HTMLElement | null>(null);
 
 function addToBag() {
@@ -70,10 +71,7 @@ function addToBag() {
 
     cart.addItem(toCartLine(props.product, variant), quantity.value, true);
 
-    justAdded.value = true;
-    setTimeout(() => {
-        justAdded.value = false;
-    }, 2000);
+    flashJustAdded();
 }
 
 // Link previews always use the product's main photo, whichever shade is on screen.

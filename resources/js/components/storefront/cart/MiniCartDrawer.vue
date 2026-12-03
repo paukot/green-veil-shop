@@ -25,15 +25,6 @@ const page = usePage();
 const freeShippingThreshold = computed(
     () => page.props.cart?.free_shipping_threshold ?? null,
 );
-const freeShippingProgress = computed(() =>
-    cart.freeShippingProgress(freeShippingThreshold.value),
-);
-const qualifiesForFreeShipping = computed(() =>
-    cart.qualifiesForFreeShipping(freeShippingThreshold.value),
-);
-const amountUntilFreeShipping = computed(() =>
-    cart.amountUntilFreeShipping(freeShippingThreshold.value),
-);
 
 const isLoading = computed(
     () => !cart.isInitialized.value && cart.isEmpty.value,
@@ -64,11 +55,7 @@ function visit(url: string) {
             v-if="!cart.isEmpty.value && freeShippingThreshold"
             class="border-b border-border px-6 py-4"
         >
-            <FreeShippingProgress
-                :progress="freeShippingProgress"
-                :qualifies="qualifiesForFreeShipping"
-                :amount-remaining="amountUntilFreeShipping"
-            />
+            <FreeShippingProgress :threshold="freeShippingThreshold" />
         </div>
 
         <div v-if="isLoading" class="p-6">

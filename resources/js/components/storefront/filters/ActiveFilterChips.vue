@@ -10,7 +10,6 @@ const props = defineProps<{
     filters: CatalogFilters;
     facets?: FilterFacets;
     baseUrl: string;
-    resetUrl?: string;
 }>();
 
 export type FilterChip = {
@@ -143,7 +142,7 @@ function removeChip(chip: FilterChip) {
 
 function clearAllFilters() {
     router.get(
-        props.resetUrl || props.baseUrl,
+        props.baseUrl,
         {},
         {
             only: CATALOG_RELOAD_PROPS,

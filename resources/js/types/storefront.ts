@@ -8,10 +8,14 @@ export type Money = {
     formatted: string;
 };
 
-export type CategoryNavigationItem = {
+/** The identifying fields every linkable catalogue record (category, brand, product) carries. */
+export type SlugReference = {
     id: number;
     slug: string;
     name: string;
+};
+
+export type CategoryNavigationItem = SlugReference & {
     /** Only departments (top level) carry an image, for the mega menu feature tile. */
     image?: string | null;
     image_srcset?: string | null;
@@ -19,11 +23,10 @@ export type CategoryNavigationItem = {
 };
 
 /** The shared `cart` prop: enough for the header badge and the mini bag. */
-export type CartSummary = {
-    count: number;
-    subtotal: Money;
-    free_shipping_threshold: Money | null;
-};
+export type CartSummary = Pick<
+    CartSummaryData,
+    'count' | 'subtotal' | 'free_shipping_threshold'
+>;
 
 export type FlashMessages = {
     success?: string | null;
@@ -81,6 +84,7 @@ export type HeroSlide = {
     button_label?: string | null;
 };
 
+/** What every promotion the storefront shows has in common. */
 export type PromotionBanner = {
     id: number;
     name: string;
@@ -92,10 +96,7 @@ export type PromotionBanner = {
     minimum_order?: Money | null;
 };
 
-export type ProductCardData = {
-    id: number;
-    slug: string;
-    name: string;
+export type ProductCardData = SlugReference & {
     short_description?: string | null;
     /** The cheapest active variant's price; "from" when `has_price_range`. */
     price: Money | null;
@@ -104,20 +105,12 @@ export type ProductCardData = {
     has_price_range: boolean;
     main_image: string;
     main_image_srcset?: string | null;
-    category?: {
-        id: number;
-        slug: string;
-        name: string;
-    } | null;
+    category?: SlugReference | null;
     is_in_stock: boolean;
     /** Average of published reviews; null until the first one is published. */
     rating_avg: number | null;
     rating_count: number;
-    brand?: {
-        id: number;
-        name: string;
-        slug: string;
-    } | null;
+    brand?: SlugReference | null;
     volume?: number | null;
     unit?: string;
     formatted_unit_price?: string | null;
@@ -126,10 +119,7 @@ export type ProductCardData = {
     quick_add_variant: ProductVariantItem | null;
 };
 
-export type CategoryCardData = {
-    id: number;
-    slug: string;
-    name: string;
+export type CategoryCardData = SlugReference & {
     description?: string | null;
     image?: string | null;
     image_srcset?: string | null;
@@ -192,10 +182,7 @@ export type ProductVariantItem = {
     formatted_unit_price?: string | null;
 };
 
-export type CosmeticLookupItem = {
-    id: number;
-    name: string;
-    slug: string;
+export type CosmeticLookupItem = SlugReference & {
     inci_name?: string | null;
     description?: string | null;
 };
@@ -245,31 +232,20 @@ export type CatalogFilters = {
     sort?: string;
 };
 
-export type CategoryFilterItem = {
-    id: number;
-    slug: string;
-    name: string;
+export type CategoryFilterItem = SlugReference & {
     products_count: number;
 };
 
 export type CategoryPageProps = {
-    category: {
-        id: number;
-        slug: string;
-        name: string;
+    category: SlugReference & {
         description?: string | null;
         image?: string | null;
-        parent?: {
-            id: number;
-            slug: string;
-            name: string;
-        } | null;
-        children: Array<{
-            id: number;
-            slug: string;
-            name: string;
-            image?: string | null;
-        }>;
+        parent?: SlugReference | null;
+        children: Array<
+            SlugReference & {
+                image?: string | null;
+            }
+        >;
     };
     products: PaginatedData<ProductCardData>;
     breadcrumbs: BreadcrumbItem[];
@@ -294,10 +270,7 @@ export type ProductImageDetail = {
     is_primary: boolean;
 };
 
-export type ProductDetail = {
-    id: number;
-    slug: string;
-    name: string;
+export type ProductDetail = SlugReference & {
     short_description?: string | null;
     description?: string | null;
     /** "From" price; the page shows the selected variant's price. */
@@ -312,20 +285,15 @@ export type ProductDetail = {
     main_image?: string | null;
     main_image_srcset?: string | null;
     images: ProductImageDetail[];
-    category?: {
-        id: number;
-        slug: string;
-        name: string;
-    } | null;
+    category?: SlugReference | null;
     promotions: PromotionBanner[];
 
     // Brand & Series
-    brand?: {
-        id: number;
-        name: string;
-        slug: string;
-        logo_path?: string | null;
-    } | null;
+    brand?:
+        | (SlugReference & {
+              logo_path?: string | null;
+          })
+        | null;
     series?: string | null;
 
     // Volume & EU Unit Pricing
@@ -444,25 +412,11 @@ export type CartSummaryData = {
     total: Money;
 };
 
-export type AppliedPromotionData = {
-    id: number;
-    name: string;
-    description?: string | null;
-    code?: string | null;
-    discount_type: 'percentage' | 'fixed_amount';
-    discount_value: number;
-    minimum_order?: Money | null;
+export type AppliedPromotionData = PromotionBanner & {
     discount: Money;
 };
 
-export type AvailablePromotionData = {
-    id: number;
-    name: string;
-    description?: string | null;
-    code?: string | null;
-    discount_type: 'percentage' | 'fixed_amount';
-    discount_value: number;
-    minimum_order?: Money | null;
+export type AvailablePromotionData = PromotionBanner & {
     applies_to_all_products: boolean;
     is_eligible: boolean;
     is_applied: boolean;
@@ -516,6 +470,7 @@ export type CheckoutPageProps = {
     customer: CheckoutCustomer;
     savedAddresses?: SavedAddressItem[];
     canSaveAddress?: boolean;
+    maxAddresses: number;
     appliedPromotion?: AppliedPromotionData | null;
     availablePromotions?: AvailablePromotionData[];
     /** VAT per shipping country: rate in basis points and the VAT inside the goods. */
@@ -542,20 +497,8 @@ export type OrderDetailData = {
     customer_name: string;
     customer_email: string;
     customer_phone?: string | null;
-    shipping_address: {
-        line1: string;
-        line2?: string | null;
-        city: string;
-        postal_code: string;
-        country: string;
-    };
-    billing_address?: {
-        line1: string;
-        line2?: string | null;
-        city: string;
-        postal_code: string;
-        country: string;
-    } | null;
+    shipping_address: OrderAddressData;
+    billing_address?: OrderAddressData | null;
     placed_at?: string | null;
     paid_at?: string | null;
     notes?: string | null;
@@ -572,6 +515,14 @@ export type OrderDetailData = {
         description?: string | null;
         instructions?: string | null;
     } | null;
+};
+
+export type OrderAddressData = {
+    line1: string;
+    line2?: string | null;
+    city: string;
+    postal_code: string;
+    country: string;
 };
 
 export type OrderItemData = {

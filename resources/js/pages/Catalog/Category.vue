@@ -70,6 +70,5 @@ const jsonLd = computed(() =>
         :facets="facets"
         :base-url="categoryShow.url(category.slug)"
         :show-categories-in-sidebar="false"
-        :reset-url="categoryShow.url(category.slug)"
     />
 </template>

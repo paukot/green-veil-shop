@@ -8,6 +8,7 @@ defineProps<{
     addresses: SavedAddressItem[];
     /** The saved address in use, or null while the shopper types a new one. */
     selectedId: number | null;
+    maxAddresses: number;
 }>();
 
 const emit = defineEmits<{
@@ -25,7 +26,7 @@ const emit = defineEmits<{
         <p class="flex items-baseline justify-between gap-4 text-sm">
             <span class="font-medium text-ink">Saved addresses</span>
             <span class="text-xs text-ink-subtle">
-                {{ addresses.length }} of 3 saved
+                {{ addresses.length }} of {{ maxAddresses }} saved
             </span>
         </p>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -11,7 +11,8 @@ import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
-import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
+import OrderAddress from '@/components/storefront/order/OrderAddress.vue';
+import OrderLineItem from '@/components/storefront/order/OrderLineItem.vue';
 import { useCart } from '@/composables/useCart';
 import {
     CheckIcon,
@@ -176,41 +177,11 @@ const { stop } = usePoll(
                     class="flex flex-col divide-y divide-border"
                     aria-label="Ordered items"
                 >
-                    <li
+                    <OrderLineItem
                         v-for="item in order.items"
                         :key="item.id"
-                        class="flex items-center gap-4 py-4"
-                    >
-                        <div
-                            class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
-                        >
-                            <img
-                                v-if="item.product_image"
-                                :src="resolveStorageUrl(item.product_image)"
-                                :alt="item.product_name"
-                                class="size-full object-cover"
-                                @error="showPlaceholderOnError"
-                            />
-                        </div>
-                        <div class="flex min-w-0 flex-1 flex-col gap-1">
-                            <p class="truncate text-sm font-medium text-ink">
-                                {{ item.product_name }}
-                            </p>
-                            <p
-                                v-if="item.variant_name"
-                                class="truncate text-xs text-ink-subtle"
-                            >
-                                {{ item.variant_name }}
-                            </p>
-                            <p class="text-xs text-ink-subtle tabular-nums">
-                                {{ item.quantity }} ×
-                                {{ item.unit_price.formatted }}
-                            </p>
-                        </div>
-                        <p class="text-sm font-semibold text-ink tabular-nums">
-                            {{ item.line_total.formatted }}
-                        </p>
-                    </li>
+                        :item="item"
+                    />
                 </ul>
                 <PriceBreakdown
                     test-id-prefix="checkout-success"
@@ -235,22 +206,10 @@ const { stop } = usePoll(
                     >
                         Shipping to
                     </h3>
-                    <address
-                        class="flex flex-col gap-1 text-ink-muted not-italic"
-                    >
-                        <span class="font-medium text-ink">{{
-                            order.customer_name
-                        }}</span>
-                        <span>{{ order.shipping_address.line1 }}</span>
-                        <span v-if="order.shipping_address.line2">
-                            {{ order.shipping_address.line2 }}
-                        </span>
-                        <span>
-                            {{ order.shipping_address.city }},
-                            {{ order.shipping_address.postal_code }}
-                        </span>
-                        <span>{{ order.shipping_address.country }}</span>
-                    </address>
+                    <OrderAddress
+                        :name="order.customer_name"
+                        :address="order.shipping_address"
+                    />
                 </div>
                 <div class="flex flex-col gap-2">
                     <h3

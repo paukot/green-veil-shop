@@ -51,17 +51,9 @@ const freeShippingThreshold = computed(
     () => props.summary.free_shipping_threshold,
 );
 
-const freeShippingProgress = computed(() => {
-    return cart.freeShippingProgress(freeShippingThreshold.value);
-});
-
-const qualifiesForFreeShipping = computed(() => {
-    return cart.qualifiesForFreeShipping(freeShippingThreshold.value);
-});
-
-const amountUntilFreeShipping = computed(() => {
-    return cart.amountUntilFreeShipping(freeShippingThreshold.value);
-});
+const qualifiesForFreeShipping = computed(() =>
+    cart.qualifiesForFreeShipping(freeShippingThreshold.value),
+);
 
 /** Re-price delivery against the local bag, so the estimate follows quantity changes immediately. */
 const computedDeliveryOptions = computed<DeliveryOptionItem[]>(() => {
@@ -112,10 +104,7 @@ async function proceedToCheckout() {
                 <CartItemList
                     :items="cart.items.value"
                     :warnings="cart.syncWarnings.value"
-                    :free-shipping-progress="freeShippingProgress"
-                    :qualifies-for-free-shipping="qualifiesForFreeShipping"
-                    :amount-until-free-shipping="amountUntilFreeShipping"
-                    :has-free-shipping="freeShippingThreshold !== null"
+                    :free-shipping-threshold="freeShippingThreshold"
                     @dismiss-warnings="dismissWarnings"
                     @update-quantity="cart.updateQuantity"
                     @remove-item="cart.removeItem"

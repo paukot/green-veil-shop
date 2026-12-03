@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
-import type { LocalCartItem } from '@/composables/useCart';
+import type { CartItemData } from '@/types/storefront';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { ShoppingBagIcon, Trash2Icon } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
 defineProps<{
-    items: LocalCartItem[];
+    items: CartItemData[];
 }>();
 
 const emit = defineEmits<{

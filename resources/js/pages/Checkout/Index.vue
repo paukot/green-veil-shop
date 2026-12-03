@@ -58,6 +58,17 @@ const defaultSavedAddress = computed<SavedAddressItem | null>(() => {
     );
 });
 
+/** The form's address fields, filled from a saved address or blank. */
+function addressFrom(saved?: SavedAddressItem | null) {
+    return {
+        line1: saved?.line1 ?? '',
+        line2: saved?.line2 ?? '',
+        city: saved?.city ?? '',
+        postal_code: saved?.postal_code ?? '',
+        country: saved?.country ?? defaultCountry,
+    };
+}
+
 const form = useForm({
     customer_name:
         defaultSavedAddress.value?.recipient_name ?? props.customer?.name ?? '',
@@ -65,26 +76,21 @@ const form = useForm({
     customer_phone: defaultSavedAddress.value?.phone ?? '',
     delivery_option_id: defaultDelivery ? defaultDelivery.id : 0,
     payment_option_id: defaultPayment ? defaultPayment.id : 0,
-    shipping_address: {
-        line1: defaultSavedAddress.value?.line1 ?? '',
-        line2: defaultSavedAddress.value?.line2 ?? '',
-        city: defaultSavedAddress.value?.city ?? '',
-        postal_code: defaultSavedAddress.value?.postal_code ?? '',
-        country: defaultSavedAddress.value?.country ?? defaultCountry,
-    },
+    shipping_address: addressFrom(defaultSavedAddress.value),
     billing_same_as_shipping: true,
-    billing_address: {
-        line1: defaultSavedAddress.value?.line1 ?? '',
-        line2: defaultSavedAddress.value?.line2 ?? '',
-        city: defaultSavedAddress.value?.city ?? '',
-        postal_code: defaultSavedAddress.value?.postal_code ?? '',
-        country: defaultSavedAddress.value?.country ?? defaultCountry,
-    },
+    billing_address: addressFrom(defaultSavedAddress.value),
     notes: '',
     selected_address_id: defaultSavedAddress.value?.id ?? null,
     save_address_to_profile: false,
     address_label: '',
 });
+
+const selectedSavedAddress = computed(
+    () =>
+        props.savedAddresses?.find(
+            (address) => address.id === form.selected_address_id,
+        ) ?? null,
+);
 
 function selectSavedAddress(address: SavedAddressItem) {
     form.selected_address_id = address.id;
@@ -92,13 +98,7 @@ function selectSavedAddress(address: SavedAddressItem) {
     if (address.phone) {
         form.customer_phone = address.phone;
     }
-    form.shipping_address = {
-        line1: address.line1,
-        line2: address.line2 ?? '',
-        city: address.city,
-        postal_code: address.postal_code,
-        country: address.country,
-    };
+    form.shipping_address = addressFrom(address);
     if (form.billing_same_as_shipping) {
         form.billing_address = { ...form.shipping_address };
     }
@@ -108,13 +108,7 @@ function selectSavedAddress(address: SavedAddressItem) {
 
 function selectNewAddress() {
     form.selected_address_id = null;
-    form.shipping_address = {
-        line1: '',
-        line2: '',
-        city: '',
-        postal_code: '',
-        country: defaultCountry,
-    };
+    form.shipping_address = addressFrom();
     if (form.billing_same_as_shipping) {
         form.billing_address = { ...form.shipping_address };
     }
@@ -373,12 +367,13 @@ function submit() {
                                 "
                                 :addresses="savedAddresses"
                                 :selected-id="form.selected_address_id"
+                                :max-addresses="maxAddresses"
                                 @select="selectSavedAddress"
                                 @new="selectNewAddress"
                             />
 
                             <div
-                                v-if="form.selected_address_id !== null"
+                                v-if="selectedSavedAddress"
                                 class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4 sm:flex-row sm:items-start sm:justify-between"
                             >
                                 <div class="flex flex-col gap-1 text-sm">
@@ -386,16 +381,7 @@ function submit() {
                                         {{ form.customer_name }}
                                     </p>
                                     <p class="text-ink-muted">
-                                        {{ form.shipping_address.line1
-                                        }}<template
-                                            v-if="form.shipping_address.line2"
-                                            >,
-                                            {{
-                                                form.shipping_address.line2
-                                            }}</template
-                                        >, {{ form.shipping_address.city }},
-                                        {{ form.shipping_address.postal_code }}
-                                        ({{ form.shipping_address.country }})
+                                        {{ selectedSavedAddress.formatted }}
                                     </p>
                                     <p
                                         v-if="form.customer_phone"
@@ -431,7 +417,7 @@ function submit() {
                                         id="save_address_to_profile"
                                         v-model="form.save_address_to_profile"
                                         label="Save this address to my account"
-                                        description="Keep up to 3 addresses for faster checkout."
+                                        :description="`Keep up to ${maxAddresses} addresses for faster checkout.`"
                                     />
                                     <TextField
                                         v-if="form.save_address_to_profile"

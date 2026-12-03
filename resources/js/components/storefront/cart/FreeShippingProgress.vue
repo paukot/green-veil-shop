@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { CheckIcon, TruckIcon } from '@lucide/vue';
+import { computed } from 'vue';
+import { useCart } from '@/composables/useCart';
 import type { Money } from '@/types/storefront';
 
-defineProps<{
-    /** 0–100 */
-    progress: number;
-    qualifies: boolean;
-    amountRemaining: Money;
+const props = defineProps<{
+    /** The order value that ships free. */
+    threshold: Money;
 }>();
+
+const cart = useCart();
+const progress = computed(() => cart.freeShippingProgress(props.threshold));
+const qualifies = computed(() =>
+    cart.qualifiesForFreeShipping(props.threshold),
+);
+const amountRemaining = computed(() =>
+    cart.amountUntilFreeShipping(props.threshold),
+);
 </script>
 
 <template>

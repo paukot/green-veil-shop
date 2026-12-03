@@ -13,6 +13,7 @@ use App\Http\Resources\CartResource;
 use App\Http\Resources\CustomerAddressResource;
 use App\Http\Resources\PaymentOptionResource;
 use App\Models\Country;
+use App\Models\CustomerAddress;
 use App\Models\PaymentOption;
 use App\Models\User;
 use App\Payments\PaymentManager;
@@ -62,6 +63,7 @@ class CheckoutController extends Controller
                 ? CustomerAddressResource::collection($user->addresses)->resolve()
                 : [],
             'canSaveAddress' => $user instanceof User ? $user->canAddAddress() : false,
+            'maxAddresses' => CustomerAddress::MAX_PER_USER,
         ]);
     }
 

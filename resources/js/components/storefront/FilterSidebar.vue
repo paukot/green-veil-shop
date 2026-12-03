@@ -229,11 +229,7 @@ const totalActiveFilters = computed(() =>
             </div>
         </div>
 
-        <FilterAccordion
-            v-model:is-open="openSections.sort"
-            title="Sort by"
-            filter-key="sort"
-        >
+        <FilterAccordion v-model:is-open="openSections.sort" title="Sort by">
             <SelectInput
                 v-model="selectedSort"
                 size="sm"
@@ -253,7 +249,6 @@ const totalActiveFilters = computed(() =>
             v-if="showCategories && categories.length > 0"
             v-model:is-open="openSections.categories"
             title="Categories"
-            filter-key="categories"
             :count="selectedCategory ? 1 : 0"
         >
             <ul
@@ -313,7 +308,6 @@ const totalActiveFilters = computed(() =>
             :key="facet.param"
             v-model:is-open="openSections[facet.param]"
             :title="facet.title"
-            :filter-key="facet.param"
             :options="facets?.[facet.facet]"
             :selected="selected[facet.param]"
             :search-placeholder="facet.searchPlaceholder"
@@ -323,7 +317,6 @@ const totalActiveFilters = computed(() =>
         <FilterAccordion
             v-model:is-open="openSections.price"
             :title="`Price (${currencySymbol()})`"
-            filter-key="price"
         >
             <div class="flex items-center gap-2">
                 <TextInput

@@ -30,7 +30,6 @@ const props = withDefaults(
         facets?: FilterFacets;
         baseUrl: string;
         showCategoriesInSidebar?: boolean;
-        resetUrl?: string;
         emptyTitle?: string;
         emptyDescription?: string;
     }>(),
@@ -38,7 +37,6 @@ const props = withDefaults(
         categories: () => [],
         facets: undefined,
         showCategoriesInSidebar: true,
-        resetUrl: undefined,
         emptyTitle: 'No matching products',
         emptyDescription:
             "We couldn't find any products matching your selected criteria. Try adjusting your filters or search keywords.",
@@ -119,7 +117,6 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                     :filters="filters"
                     :facets="facets"
                     :base-url="baseUrl"
-                    :reset-url="resetUrl"
                 />
 
                 <ProductGridSkeleton
@@ -146,9 +143,7 @@ const { mobileFilterOpen, activeFilterCount } = useCatalogFilters(
                         <SearchIcon aria-hidden="true" />
                     </template>
                     <template #actions>
-                        <Button :href="resetUrl || baseUrl">
-                            Reset filters
-                        </Button>
+                        <Button :href="baseUrl"> Reset filters </Button>
                     </template>
                 </EmptyState>
             </div>

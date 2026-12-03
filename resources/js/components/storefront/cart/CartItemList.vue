@@ -2,9 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import { QuantityInput } from '@/components/form';
-import type { LocalCartItem } from '@/composables/useCart';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
-import type { Money } from '@/types/storefront';
+import type { CartItemData, Money } from '@/types/storefront';
 import {
     BookmarkIcon,
     Trash2Icon,
@@ -17,13 +16,10 @@ import Card from '@/components/ui/Card.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
 defineProps<{
-    items: LocalCartItem[];
+    items: CartItemData[];
     warnings?: string[];
-    freeShippingProgress: number;
-    qualifiesForFreeShipping: boolean;
-    amountUntilFreeShipping: Money;
-    /** Hide the free-delivery bar when no option ships free. */
-    hasFreeShipping?: boolean;
+    /** Null when no option ships free, which hides the free-delivery bar. */
+    freeShippingThreshold: Money | null;
 }>();
 
 const emit = defineEmits<{
@@ -66,12 +62,8 @@ const emit = defineEmits<{
             </IconButton>
         </div>
 
-        <Card v-if="hasFreeShipping !== false">
-            <FreeShippingProgress
-                :progress="freeShippingProgress"
-                :qualifies="qualifiesForFreeShipping"
-                :amount-remaining="amountUntilFreeShipping"
-            />
+        <Card v-if="freeShippingThreshold">
+            <FreeShippingProgress :threshold="freeShippingThreshold" />
         </Card>
 
         <ul

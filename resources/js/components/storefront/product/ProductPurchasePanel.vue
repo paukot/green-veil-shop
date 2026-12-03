@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
+import { useTimedFlag } from '@/composables/useTimedFlag';
 import { CheckIcon, Share2Icon, ShoppingBagIcon } from '@lucide/vue';
 import { QuantityInput } from '@/components/form';
 import FavouriteButton from '@/components/storefront/FavouriteButton.vue';
@@ -28,7 +29,7 @@ const maxQuantity = computed(() =>
         : Math.max(1, props.availableQuantity),
 );
 
-const shareCopied = ref(false);
+const { isOn: shareCopied, trigger: flashShareCopied } = useTimedFlag(2200);
 
 /** The device's share sheet where there is one, otherwise the link goes to the clipboard. */
 async function shareProduct() {
@@ -53,10 +54,7 @@ async function shareProduct() {
 
     if (navigator.clipboard) {
         await navigator.clipboard.writeText(window.location.href);
-        shareCopied.value = true;
-        setTimeout(() => {
-            shareCopied.value = false;
-        }, 2200);
+        flashShareCopied();
     }
 }
 </script>

@@ -90,13 +90,10 @@ export function useCarousel(options: UseCarouselOptions) {
 
     return {
         currentIndex,
-        isPaused,
         next,
         prev,
         goTo,
         pause,
         resume,
-        startTimer,
-        stopTimer,
     };
 }
