@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Enums\PaymentDriver;
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
+use App\Services\Cache\StorefrontCache;
 use Carbon\CarbonImmutable;
 use Database\Factories\PaymentOptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -36,7 +34,7 @@ use Illuminate\Database\Eloquent\Model;
     'code', 'driver', 'name', 'description', 'instructions', 'is_active', 'sort_order',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class PaymentOption extends Model implements FeedsStorefrontCache
+class PaymentOption extends Model
 {
     /** @use HasFactory<PaymentOptionFactory> */
     use HasFactory;
@@ -75,15 +73,10 @@ class PaymentOption extends Model implements FeedsStorefrontCache
     public static function getActiveOptions(): Collection
     {
         /** @var list<array<string, mixed>> $raw */
-        $raw = AppCache::remember(CacheKey::PaymentOptionsActive, function (): array {
+        $raw = StorefrontCache::remember(CacheKey::PaymentOptionsActive, function (): array {
             return self::query()->active()->ordered()->get()->toArray();
-        }, [CacheTag::Settings]);
+        });
 
         return self::hydrate($raw);
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::settings()];
     }
 }

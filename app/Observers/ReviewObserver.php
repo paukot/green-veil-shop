@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Enums\CacheKey;
 use App\Models\Review;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 
 /**
  * Keeps a product's cached rating in step with its approved reviews, however a review changes:
@@ -30,8 +29,7 @@ class ReviewObserver
     {
         $review->product->refreshRating();
 
-        // The only cached product cards are the home page's featured ones; catalogue facets
-        // and category lists hold no ratings, so they stay warm.
-        AppCache::forget(CacheKey::HomeFeaturedProducts);
+        // The home page's cached featured product cards show the rating.
+        StorefrontCache::flush();
     }
 }

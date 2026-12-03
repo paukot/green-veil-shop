@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Traits\HasImageVariants;
 use Carbon\CarbonImmutable;
@@ -37,7 +35,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 #[Fillable(['parent_id', 'slug', 'image', 'is_active', 'sort_order', 'name', 'description'])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class Category extends Model implements FeedsStorefrontCache, ImageVariantOwner
+class Category extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<CategoryFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -88,10 +86,5 @@ class Category extends Model implements FeedsStorefrontCache, ImageVariantOwner
     protected function ordered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('id');
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::categories()];
     }
 }

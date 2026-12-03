@@ -4,33 +4,27 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Services\Cache\FeedsStorefrontCache;
+use App\Services\Cache\StorefrontCache;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * Keeps cached storefront data in step with the admin panel: any change to a row flushes the
- * caches its model says it feeds.
+ * Keeps cached storefront data in step with the admin panel: any change to a row of a model
+ * the storefront caches makes every cached storefront entry stale.
  */
 final class StorefrontCacheObserver
 {
-    public function saved(FeedsStorefrontCache $model): void
+    public function saved(Model $model): void
     {
-        $this->flush($model);
+        StorefrontCache::flush();
     }
 
-    public function deleted(FeedsStorefrontCache $model): void
+    public function deleted(Model $model): void
     {
-        $this->flush($model);
+        StorefrontCache::flush();
     }
 
-    public function restored(FeedsStorefrontCache $model): void
+    public function restored(Model $model): void
     {
-        $this->flush($model);
-    }
-
-    private function flush(FeedsStorefrontCache $model): void
-    {
-        foreach ($model->storefrontCaches() as $cache) {
-            $cache->flush();
-        }
+        StorefrontCache::flush();
     }
 }

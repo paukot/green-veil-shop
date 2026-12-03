@@ -6,8 +6,6 @@ namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Support\Money;
 use App\Traits\HasImageVariants;
@@ -104,7 +102,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'meta_description',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class Product extends Model implements FeedsStorefrontCache, ImageVariantOwner
+class Product extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -331,10 +329,5 @@ class Product extends Model implements FeedsStorefrontCache, ImageVariantOwner
         }
 
         return $unitPrice->format().' / '.($this->unit_price_base_amount ?: 100).' '.($this->unit ?: 'ml');
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::catalog(), AppCache::home()];
     }
 }

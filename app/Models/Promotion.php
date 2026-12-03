@@ -8,8 +8,6 @@ use App\Casts\MoneyCast;
 use App\Enums\DiscountType;
 use App\Enums\OrderStatus;
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Cart\Cart;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -51,7 +49,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'applies_to_all_products', 'starts_at', 'ends_at', 'name', 'description',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class Promotion extends Model implements FeedsStorefrontCache
+class Promotion extends Model
 {
     /** @use HasFactory<PromotionFactory> */
     use HasFactory, SoftDeletes;
@@ -253,10 +251,5 @@ class Promotion extends Model implements FeedsStorefrontCache
     protected function byCode(Builder $query, string $code): Builder
     {
         return $query->where('code', self::normalizeCode($code));
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::promotions()];
     }
 }

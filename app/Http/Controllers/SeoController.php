@@ -5,25 +5,23 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Models\Category;
 use App\Models\Product;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 use Illuminate\Http\Response;
 
 class SeoController extends Controller
 {
     /**
      * Every public storefront URL a crawler should index: the home page, the catalogue, and
-     * each active category and product. Rendered once and cached until the catalogue or the
-     * categories change (both flush CacheKey::Sitemap).
+     * each active category and product. Rendered once and cached until the next storefront
+     * edit (see StorefrontCache).
      */
     public function sitemap(): Response
     {
-        $xml = AppCache::remember(
+        $xml = StorefrontCache::remember(
             CacheKey::Sitemap,
             fn (): string => view('seo.sitemap', ['urls' => $this->sitemapUrls()])->render(),
-            [CacheTag::Catalog, CacheTag::Categories],
         );
 
         return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);

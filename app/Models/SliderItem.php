@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Traits\HasImageVariants;
 use Carbon\CarbonImmutable;
@@ -41,7 +39,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'starts_at', 'ends_at', 'title', 'subtitle', 'alt_text', 'button_label',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class SliderItem extends Model implements FeedsStorefrontCache, ImageVariantOwner
+class SliderItem extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<SliderItemFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -75,10 +73,5 @@ class SliderItem extends Model implements FeedsStorefrontCache, ImageVariantOwne
             ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
             ->orderBy('sort_order');
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::home()];
     }
 }

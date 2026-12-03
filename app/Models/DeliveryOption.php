@@ -6,10 +6,8 @@ namespace App\Models;
 
 use App\Casts\MoneyCast;
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
+use App\Services\Cache\StorefrontCache;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\DeliveryOptionFactory;
@@ -42,7 +40,7 @@ use Illuminate\Database\Eloquent\Model;
     'estimated_days_max', 'is_active', 'sort_order', 'name', 'description',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class DeliveryOption extends Model implements FeedsStorefrontCache
+class DeliveryOption extends Model
 {
     /** @use HasFactory<DeliveryOptionFactory> */
     use HasFactory;
@@ -84,9 +82,9 @@ class DeliveryOption extends Model implements FeedsStorefrontCache
     public static function getActiveOptions(): Collection
     {
         /** @var list<array<string, mixed>> $raw */
-        $raw = AppCache::remember(CacheKey::DeliveryOptionsActive, function (): array {
+        $raw = StorefrontCache::remember(CacheKey::DeliveryOptionsActive, function (): array {
             return self::query()->active()->ordered()->get()->toArray();
-        }, [CacheTag::Shipping]);
+        });
 
         return self::hydrate($raw);
     }
@@ -115,10 +113,5 @@ class DeliveryOption extends Model implements FeedsStorefrontCache
     public function costFor(Money $subtotal): Money
     {
         return $this->isFreeFor($subtotal) ? Money::zero($subtotal->currency) : $this->price;
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::shipping()];
     }
 }

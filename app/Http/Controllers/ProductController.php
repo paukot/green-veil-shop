@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Http\Requests\CatalogFilterRequest;
 use App\Http\Requests\SearchProductsRequest;
 use App\Http\Resources\ProductResource;
@@ -15,7 +14,7 @@ use App\Http\Resources\SimpleProductResource;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\BreadcrumbService;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 use App\Services\ProductCatalogService;
 use App\Services\ReviewEligibility;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,7 +55,7 @@ class ProductController extends Controller
 
         return Inertia::render('Catalog/Index', [
             'products' => SimpleProductResource::collection($products)->additional(['total' => $products->total()]),
-            'categories' => fn (): array => AppCache::remember(
+            'categories' => fn (): array => StorefrontCache::remember(
                 CacheKey::CatalogCategoriesList,
                 fn (): array => SimpleCategoryResource::collection(
                     Category::query()
@@ -65,7 +64,6 @@ class ProductController extends Controller
                         ->orderBy('sort_order')
                         ->get(['id', 'slug', 'name'])
                 )->resolve(),
-                [CacheTag::Categories, CacheTag::Catalog],
             ),
             'facets' => $resolveFacets,
             'priceRange' => fn (): array => $resolveFacets()['price_bounds'],

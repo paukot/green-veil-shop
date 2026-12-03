@@ -9,6 +9,7 @@ use App\Models\DeliveryOption;
 use App\Models\Order;
 use App\Models\PaymentOption;
 use App\Models\Product;
+use App\Services\Cache\StorefrontCache;
 use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -70,7 +71,7 @@ it('works out Irish VAT on round numbers to the cent', function () {
 
 it('follows a rate change made in the admin', function () {
     Country::query()->where('code', 'IE')->update(['vat_rate_bps' => 1350]);
-    Country::clearCountryCache();
+    StorefrontCache::flush();
 
     expect(placeOrderShippedTo('IE', $this->bag, $this->delivery)->tax_rate_bps)->toBe(1350);
 });

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
-use App\Services\Cache\AppCache;
+use App\Observers\StorefrontCacheObserver;
+use App\Services\Cache\StorefrontCache;
 use Carbon\CarbonImmutable;
 use Database\Factories\CountryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $deleted_at
  */
+#[ObservedBy([StorefrontCacheObserver::class])]
 #[Fillable([
     'code',
     'name',
@@ -49,26 +51,6 @@ class Country extends Model
             'vat_rate_bps' => 'integer',
             'sort_order' => 'integer',
         ];
-    }
-
-    protected static function booted(): void
-    {
-        static::saved(function (): void {
-            static::clearCountryCache();
-        });
-
-        static::deleted(function (): void {
-            static::clearCountryCache();
-        });
-
-        static::restored(function (): void {
-            static::clearCountryCache();
-        });
-    }
-
-    public static function clearCountryCache(): void
-    {
-        AppCache::countries()->flush();
     }
 
     /**
@@ -108,16 +90,16 @@ class Country extends Model
      */
     public static function getOptionList(): array
     {
-        // once(): a product listing looks up a country name per product, and a cache store
-        // without tag support (local `database`) would otherwise query on every call.
+        // once(): a product listing looks up a country name per product, and the storefront
+        // cache is off outside production, so it would otherwise query on every call.
         /** @var array<string, string> */
-        return once(fn (): array => AppCache::remember(CacheKey::CountriesOptions, function (): array {
+        return once(fn (): array => StorefrontCache::remember(CacheKey::CountriesOptions, function (): array {
             return static::query()
                 ->active()
                 ->ordered()
                 ->pluck('name', 'code')
                 ->all();
-        }, [CacheTag::Catalog]));
+        }));
     }
 
     /**
@@ -128,7 +110,7 @@ class Country extends Model
     public static function getShippingOptions(): array
     {
         /** @var list<array{value: string, label: string}> */
-        return AppCache::remember(CacheKey::CountriesShipping, function (): array {
+        return StorefrontCache::remember(CacheKey::CountriesShipping, function (): array {
             return static::query()
                 ->shippingAvailable()
                 ->ordered()
@@ -139,7 +121,7 @@ class Country extends Model
                 ])
                 ->values()
                 ->all();
-        }, [CacheTag::Catalog]);
+        });
     }
 
     /**
@@ -150,10 +132,9 @@ class Country extends Model
     public static function vatRates(): array
     {
         /** @var array<string, int> */
-        return once(fn (): array => AppCache::remember(
+        return once(fn (): array => StorefrontCache::remember(
             CacheKey::CountriesVatRates,
             fn (): array => static::query()->pluck('vat_rate_bps', 'code')->map(fn (mixed $rate): int => (int) $rate)->all(),
-            [CacheTag::Catalog],
         ));
     }
 

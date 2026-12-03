@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -28,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 #[Fillable(['name', 'slug', 'inci_name', 'description', 'is_featured', 'sort_order'])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class Ingredient extends Model implements FeedsStorefrontCache
+class Ingredient extends Model
 {
     /**
      * @return array<string, string>
@@ -67,10 +65,5 @@ class Ingredient extends Model implements FeedsStorefrontCache
     protected function ordered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('name');
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::taxonomies()];
     }
 }

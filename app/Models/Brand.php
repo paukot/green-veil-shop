@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Observers\StorefrontCacheObserver;
-use App\Services\Cache\AppCache;
-use App\Services\Cache\FeedsStorefrontCache;
 use App\Services\Images\Contracts\ImageVariantOwner;
 use App\Traits\HasImageVariants;
 use Carbon\CarbonImmutable;
@@ -45,7 +43,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'sort_order',
 ])]
 #[ObservedBy([StorefrontCacheObserver::class])]
-class Brand extends Model implements FeedsStorefrontCache, ImageVariantOwner
+class Brand extends Model implements ImageVariantOwner
 {
     /** @use HasFactory<BrandFactory> */
     use HasFactory, HasImageVariants, SoftDeletes;
@@ -90,10 +88,5 @@ class Brand extends Model implements FeedsStorefrontCache, ImageVariantOwner
     protected function ordered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('id');
-    }
-
-    public function storefrontCaches(): array
-    {
-        return [AppCache::taxonomies()];
     }
 }

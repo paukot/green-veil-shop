@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Models\Category;
 use App\Models\User;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 use App\Services\CartService;
 use App\Services\FavouriteService;
 use App\Services\StorageImageService;
@@ -50,7 +49,7 @@ class HandleInertiaRequests extends Middleware
 
         // Closures: Inertia resolves shared props only for Inertia responses, and skips them on
         // partial reloads, so JSON endpoints and `only: [...]` visits don't pay for these queries.
-        $navigation = fn (): array => AppCache::remember(
+        $navigation = fn (): array => StorefrontCache::remember(
             CacheKey::StorefrontNavigation,
             function (): array {
                 $storageImageService = app(StorageImageService::class);
@@ -81,7 +80,7 @@ class HandleInertiaRequests extends Middleware
                 } catch (\Throwable) {
                     return [];
                 }
-            }, [CacheTag::Categories, CacheTag::Catalog]);
+            });
 
         return [
             ...parent::share($request),

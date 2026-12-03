@@ -6,7 +6,7 @@ namespace App\Observers;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 
 /**
  * Keeps the parent product's cached "from" price and single default variant in step with its
@@ -42,7 +42,6 @@ class ProductVariantObserver
     {
         Product::withTrashed()->find($variant->product_id)?->refreshMinPrice();
 
-        AppCache::catalog()->flush();
-        AppCache::home()->flush();
+        StorefrontCache::flush();
     }
 }

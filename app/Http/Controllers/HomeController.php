@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Http\Resources\PromotionResource;
 use App\Http\Resources\SimpleCategoryResource;
 use App\Http\Resources\SimpleProductResource;
@@ -14,7 +13,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Promotion;
 use App\Models\SliderItem;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,13 +21,12 @@ class HomeController extends Controller
 {
     public function __invoke(): Response
     {
-        $heroSlides = AppCache::remember(
+        $heroSlides = StorefrontCache::remember(
             CacheKey::HomeHeroSlides,
             fn () => SliderItemResource::collection(SliderItem::query()->visible()->get())->resolve(),
-            [CacheTag::Home],
         );
 
-        $promotions = AppCache::remember(
+        $promotions = StorefrontCache::remember(
             CacheKey::HomePromotions,
             fn () => PromotionResource::collection(
                 Promotion::query()
@@ -36,10 +34,9 @@ class HomeController extends Controller
                     ->get()
                     ->filter(fn (Promotion $promo) => $promo->isCurrentlyActive())
             )->resolve(),
-            [CacheTag::Home, CacheTag::Promotions],
         );
 
-        $featuredCategories = AppCache::remember(
+        $featuredCategories = StorefrontCache::remember(
             CacheKey::HomeFeaturedCategories,
             fn () => SimpleCategoryResource::collection(
                 Category::query()
@@ -49,14 +46,13 @@ class HomeController extends Controller
                     ->take(6)
                     ->get()
             )->resolve(),
-            [CacheTag::Home, CacheTag::Categories],
         );
 
         return Inertia::render('Home', [
             'heroSlides' => $heroSlides,
             'promotions' => $promotions,
             'featuredCategories' => $featuredCategories,
-            'featuredProducts' => Inertia::optional(fn () => AppCache::remember(
+            'featuredProducts' => Inertia::optional(fn () => StorefrontCache::remember(
                 CacheKey::HomeFeaturedProducts,
                 fn () => SimpleProductResource::collection(
                     Product::query()
@@ -67,7 +63,6 @@ class HomeController extends Controller
                         ->take(8)
                         ->get()
                 )->resolve(),
-                [CacheTag::Home, CacheTag::Products],
             )),
         ]);
     }

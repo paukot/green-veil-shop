@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\CacheKey;
-use App\Enums\CacheTag;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Claim;
@@ -16,7 +15,7 @@ use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SkinType;
-use App\Services\Cache\AppCache;
+use App\Services\Cache\StorefrontCache;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -181,7 +180,7 @@ class ProductCatalogService
             ? CacheKey::CatalogFacetsGlobal->value
             : CacheKey::CatalogFacetsCategoryPrefix->with(implode('-', $normalizedCategoryIds));
 
-        return AppCache::remember($cacheKey, fn (): array => [
+        return StorefrontCache::remember($cacheKey, fn (): array => [
             'brands' => $this->taxonomyFacet(new Brand, 'name', $normalizedCategoryIds),
             'skin_types' => $this->taxonomyFacet(new SkinType, 'sort_order', $normalizedCategoryIds),
             'hair_types' => $this->taxonomyFacet(new HairType, 'sort_order', $normalizedCategoryIds),
@@ -197,7 +196,7 @@ class ProductCatalogService
                 $this->columnFacet('manufactured_in', $normalizedCategoryIds),
             ),
             'price_bounds' => $this->priceBounds($normalizedCategoryIds),
-        ], [CacheTag::Catalog, CacheTag::Taxonomies]);
+        ]);
     }
 
     /**
