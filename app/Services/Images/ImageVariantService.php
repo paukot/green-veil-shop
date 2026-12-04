@@ -6,6 +6,8 @@ namespace App\Services\Images;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
+use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 
@@ -35,7 +37,7 @@ class ImageVariantService
             return false;
         }
 
-        $image = $this->manager()->read($disk->get($path));
+        $image = $this->manager()->decodeBinary((string) $disk->get($path));
 
         $this->writeMaster($path, $image);
 
@@ -51,7 +53,7 @@ class ImageVariantService
             $variant = (clone $image)->scaleDown(width: $width);
             $disk->put(
                 $this->variantPath($path, $width),
-                (string) $variant->toWebp(quality: (int) config('images.variant_quality')),
+                (string) $variant->encodeUsingFormat(Format::WEBP, quality: (int) config('images.variant_quality')),
             );
         }
 
@@ -144,7 +146,7 @@ class ImageVariantService
 
         $this->disk()->put(
             $path,
-            (string) $image->encodeByExtension(
+            (string) $image->encodeUsingFileExtension(
                 pathinfo($path, PATHINFO_EXTENSION),
                 quality: (int) config('images.master_quality'),
             ),
@@ -170,7 +172,8 @@ class ImageVariantService
 
     private function manager(): ImageManager
     {
-        return $this->manager ??= ImageManager::gd(
+        return $this->manager ??= new ImageManager(
+            GdDriver::class,
             autoOrientation: true,
             decodeAnimation: false,
             strip: true,

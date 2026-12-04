@@ -37,3 +37,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # TypeScript 7.0 is the native compiler with no JS API, so vue-tsc can't run on it yet.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Bumped by hand together with the vite-plus-core alias in "vite" and "overrides",
+      # which Dependabot does not rewrite.
+      - dependency-name: "vite-plus"

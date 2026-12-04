@@ -68,7 +68,7 @@ class DemoResetCommand extends Command
 
     private function emptyTables(): void
     {
-        $tables = collect(Schema::getTableListing(schemaQualified: false))
+        $tables = collect(Schema::getTableListing(Schema::getCurrentSchemaListing(), schemaQualified: false))
             ->reject(fn (string $table): bool => in_array($table, self::KEPT_TABLES, true))
             ->values();
 

@@ -77,6 +77,8 @@ describe('Product Catalog Index', function () {
         Product::factory()->withDefaultVariant(['sku' => 'GV-ROSE-01'])->create(['name' => 'Rose Hydrosol Mist', 'is_active' => true]);
         Product::factory()->withDefaultVariant(['sku' => 'GV-LAV-02'])->create(['name' => 'Lavender Night Balm', 'is_active' => true]);
 
+        commitDatabaseWrites();
+
         $response = $this->get(route('products.index', ['q' => 'Hydrosol']));
 
         $response->assertOk();
@@ -187,6 +189,8 @@ describe('Product Live Search', function () {
             'name' => 'Inactive Elixir',
             'is_active' => false,
         ]);
+
+        commitDatabaseWrites();
 
         $response = $this->getJson(route('products.search', ['q' => 'Elixir']));
 

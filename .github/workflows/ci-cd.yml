@@ -1,13 +1,12 @@
 name: CI/CD
 
-# Pipeline: six independent checks and the Docker image build run in parallel.
+# Pipeline: five independent checks and the Docker image build run in parallel.
 # Only when all of them pass on master is that exact image (tagged with the
 # commit SHA in GHCR) deployed, so production always runs the tested artifact.
 #
 #   pint ──────┐
 #   phpstan ───┤
-#   pest ──────┤
-#   pest-mysql ┼──> deploy (master only) ──> retag :latest ──> smoke test /up
+#   pest ──────┼──> deploy (master only) ──> retag :latest ──> smoke test /up
 #   browser ───┤
 #   frontend ──┤
 #   docker ────┘  (build, smoke-test, push ghcr.io/<repo>:<sha>)
@@ -103,9 +102,24 @@ jobs:
         run: vendor/bin/pest --type-coverage --min=100 --memory-limit=1G
 
   pest:
-    name: Tests (Pest, SQLite)
+    name: Tests (Pest, MySQL 8.4)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # The suite runs on the production database engine. SQLite would hide engine
+    # differences such as lockForUpdate() being a no-op on checkout, webhooks and refunds.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - *checkout
       - *setup-php
@@ -130,43 +144,10 @@ jobs:
         name: Build frontend assets
         run: npm run build
 
-      # The browser tests need Chromium and run in their own job.
+      # phpunit.xml only sets DB_* when they are not already in the environment. Parallel
+      # workers each get their own testing_test_<n> database. The browser tests need
+      # Chromium and run in their own job.
       - name: Run the test suite
-        run: vendor/bin/pest --parallel --exclude-testsuite=Browser
-
-  pest-mysql:
-    name: Tests (Pest, MySQL 8.4 money paths)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # SQLite has no row locks, so lockForUpdate() is a no-op there. Everything that locks
-    # rows (checkout, Stripe webhooks, order transitions, refunds, invoice numbering) and
-    # the payment gateways run again against the production database engine.
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: testing
-          MYSQL_ROOT_PASSWORD: password
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ppassword"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
-    steps:
-      - *checkout
-      - *setup-php
-      - *composer-cache-dir
-      - *composer-cache
-      - *composer-install
-      - *prepare-env
-      - *setup-node
-      - *npm-ci
-      - *build-assets
-
-      # phpunit.xml only sets DB_* when they are not already in the environment.
-      - name: Run the checkout, order and payment tests against MySQL
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -174,7 +155,7 @@ jobs:
           DB_DATABASE: testing
           DB_USERNAME: root
           DB_PASSWORD: password
-        run: vendor/bin/pest tests/Feature/Checkout tests/Feature/Orders tests/Feature/Payments
+        run: vendor/bin/pest --parallel --exclude-testsuite=Browser
 
   browser:
     name: Tests (Pest browser, Chromium)
@@ -319,7 +300,7 @@ jobs:
 
   deploy:
     name: Deploy to production
-    needs: [pint, phpstan, pest, pest-mysql, browser, frontend, docker]
+    needs: [pint, phpstan, pest, browser, frontend, docker]
     if: |
       github.ref == 'refs/heads/master' &&
       github.event_name != 'pull_request' &&
