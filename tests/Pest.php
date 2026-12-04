@@ -9,6 +9,8 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\GuestOrderSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
@@ -76,4 +78,23 @@ function guestOrderSession(Order ...$orders): array
 function defaultVariant(Product $product): ProductVariant
 {
     return $product->variants()->where('is_default', true)->firstOrFail();
+}
+
+/**
+ * Commit what the test has written so far, for MySQL behaviour that only shows on committed
+ * rows: FULLTEXT indexes skip uncommitted ones, and TRUNCATE commits on its own. Those rows
+ * outlive RefreshDatabase's rollback, so the next test migrates a fresh database.
+ */
+function commitDatabaseWrites(): void
+{
+    RefreshDatabaseState::$migrated = false;
+
+    $connection = DB::connection();
+
+    while ($connection->transactionLevel() > 0) {
+        $connection->commit();
+    }
+
+    // RefreshDatabase rolls back once the test ends, so leave it a transaction to roll back.
+    $connection->beginTransaction();
 }

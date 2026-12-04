@@ -40,9 +40,9 @@ defineProps<CheckoutCancelPageProps>();
                     <span class="font-mono font-semibold text-ink">{{
                         order.number
                     }}</span>
-                    (<span>{{ order.total.formatted }}</span
-                    >). Your items are still reserved if you'd like to try again
-                    or choose another way to pay.
+                    (<span>{{ order.total.formatted }}</span>). Your items are
+                    still reserved if you'd like to try again or choose another
+                    way to pay.
                 </p>
             </div>
             <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">

@@ -23,6 +23,8 @@ it('empties the visitor data and seeds the demo again', function () {
     Order::factory()->count(2)->create();
     User::factory()->create(['email' => 'visitor@example.com']);
 
+    commitDatabaseWrites();
+
     $this->artisan('app:demo-reset', ['--seeder' => AdminRoleSeeder::class])->assertSuccessful();
 
     expect(Order::count())->toBe(0);

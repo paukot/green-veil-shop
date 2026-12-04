@@ -21,6 +21,8 @@ test('search by product name returns matching active products', function () {
         'is_active' => true,
     ]);
 
+    commitDatabaseWrites();
+
     $response = $this->get('/products?q=Damascena');
 
     $response->assertOk();
@@ -43,6 +45,8 @@ test('search by short description or SKU finds matching products', function () {
         'short_description' => 'Infused with organic witch hazel extracts',
         'is_active' => true,
     ]);
+
+    commitDatabaseWrites();
 
     $responseSku = $this->get('/products?q=GV-SKU-999');
     $responseSku->assertInertia(fn (Assert $page) => $page
@@ -71,6 +75,8 @@ test('search query excludes inactive matching products', function () {
         'name' => 'Archived Chamomile Balm',
         'is_active' => false,
     ]);
+
+    commitDatabaseWrites();
 
     $response = $this->get('/products?q=Chamomile');
 
