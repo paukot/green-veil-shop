@@ -88,7 +88,9 @@ class HandleInertiaRequests extends Middleware
             'demo' => config('demo.enabled') ? [
                 'notice' => (string) config('demo.notice'),
                 'test_card' => config('demo.test_card'),
-                'resets' => 'Resets nightly at '.config('demo.reset_at').' '.config('app.timezone'),
+                'resets' => config('demo.reset_enabled')
+                    ? 'Resets nightly at '.config('demo.reset_at').' '.config('app.timezone')
+                    : null,
             ] : null,
             'navigation' => $navigation,
             'auth' => [

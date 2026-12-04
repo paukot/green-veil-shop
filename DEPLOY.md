@@ -2,15 +2,6 @@
 
 Production is one Linux server running Docker Compose. Cloudflare sits in front of it.
 
-```
-Cloudflare (Full strict) ──> Caddy :PUBLIC_PORT (origin certificate)
-                               └─> app       FrankenPHP, migrations on start
-                                   worker    queue:work
-                                   scheduler schedule:work
-                                   ssr       Inertia SSR (Node)
-                                   mysql 8.4, redis 8   (data in Docker volumes)
-```
-
 GitHub Actions tests every push to `master`. It builds the image once and pushes it to GHCR as `ghcr.io/<owner>/<repo>:<commit sha>`. Only then does it SSH into the server and run `./deploy.sh`. The server pulls that exact image, so production always runs the build that passed the tests.
 
 ## Day to day
@@ -66,6 +57,7 @@ Edit `/var/www/green-veil-cosmetic-shop/.env` on the server:
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`           | The super admin. If the password is empty, the seeder generates one and prints it once.        |
 | `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD` | The public demo admin shown in the README.                                                     |
 | `APP_DEMO_MODE`, `DEMO_RESET_AT`          | `true` turns on the demo notice, the test-card hint and the nightly reset (time in UTC).       |
+| `DEMO_RESET_ENABLED`                      | `false` skips the nightly reset and keeps the rest of demo mode. Default `true`.               |
 | `STRIPE_SECRET`                           | Test-mode secret key for the demo.                                                             |
 | `STRIPE_WEBHOOK_SECRET`                   | From the webhook endpoint below.                                                               |
 
@@ -125,7 +117,7 @@ The `scheduler` container runs [`routes/console.php`](routes/console.php):
 | Every 15 minutes         | `orders:sweep-stale`: expire unpaid orders and put their stock back                                |
 | Every minute (Pulse on)  | `pulse:check --once`: server CPU, memory and disk for Pulse                                        |
 | Daily                    | Prune handled Stripe events, failed jobs older than 14 days, read notifications older than 90 days |
-| Daily at `DEMO_RESET_AT` | `app:demo-reset` (demo mode only): empty the tables and seed them again                            |
+| Daily at `DEMO_RESET_AT` | `app:demo-reset` (demo mode, unless `DEMO_RESET_ENABLED=false`): empty the tables and seed again   |
 
 ## Backups
 

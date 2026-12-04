@@ -100,11 +100,13 @@ const isFavouritesPage = computed(() =>
                 >
                     Demo
                 </span>
-                <span>
-                    {{ demo.notice }}
+                <span class="px-6 lg:px-12">
+                    <span v-html="demo.notice" />
                     <span class="hidden md:inline">
                         Test card {{ demo.test_card.number }}.
-                        {{ demo.resets }}.
+                        <template v-if="demo.resets"
+                            >{{ demo.resets }}.</template
+                        >
                     </span>
                 </span>
             </template>
