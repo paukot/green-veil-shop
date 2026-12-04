@@ -47,8 +47,8 @@ export type DemoInfo = {
     notice: string;
     /** Stripe's published test card. */
     test_card: { number: string; expiry: string; cvc: string };
-    /** e.g. "Resets nightly at 03:30 UTC". */
-    resets: string;
+    /** e.g. "Resets nightly at 03:30 UTC"; null when the nightly reset is off. */
+    resets: string | null;
 };
 
 export type SharedProps = {

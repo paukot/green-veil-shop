@@ -6,6 +6,8 @@ use App\Models\AdminRole;
 use App\Models\Order;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 
 it('refuses to touch the data when demo mode is off', function () {
     config(['demo.enabled' => false]);
@@ -28,3 +30,16 @@ it('empties the visitor data and seeds the demo again', function () {
     expect(AdminRole::where('slug', AdminRole::DEMO_SLUG)->exists())->toBeTrue();
     expect(app()->isDownForMaintenance())->toBeFalse();
 });
+
+it('schedules the nightly reset only while demo mode and the reset are both on', function (bool $demo, bool $reset, bool $runs) {
+    config(['demo.enabled' => $demo, 'demo.reset_enabled' => $reset]);
+
+    $event = collect(app(Schedule::class)->events())
+        ->sole(fn (Event $event): bool => str_contains((string) $event->command, 'app:demo-reset'));
+
+    expect($event->filtersPass(app()))->toBe($runs);
+})->with([
+    'both on' => [true, true, true],
+    'reset off' => [true, false, false],
+    'demo mode off' => [false, true, false],
+]);

@@ -51,13 +51,17 @@ test('shared auth user does not expose sensitive admin or password fields', func
 });
 
 test('shared demo props carry the notice, test card and reset time only in demo mode', function () {
-    config(['demo.enabled' => true, 'demo.notice' => 'Custom demo notice for testing', 'demo.reset_at' => '04:15', 'app.timezone' => 'UTC']);
+    config(['demo.enabled' => true, 'demo.notice' => 'Custom demo notice for testing', 'demo.reset_enabled' => true, 'demo.reset_at' => '04:15', 'app.timezone' => 'UTC']);
 
     $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
         ->where('demo.notice', 'Custom demo notice for testing')
         ->where('demo.test_card.number', '4242 4242 4242 4242')
         ->where('demo.resets', 'Resets nightly at 04:15 UTC')
     );
+
+    config(['demo.reset_enabled' => false]);
+
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->where('demo.resets', null));
 
     config(['demo.enabled' => false]);
 

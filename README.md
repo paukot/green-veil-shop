@@ -134,14 +134,3 @@ npm run build && composer test:browser   # browser tests (needs Playwright's Chr
 Production runs on a single server with Docker Compose. The stack is FrankenPHP (classic mode) for the app, a queue worker, the scheduler, the Inertia SSR server, MySQL 8.4 and Redis, all behind Caddy and Cloudflare. CI builds the image once, pushes it to GHCR, and the server pulls the exact tested build. See [DEPLOY.md](DEPLOY.md) for first-time setup, secrets, backups and rollback.
 
 I chose classic mode over Octane's worker mode on purpose. A shop this size gains little from it, and classic mode rules out a whole class of state-leak bugs between requests.
-
-## What I'd do next
-
-- **Multiple currencies.** `Money` already carries a currency. Prices per market and Stripe's currency-specific minimums are what's left.
-- **Real search.** MySQL full-text search is enough for a few hundred products. Meilisearch through Laravel Scout would add typo tolerance and better ranking.
-- **Email** for order confirmations, sent from the same domain events that drive the in-app notifications today.
-- **Inventory history**: an append-only stock ledger instead of a counter, so every change to stock is explained.
-
-## License
-
-[MIT](LICENSE)

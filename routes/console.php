@@ -29,6 +29,6 @@ Schedule::command('pulse:check --once')
 // Portfolio demo: back to the seed data every night (config/demo.php).
 Schedule::command('app:demo-reset')
     ->dailyAt((string) config('demo.reset_at'))
-    ->when(fn (): bool => (bool) config('demo.enabled'))
+    ->when(fn (): bool => config('demo.enabled') && config('demo.reset_enabled'))
     ->withoutOverlapping()
     ->onOneServer();

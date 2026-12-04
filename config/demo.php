@@ -19,7 +19,9 @@ return [
 
     'notice' => env(
         'APP_DEMO_NOTICE',
-        'Demo shop: no real payments or deliveries. Please don’t enter real personal details.'
+        'Demo shop: no real payments or deliveries. Please don’t enter real personal details.
+                Admin panel is available in demo mode <a href="/admin" class="text-green-400 font-extrabold">HERE</a>,
+                demo credentials are already prefilled'
     ),
 
     /** Stripe's published test card, shown in the banner and at checkout. */
@@ -28,6 +30,9 @@ return [
         'expiry' => 'any future date',
         'cvc' => 'any 3 digits',
     ],
+
+    /** Turns off only the scheduled reset; the rest of demo mode stays on. */
+    'reset_enabled' => (bool) env('DEMO_RESET_ENABLED', true),
 
     /** Time of the nightly reset, in the application timezone. */
     'reset_at' => env('DEMO_RESET_AT', '03:30'),
