@@ -39,6 +39,27 @@ function linkBindings(url: string | null) {
     };
 }
 
+function isEdgeLink(index: number): boolean {
+    return index === 0 || index === props.links.length - 1;
+}
+
+/** The "..." entries Laravel emits between page ranges: not a control at all. */
+function isGap(link: PaginationLink, index: number): boolean {
+    return !isEdgeLink(index) && !link.url && !link.active;
+}
+
+function linkLabel(link: PaginationLink, index: number): string | undefined {
+    if (index === 0) {
+        return 'Previous page';
+    }
+
+    if (index === props.links.length - 1) {
+        return 'Next page';
+    }
+
+    return isGap(link, index) ? undefined : `Page ${link.label}`;
+}
+
 function formatLabel(label: string): string {
     return label.replace('&laquo;', '«').replace('&raquo;', '»');
 }
@@ -55,14 +76,10 @@ function formatLabel(label: string): string {
                 :is="link.url ? Link : 'span'"
                 v-bind="linkBindings(link.url)"
                 :aria-current="link.active ? 'page' : undefined"
+                :role="!link.url && !isGap(link, index) ? 'link' : undefined"
                 :aria-disabled="link.url ? undefined : true"
-                :aria-label="
-                    index === 0
-                        ? 'Previous page'
-                        : index === links.length - 1
-                          ? 'Next page'
-                          : undefined
-                "
+                :aria-hidden="isGap(link, index) ? true : undefined"
+                :aria-label="linkLabel(link, index)"
                 :class="
                     cn(
                         'inline-flex size-12 items-center justify-center rounded-full text-sm font-medium transition-colors',

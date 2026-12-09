@@ -53,6 +53,8 @@ function submit() {
         <div
             v-if="appliedPromotion"
             class="flex items-start gap-3 rounded-lg bg-success-50 p-4"
+            role="group"
+            aria-label="Applied promotion"
         >
             <span
                 class="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-900 text-cream-50"
@@ -77,7 +79,7 @@ function submit() {
                 </p>
             </div>
             <IconButton
-                label="Remove promotion"
+                :label="`Remove promotion ${appliedPromotion.code ?? appliedPromotion.name}`"
                 size="sm"
                 :disabled="isApplying"
                 class="-mt-1 -mr-1"
@@ -89,7 +91,7 @@ function submit() {
 
         <form
             class="flex flex-col gap-2"
-            aria-label="Promo code"
+            aria-label="Apply a promotion"
             @submit.prevent="submit"
         >
             <label :for="inputId" class="text-sm font-medium text-ink">
@@ -107,17 +109,20 @@ function submit() {
                 <Button
                     type="submit"
                     variant="outline"
-                    aria-label="Apply promo code"
                     :loading="isApplying"
                     :disabled="!code.trim()"
                 >
-                    Apply
+                    Apply<span class="sr-only"> promo code</span>
                 </Button>
             </div>
             <p v-if="error" class="text-xs text-danger-600" role="alert">
                 {{ error }}
             </p>
-            <p v-if="success" class="text-xs text-success-700" role="status">
+            <p
+                class="text-xs text-success-700"
+                role="status"
+                aria-label="Promo code status"
+            >
                 {{ success }}
             </p>
         </form>
@@ -189,11 +194,11 @@ function submit() {
                         v-else-if="offer.is_eligible"
                         size="sm"
                         variant="outline"
-                        :aria-label="`Apply offer ${offer.name}`"
                         :disabled="isApplying"
                         @click="applyOffer(offer.id)"
                     >
-                        {{ appliedPromotion ? 'Switch' : 'Apply' }}
+                        {{ appliedPromotion ? 'Switch' : 'Apply'
+                        }}<span class="sr-only"> offer {{ offer.name }}</span>
                     </Button>
                     <Badge v-else>Locked</Badge>
                 </li>

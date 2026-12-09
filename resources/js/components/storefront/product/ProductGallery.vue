@@ -30,6 +30,15 @@ const activeImage = computed(() => {
     return props.images[activeIndex.value] || props.images[0];
 });
 
+/** The alt text, plus the position when there are several, so the shown image can be told apart. */
+const mainImageAlt = computed(() => {
+    const alt = activeImage.value?.alt_text || props.productName;
+
+    return props.images.length > 1
+        ? `${alt} (image ${activeIndex.value + 1} of ${props.images.length})`
+        : alt;
+});
+
 function openLightbox() {
     if (!activeImage.value) return;
     isZoomed.value = false;
@@ -74,7 +83,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div :class="cn('flex flex-col gap-4 lg:flex-row-reverse', props.class)">
+    <div
+        :class="cn('flex flex-col gap-4 lg:flex-row-reverse', props.class)"
+        role="group"
+        aria-label="Product gallery"
+    >
         <!-- Main image -->
         <button
             type="button"
@@ -87,7 +100,7 @@ onUnmounted(() => {
                 :src="resolveStorageUrl(activeImage.path)"
                 :srcset="activeImage.srcset ?? undefined"
                 sizes="(min-width: 1024px) 50vw, 100vw"
-                :alt="activeImage.alt_text || productName"
+                :alt="mainImageAlt"
                 fetchpriority="high"
                 class="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                 @error="showPlaceholderOnError"
@@ -128,7 +141,7 @@ onUnmounted(() => {
                     )
                 "
                 :aria-label="`Show image ${idx + 1} of ${images.length}`"
-                :aria-current="activeIndex === idx"
+                :aria-pressed="activeIndex === idx"
                 @click="activeIndex = idx"
             >
                 <img
@@ -161,7 +174,11 @@ onUnmounted(() => {
                     tabindex="-1"
                 >
                     <div class="flex items-center justify-between gap-4">
-                        <p class="truncate text-sm">
+                        <p
+                            class="truncate text-sm"
+                            role="status"
+                            aria-label="Image position"
+                        >
                             <span class="tabular-nums">
                                 {{ activeIndex + 1 }} / {{ images.length }}
                             </span>

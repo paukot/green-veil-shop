@@ -29,8 +29,12 @@ const buttonId = useId();
                 <span
                     v-if="count"
                     class="flex size-6 items-center justify-center rounded-full bg-rose-100 text-xs font-semibold text-rose-800"
+                    aria-hidden="true"
                 >
                     {{ count }}
+                </span>
+                <span v-if="count" class="sr-only">
+                    ({{ count }} selected)
                 </span>
             </span>
             <ChevronDownIcon

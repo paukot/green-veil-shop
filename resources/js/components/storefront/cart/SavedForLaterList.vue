@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import type { CartItemData } from '@/types/storefront';
+import { cartLineLabel } from '@/lib/formatters';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { ShoppingBagIcon, Trash2Icon } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
@@ -40,6 +41,8 @@ const emit = defineEmits<{
             <li
                 v-for="item in items"
                 :key="item.variant_id"
+                :aria-labelledby="`saved-line-${item.variant_id}-name`"
+                :data-variant-id="item.variant_id"
                 class="flex items-center gap-4 py-4"
             >
                 <component
@@ -62,6 +65,7 @@ const emit = defineEmits<{
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <component
                         :is="item.slug ? Link : 'span'"
+                        :id="`saved-line-${item.variant_id}-name`"
                         :href="
                             item.slug ? productShow.url(item.slug) : undefined
                         "
@@ -69,6 +73,9 @@ const emit = defineEmits<{
                     >
                         {{ item.name }}
                     </component>
+                    <p v-if="item.variant_name" class="text-sm text-ink-muted">
+                        {{ item.variant_name }}
+                    </p>
                     <p class="text-sm text-ink-muted tabular-nums">
                         {{ item.price.formatted }}
                     </p>
@@ -78,7 +85,6 @@ const emit = defineEmits<{
                     <Button
                         size="sm"
                         variant="outline"
-                        :aria-label="`Move ${item.name} to bag`"
                         @click="emit('move-to-cart', item.variant_id)"
                     >
                         <template #icon>
@@ -87,11 +93,11 @@ const emit = defineEmits<{
                                 aria-hidden="true"
                             />
                         </template>
-                        <span class="hidden sm:inline">Move to bag</span>
-                        <span class="sm:hidden">Add</span>
+                        Move to bag
+                        <span class="sr-only">{{ cartLineLabel(item) }}</span>
                     </Button>
                     <IconButton
-                        :label="`Remove ${item.name} from saved items`"
+                        :label="`Remove ${cartLineLabel(item)} from saved items`"
                         size="sm"
                         class="hover:text-danger-600"
                         @click="emit('remove-item', item.variant_id)"

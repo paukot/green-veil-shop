@@ -10,6 +10,7 @@ import CartItemList from '@/components/storefront/cart/CartItemList.vue';
 import CartPromotionCard from '@/components/storefront/cart/CartPromotionCard.vue';
 import CartSummaryCard from '@/components/storefront/cart/CartSummaryCard.vue';
 import SavedForLaterList from '@/components/storefront/cart/SavedForLaterList.vue';
+import CartItemSkeleton from '@/components/storefront/skeletons/CartItemSkeleton.vue';
 import { useCart } from '@/composables/useCart';
 import { useBagPromotions } from '@/composables/usePromotionCode';
 import { useSavedForLater } from '@/composables/useSavedForLater';
@@ -90,7 +91,7 @@ async function proceedToCheckout() {
         >
             <section
                 class="flex min-w-0 flex-col gap-12 lg:col-span-8"
-                aria-label="Bag items"
+                aria-label="Your bag"
             >
                 <CartItemList
                     :items="cart.items.value"
@@ -111,7 +112,7 @@ async function proceedToCheckout() {
 
             <aside
                 class="flex flex-col gap-6 lg:sticky lg:top-sticky lg:col-span-4"
-                aria-label="Order summary"
+                aria-label="Bag summary"
             >
                 <CartSummaryCard
                     :item-count="cart.count.value"
@@ -153,6 +154,9 @@ async function proceedToCheckout() {
                 </ul>
             </aside>
         </div>
+
+        <!-- The bag is read from this browser once the page has mounted; until then it is not empty, just unknown. -->
+        <CartItemSkeleton v-else-if="!cart.isInitialized.value" :count="3" />
 
         <div v-else class="flex flex-col gap-12">
             <CartEmptyState />

@@ -70,6 +70,7 @@ function decrementFromBag() {
     <article
         class="group relative flex flex-col gap-4"
         :aria-labelledby="`product-card-name-${product.id}`"
+        :data-product-id="product.id"
     >
         <!-- Image -->
         <div
@@ -101,7 +102,9 @@ function decrementFromBag() {
                     tone="inverse"
                     class="bg-clay-700"
                 >
-                    −{{ product.discount_percentage }}%
+                    <span class="sr-only">Discount </span>-{{
+                        product.discount_percentage
+                    }}%
                 </Badge>
                 <Badge v-if="!product.is_in_stock" tone="neutral">
                     Sold out
@@ -192,9 +195,10 @@ function decrementFromBag() {
                     :href="productShow.url(product.slug)"
                     variant="outline"
                     class="shrink-0"
-                    :aria-label="`Choose an option of ${product.name}`"
                 >
-                    Choose
+                    Choose<span class="sr-only">
+                        options for {{ product.name }}</span
+                    >
                 </Button>
 
                 <template v-else-if="product.is_in_stock">
@@ -239,12 +243,13 @@ function decrementFromBag() {
                                 aria-hidden="true"
                             />
                         </button>
-                        <span
+                        <output
                             class="w-6 text-center text-sm font-semibold tabular-nums"
+                            aria-label="Current quantity"
                             aria-live="polite"
                         >
                             {{ quantityInCart }}
-                        </span>
+                        </output>
                         <button
                             type="button"
                             class="flex size-12 items-center justify-center rounded-full transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40"

@@ -43,6 +43,7 @@ const shown = computed(() => hovered.value ?? model.value ?? 0);
                         v-model="model"
                         type="radio"
                         class="sr-only"
+                        aria-required="true"
                         :name="groupName"
                         :value="index + 1"
                     />

@@ -70,3 +70,16 @@ export function formatDiscount(
 
     return formatCents(discountValue).replace(/[.,]00(?=\D*$)/, '');
 }
+
+/**
+ * How a bag line is named in controls ("Remove ... from bag"): the product, plus its shade or
+ * size when it has one, so two variants of one product stay distinguishable.
+ */
+export function cartLineLabel(item: {
+    name: string;
+    variant_name?: string | null;
+}): string {
+    return item.variant_name && item.variant_name !== item.name
+        ? `${item.name} (${item.variant_name})`
+        : item.name;
+}

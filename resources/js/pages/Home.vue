@@ -78,6 +78,8 @@ const storyImage = computed(() =>
         :json-ld="jsonLd"
     />
 
+    <h1 class="sr-only">Green Veil: skincare, makeup and beauty essentials</h1>
+
     <HeroSlider :slides="heroSlides" />
 
     <!-- Pillars -->
@@ -85,7 +87,6 @@ const storyImage = computed(() =>
         <Container>
             <ul
                 class="grid grid-cols-1 gap-6 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8"
-                aria-label="Our promises"
             >
                 <li
                     v-for="pillar in pillars"
@@ -115,17 +116,21 @@ const storyImage = computed(() =>
     </section>
 
     <!-- Departments -->
-    <Section v-if="featuredCategories.length > 0" aria-label="Departments">
+    <Section
+        v-if="featuredCategories.length > 0"
+        aria-labelledby="home-departments-heading"
+    >
         <div class="flex flex-col gap-8 lg:gap-12">
             <PageHeader
                 level="section"
+                heading-id="home-departments-heading"
                 eyebrow="Departments"
                 title="Shop by ritual"
                 description="From morning cleansers to evening fragrance, find the step your routine is missing."
             >
                 <template #actions>
                     <Button :href="productsIndex.url()" variant="link">
-                        View all
+                        View all<span class="sr-only"> products</span>
                         <template #trailing>
                             <ArrowRightIcon class="size-4" aria-hidden="true" />
                         </template>
@@ -145,17 +150,18 @@ const storyImage = computed(() =>
     <PromoBanner :promotions="promotions" />
 
     <!-- Bestsellers -->
-    <Section aria-label="Bestsellers">
+    <Section aria-labelledby="home-bestsellers-heading">
         <div class="flex flex-col gap-8 lg:gap-12">
             <PageHeader
                 level="section"
+                heading-id="home-bestsellers-heading"
                 eyebrow="Bestsellers"
                 title="Loved by our community"
                 description="The formulas customers come back for, season after season."
             >
                 <template #actions>
                     <Button :href="productsIndex.url()" variant="link">
-                        Shop all
+                        Shop all<span class="sr-only"> products</span>
                         <template #trailing>
                             <ArrowRightIcon class="size-4" aria-hidden="true" />
                         </template>
@@ -169,6 +175,7 @@ const storyImage = computed(() =>
                 <ProductGrid
                     v-if="featuredProducts"
                     :products="featuredProducts"
+                    label="Bestsellers"
                 />
             </WhenVisible>
         </div>

@@ -8,10 +8,12 @@ import { cn } from '@/lib/utils';
 const props = withDefaults(
     defineProps<{
         title: string;
+        /** Id for the heading, so the section around it can be named with `aria-labelledby`. */
+        headingId?: string;
         eyebrow?: string;
         description?: string;
-        /** page renders an h1, section an h2. */
-        level?: 'page' | 'section';
+        /** page renders an h1, section an h2, text a paragraph styled like the page title. */
+        level?: 'page' | 'section' | 'text';
         align?: 'start' | 'center';
         /** Light text for dark bands. */
         inverse?: boolean;
@@ -57,13 +59,14 @@ const props = withDefaults(
                 {{ eyebrow }}
             </p>
             <component
-                :is="level === 'page' ? 'h1' : 'h2'"
+                :is="level === 'page' ? 'h1' : level === 'section' ? 'h2' : 'p'"
+                :id="headingId"
                 :class="
                     cn(
                         'font-serif tracking-tight text-balance',
-                        level === 'page'
-                            ? 'text-4xl lg:text-6xl'
-                            : 'text-3xl lg:text-4xl',
+                        level === 'section'
+                            ? 'text-3xl lg:text-4xl'
+                            : 'text-4xl lg:text-6xl',
                         inverse ? 'text-cream-50' : 'text-ink',
                     )
                 "

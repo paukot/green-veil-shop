@@ -27,11 +27,12 @@ const pageTitle = computed(() => {
     <Section
         spacing="sm"
         class="border-b border-border"
-        aria-label="Catalog header"
+        aria-labelledby="catalog-heading"
     >
         <PageHeader
+            heading-id="catalog-heading"
             :eyebrow="filters.q ? 'Search results' : 'The collection'"
-            :title="filters.q ? `“${filters.q}”` : 'All products'"
+            :title="filters.q ? `&quot;${filters.q}&quot;` : 'All products'"
             :description="
                 filters.q
                     ? 'Products matching your search.'

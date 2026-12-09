@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { SelectField, TextField } from '@/components/form';
 import type { SelectOption } from '@/components/form';
 
@@ -25,6 +26,19 @@ const props = withDefaults(
 
 const model = defineModel<AddressData>({ required: true });
 
+/** Checkout holds two address forms, so browsers need to know which one autofill belongs to. */
+const autofillSection = computed(() =>
+    ['shipping', 'billing'].includes(props.idPrefix)
+        ? `${props.idPrefix} `
+        : '',
+);
+
+const groupLabel = computed(() =>
+    props.idPrefix === 'address'
+        ? 'Address details'
+        : `${props.idPrefix.replace(/_/g, ' ')} address`,
+);
+
 /** Errors are keyed `prefix.field` in nested forms and plain `field` when the prefix is empty. */
 function errorFor(field: keyof AddressData): string | undefined {
     return props.errors[
@@ -34,16 +48,13 @@ function errorFor(field: keyof AddressData): string | undefined {
 </script>
 
 <template>
-    <div
-        class="space-y-4"
-        role="group"
-        :aria-label="`${idPrefix.replace(/_/g, ' ')} address`"
-    >
+    <div class="space-y-4" role="group" :aria-label="groupLabel">
         <TextField
             :id="`${idPrefix}_line1`"
             v-model="model.line1"
             label="Address Line 1"
             required
+            :autocomplete="`${autofillSection}address-line1`"
             placeholder="42 Willowbrook Lane"
             :error="errorFor('line1')"
         />
@@ -53,6 +64,7 @@ function errorFor(field: keyof AddressData): string | undefined {
             v-model="model.line2"
             label="Apartment, suite, unit"
             subtext="(optional)"
+            :autocomplete="`${autofillSection}address-line2`"
             placeholder="Apt 3B"
             :error="errorFor('line2')"
         />
@@ -63,6 +75,7 @@ function errorFor(field: keyof AddressData): string | undefined {
                 v-model="model.city"
                 label="City"
                 required
+                :autocomplete="`${autofillSection}address-level2`"
                 placeholder="Dublin"
                 :error="errorFor('city')"
             />
@@ -72,6 +85,7 @@ function errorFor(field: keyof AddressData): string | undefined {
                 v-model="model.postal_code"
                 label="Postal Code / Eircode"
                 required
+                :autocomplete="`${autofillSection}postal-code`"
                 placeholder="D02 X285"
                 :error="errorFor('postal_code')"
             />
@@ -81,6 +95,7 @@ function errorFor(field: keyof AddressData): string | undefined {
                 v-model="model.country"
                 label="Country"
                 required
+                :autocomplete="`${autofillSection}country`"
                 :options="countryOptions"
                 :error="errorFor('country')"
             />

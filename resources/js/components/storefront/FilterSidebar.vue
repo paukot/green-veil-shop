@@ -171,7 +171,7 @@ function clearAllFilters() {
 </script>
 
 <template>
-    <div class="flex flex-col" role="group" aria-label="Filters and sorting">
+    <div class="flex flex-col" role="group" aria-label="Filter options">
         <FilterAccordion v-model:is-open="openSections.sort" title="Sort by">
             <SelectInput
                 v-model="selectedSort"
@@ -194,12 +194,12 @@ function clearAllFilters() {
             title="Categories"
             :count="selectedCategory ? 1 : 0"
         >
-            <ul
+            <div
                 class="flex max-h-64 flex-col overflow-y-auto"
                 role="radiogroup"
                 aria-label="Categories"
             >
-                <li>
+                <div>
                     <label
                         class="flex h-8 cursor-pointer items-center gap-3 text-sm text-ink-muted hover:text-ink"
                     >
@@ -218,8 +218,8 @@ function clearAllFilters() {
                             All categories
                         </span>
                     </label>
-                </li>
-                <li v-for="cat in categories" :key="cat.id">
+                </div>
+                <div v-for="cat in categories" :key="cat.id">
                     <label
                         class="flex h-8 cursor-pointer items-center gap-3 text-sm text-ink-muted hover:text-ink"
                     >
@@ -238,12 +238,15 @@ function clearAllFilters() {
                         >
                             {{ cat.name }}
                         </span>
-                        <span class="text-xs text-ink-subtle tabular-nums">
+                        <span
+                            class="text-xs text-ink-subtle tabular-nums"
+                            aria-hidden="true"
+                        >
                             {{ cat.products_count }}
                         </span>
                     </label>
-                </li>
-            </ul>
+                </div>
+            </div>
         </FilterAccordion>
 
         <FilterSection
@@ -261,7 +264,11 @@ function clearAllFilters() {
             v-model:is-open="openSections.price"
             :title="`Price (${currencySymbol()})`"
         >
-            <div class="flex items-center gap-2">
+            <div
+                class="flex items-center gap-2"
+                role="group"
+                aria-label="Price range"
+            >
                 <TextInput
                     v-model="minPrice"
                     type="number"
@@ -286,7 +293,11 @@ function clearAllFilters() {
             </div>
         </FilterAccordion>
 
-        <div class="border-b border-border py-4">
+        <div
+            class="border-b border-border py-4"
+            role="group"
+            aria-label="Availability and rating"
+        >
             <CheckboxField
                 :id="`${idPrefix}-filter-in-stock`"
                 v-model="inStock"
@@ -295,7 +306,7 @@ function clearAllFilters() {
             <CheckboxField
                 :id="`${idPrefix}-filter-highly-rated`"
                 v-model="highlyRated"
-                label="Rated 4★ & up"
+                label="Rated 4 stars & up"
                 wrapper-class="mt-3"
             />
         </div>

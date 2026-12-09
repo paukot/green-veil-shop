@@ -129,8 +129,9 @@ const priceMeta = computed(() =>
                 :discount-percentage="product.discount_percentage"
             />
 
-            <div
+            <section
                 class="flex min-w-0 flex-col gap-8 lg:sticky lg:top-sticky lg:col-span-5"
+                aria-labelledby="product-title"
             >
                 <!-- Brand, title and price -->
                 <div class="flex flex-col gap-4">
@@ -158,6 +159,7 @@ const priceMeta = computed(() =>
                     </div>
 
                     <h1
+                        id="product-title"
                         class="font-serif text-4xl tracking-tight text-balance text-ink lg:text-5xl"
                     >
                         {{ product.name }}
@@ -170,6 +172,7 @@ const priceMeta = computed(() =>
                     <a
                         v-if="product.rating_count > 0 && product.rating_avg"
                         href="#reviews"
+                        :aria-label="`Rated ${product.rating_avg.toFixed(1)} out of 5 from ${product.rating_count} ${product.rating_count === 1 ? 'review' : 'reviews'}`"
                         class="flex items-center gap-2 self-start text-sm text-ink-muted hover:text-ink"
                     >
                         <StarRating :value="product.rating_avg" size="md" />
@@ -200,14 +203,18 @@ const priceMeta = computed(() =>
                             <span v-if="product.volume">
                                 {{ product.volume }} {{ product.unit || 'ml' }}
                             </span>
-                            <span v-if="product.volume && unitPriceLabel">
+                            <span
+                                v-if="product.volume && unitPriceLabel"
+                                aria-hidden="true"
+                            >
                                 ·
                             </span>
                             <span v-if="unitPriceLabel">
                                 {{ unitPriceLabel }}
                             </span>
                             <span v-if="selectedVariant">
-                                · SKU {{ selectedVariant.sku }}
+                                <span aria-hidden="true">·</span> SKU
+                                {{ selectedVariant.sku }}
                             </span>
                         </p>
                     </div>
@@ -298,7 +305,7 @@ const priceMeta = computed(() =>
                         {{ promise.label }}
                     </li>
                 </ul>
-            </div>
+            </section>
         </div>
 
         <ProductDisclosureTabs
@@ -319,11 +326,12 @@ const priceMeta = computed(() =>
     <Section
         v-if="!relatedProducts || relatedProducts.length > 0"
         tone="sunken"
-        aria-label="Related products"
+        aria-labelledby="related-products-heading"
     >
         <div class="flex flex-col gap-8 lg:gap-12">
             <PageHeader
                 level="section"
+                heading-id="related-products-heading"
                 eyebrow="Pairs well with"
                 title="Complete your ritual"
             />
@@ -334,6 +342,7 @@ const priceMeta = computed(() =>
                 <ProductGrid
                     v-if="relatedProducts && relatedProducts.length > 0"
                     :products="relatedProducts"
+                    label="Related products"
                 />
             </WhenVisible>
         </div>

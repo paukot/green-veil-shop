@@ -94,17 +94,24 @@ const { stop } = usePoll(
                     <ClockIcon v-else class="size-6" aria-hidden="true" />
                 </span>
 
-                <Badge v-if="isPaid" tone="success">Payment confirmed</Badge>
-                <Badge v-else-if="isPendingPayment" tone="brand">
-                    Confirming payment
-                </Badge>
-                <Badge
-                    v-else-if="order.paymentOption?.driver === 'bank_transfer'"
-                    tone="warning"
-                >
-                    Awaiting bank transfer
-                </Badge>
-                <Badge v-else tone="brand">Pay on delivery</Badge>
+                <!-- Always present, so a status that changes while the page is open is announced. -->
+                <div class="flex" role="status" aria-label="Payment status">
+                    <Badge v-if="isPaid" tone="success">
+                        Payment confirmed
+                    </Badge>
+                    <Badge v-else-if="isPendingPayment" tone="brand">
+                        Confirming payment
+                    </Badge>
+                    <Badge
+                        v-else-if="
+                            order.paymentOption?.driver === 'bank_transfer'
+                        "
+                        tone="warning"
+                    >
+                        Awaiting bank transfer
+                    </Badge>
+                    <Badge v-else tone="brand">Pay on delivery</Badge>
+                </div>
 
                 <h1
                     class="font-serif text-4xl tracking-tight text-ink lg:text-5xl"
@@ -170,13 +177,15 @@ const { stop } = usePoll(
 
             <section
                 class="flex flex-col gap-4 border-t border-border pt-8"
-                aria-label="Order items"
+                aria-labelledby="order-items-heading"
             >
-                <h2 class="font-serif text-2xl text-ink">Your order</h2>
-                <ul
-                    class="flex flex-col divide-y divide-border"
-                    aria-label="Ordered items"
+                <h2
+                    id="order-items-heading"
+                    class="font-serif text-2xl text-ink"
                 >
+                    Your order
+                </h2>
+                <ul class="flex flex-col divide-y divide-border">
                     <OrderLineItem
                         v-for="item in order.items"
                         :key="item.id"
@@ -184,7 +193,6 @@ const { stop } = usePoll(
                     />
                 </ul>
                 <PriceBreakdown
-                    test-id-prefix="checkout-success"
                     :subtotal="order.subtotal"
                     :discount="order.discount"
                     :shipping="order.shipping"

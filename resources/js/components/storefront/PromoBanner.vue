@@ -36,10 +36,15 @@ function discountLabel(promo: PromotionBanner): string {
 </script>
 
 <template>
-    <Section v-if="promotions.length > 0" tone="accent" aria-label="Offers">
+    <Section
+        v-if="promotions.length > 0"
+        tone="accent"
+        aria-labelledby="home-offers-heading"
+    >
         <div class="flex flex-col gap-8">
             <PageHeader
                 level="section"
+                heading-id="home-offers-heading"
                 eyebrow="Offers"
                 title="Rituals, for less"
                 description="Apply a code at checkout or pick an offer in your bag."
@@ -59,9 +64,9 @@ function discountLabel(promo: PromotionBanner): string {
                             {{ discountLabel(promo) }}
                             <span class="text-2xl">off</span>
                         </p>
-                        <p class="text-base font-medium text-ink">
+                        <h3 class="text-base font-medium text-ink">
                             {{ promo.name }}
-                        </p>
+                        </h3>
                         <p
                             v-if="promo.description"
                             class="line-clamp-2 text-sm text-ink-muted"
@@ -88,11 +93,7 @@ function discountLabel(promo: PromotionBanner): string {
                                 {{ promo.code }}
                             </span>
                             <IconButton
-                                :label="
-                                    copiedCode === promo.code
-                                        ? 'Code copied'
-                                        : `Copy code ${promo.code}`
-                                "
+                                :label="`Copy code ${promo.code}`"
                                 size="sm"
                                 @click="copyCode(promo.code)"
                             >
@@ -115,5 +116,8 @@ function discountLabel(promo: PromotionBanner): string {
                 </li>
             </ul>
         </div>
+        <p class="sr-only" role="status" aria-label="Copy status">
+            {{ copiedCode ? `Code ${copiedCode} copied` : '' }}
+        </p>
     </Section>
 </template>

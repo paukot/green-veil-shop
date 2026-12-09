@@ -8,9 +8,9 @@ import { HeartIcon } from '@lucide/vue';
 const props = withDefaults(
     defineProps<{
         productId: number;
-        productName?: string;
+        productName: string;
         size?: 'sm' | 'md' | 'lg';
-        variant?: 'circle' | 'pill' | 'icon';
+        variant?: 'circle' | 'icon';
     }>(),
     {
         size: 'md',
@@ -43,10 +43,6 @@ const iconSizeClasses = computed(() =>
 );
 
 const wrapperClasses = computed(() => {
-    if (props.variant === 'pill') {
-        return 'h-12 gap-2 rounded-full border border-border-strong bg-surface-raised px-6 text-xs font-semibold tracking-wider uppercase hover:border-ink';
-    }
-
     const size = props.size === 'sm' ? 'size-8' : 'size-12';
 
     if (props.variant === 'icon') {
@@ -67,13 +63,7 @@ const wrapperClasses = computed(() => {
             isFavourited ? 'text-clay-600' : 'text-ink hover:text-clay-600',
         ]"
         :aria-pressed="isFavourited"
-        :aria-label="
-            variant === 'pill'
-                ? undefined
-                : isFavourited
-                  ? `Remove ${productName || 'product'} from favourites`
-                  : `Save ${productName || 'product'} to favourites`
-        "
+        :aria-label="`Add ${productName} to favourites`"
     >
         <HeartIcon
             :class="[
@@ -83,8 +73,5 @@ const wrapperClasses = computed(() => {
             ]"
             aria-hidden="true"
         />
-        <span v-if="variant === 'pill'" class="select-none">
-            {{ isFavourited ? 'Saved' : 'Save to wishlist' }}
-        </span>
     </button>
 </template>

@@ -4,13 +4,25 @@ import { computed } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { CATALOG_RELOAD_PROPS, FACETS, parseList } from '@/lib/catalogFacets';
 import { formatMajorUnits } from '@/lib/money';
-import type { CatalogFilters, FilterFacets } from '@/types/storefront';
+import type {
+    CatalogFilters,
+    CategoryFilterItem,
+    FilterFacets,
+} from '@/types/storefront';
 
-const props = defineProps<{
-    filters: CatalogFilters;
-    facets?: FilterFacets;
-    baseUrl: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        filters: CatalogFilters;
+        facets?: FilterFacets;
+        /** Lets the category chip show the category's name instead of its slug. */
+        categories?: CategoryFilterItem[];
+        baseUrl: string;
+    }>(),
+    {
+        facets: undefined,
+        categories: () => [],
+    },
+);
 
 export type FilterChip = {
     key: keyof CatalogFilters;
@@ -36,7 +48,10 @@ const activeChips = computed<FilterChip[]>(() => {
         chips.push({
             key: 'category',
             value: f.category,
-            label: `Category: ${f.category}`,
+            label: `Category: ${
+                props.categories.find((cat) => cat.slug === f.category)?.name ??
+                f.category
+            }`,
             isMulti: false,
         });
     }
@@ -45,7 +60,7 @@ const activeChips = computed<FilterChip[]>(() => {
         chips.push({
             key: 'in_stock',
             value: 'true',
-            label: 'In Stock Only',
+            label: 'In stock only',
             isMulti: false,
         });
     }
@@ -54,7 +69,7 @@ const activeChips = computed<FilterChip[]>(() => {
         chips.push({
             key: 'min_rating',
             value: String(f.min_rating),
-            label: `Rated ${f.min_rating}★ & up`,
+            label: `Rated ${f.min_rating} stars & up`,
             isMulti: false,
         });
     }

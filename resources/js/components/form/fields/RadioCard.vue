@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import RadioInput from '@/components/form/primitives/RadioInput.vue';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +25,15 @@ const props = withDefaults(defineProps<Props>(), {
 
 const model = defineModel<string | number>();
 const isSelected = computed(() => model.value === props.value);
+
+/**
+ * The whole card is the label, which would make the radio's accessible name the title plus
+ * price, subtitle and any demo text. Pointing the name at the title alone keeps it exact
+ * ("Standard delivery"), and the rest becomes the description.
+ */
+const titleId = useId();
+const detailsId = useId();
+const trailingId = useId();
 </script>
 
 <template>
@@ -55,39 +64,49 @@ const isSelected = computed(() => model.value === props.value);
                 :value="value"
                 :name="name"
                 :disabled="disabled"
+                :aria-labelledby="titleId"
+                :aria-describedby="`${detailsId} ${trailingId}`"
                 :class="align === 'start' ? 'mt-1' : ''"
             />
             <div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <slot name="title">
-                        <span class="text-sm font-medium text-ink">
-                            {{ title }}
-                        </span>
-                    </slot>
+                    <span :id="titleId">
+                        <slot name="title">
+                            <span class="text-sm font-medium text-ink">
+                                {{ title }}
+                            </span>
+                        </slot>
+                    </span>
                     <slot name="badge" />
                 </div>
 
-                <slot name="subtitle">
-                    <span
-                        v-if="subtitle"
-                        class="mt-1 block text-xs text-ink-muted"
-                    >
-                        {{ subtitle }}
-                    </span>
-                </slot>
+                <div :id="detailsId">
+                    <slot name="subtitle">
+                        <span
+                            v-if="subtitle"
+                            class="mt-1 block text-xs text-ink-muted"
+                        >
+                            {{ subtitle }}
+                        </span>
+                    </slot>
 
-                <slot name="description">
-                    <span
-                        v-if="description"
-                        class="mt-1 block text-xs text-ink-subtle"
-                    >
-                        {{ description }}
-                    </span>
-                </slot>
+                    <slot name="description">
+                        <span
+                            v-if="description"
+                            class="mt-1 block text-xs text-ink-subtle"
+                        >
+                            {{ description }}
+                        </span>
+                    </slot>
+                </div>
             </div>
         </div>
 
-        <div v-if="$slots.trailing" class="shrink-0 text-right">
+        <div
+            v-if="$slots.trailing"
+            :id="trailingId"
+            class="shrink-0 text-right"
+        >
             <slot name="trailing" />
         </div>
     </label>

@@ -68,6 +68,29 @@ const showDropdown = computed(
     () => isOpen.value && (hasQuery.value || showRecent.value),
 );
 
+/** The listbox is swapped for a skeleton while suggestions load, so only point at it when it exists. */
+const isListboxShown = computed(
+    () => showDropdown.value && !(isLoading.value && hasQuery.value),
+);
+
+/** Spoken once suggestions settle: a persistent live region, since the list itself is not one. */
+const resultsAnnouncement = computed(() => {
+    if (!hasQuery.value || !isOpen.value) {
+        return '';
+    }
+
+    if (isLoading.value) {
+        return 'Searching';
+    }
+
+    const total =
+        suggestions.value.categories.length + suggestions.value.products.length;
+
+    return total === 0
+        ? 'No suggestions'
+        : `${total} ${total === 1 ? 'suggestion' : 'suggestions'} available`;
+});
+
 /** Recent searches, then collections, then products: the order they appear on screen. */
 const options = computed<SearchOption[]>(() => {
     const list: SearchOption[] = [];
@@ -202,6 +225,15 @@ function onEnter() {
         class="relative w-full"
         @keydown="handleKeydown"
     >
+        <p
+            class="sr-only"
+            role="status"
+            aria-label="Search suggestions status"
+            aria-live="polite"
+        >
+            {{ resultsAnnouncement }}
+        </p>
+
         <div class="relative">
             <span
                 class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-ink-subtle"
@@ -224,7 +256,7 @@ function onEnter() {
                 type="text"
                 role="combobox"
                 :aria-expanded="showDropdown"
-                :aria-controls="listboxId"
+                :aria-controls="isListboxShown ? listboxId : undefined"
                 :aria-activedescendant="activeOptionId"
                 aria-autocomplete="list"
                 aria-label="Search products"
@@ -444,7 +476,6 @@ function onEnter() {
                         suggestions.products.length === 0 &&
                         suggestions.categories.length === 0
                     "
-                    role="status"
                     class="flex flex-col gap-2 p-8 text-center"
                 >
                     <p class="text-sm font-medium text-ink">

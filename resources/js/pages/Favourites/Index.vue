@@ -37,16 +37,16 @@ const displayedProducts = computed(() => {
 
         <section class="flex flex-col gap-6" aria-labelledby="wishlist-heading">
             <div class="flex flex-col gap-2">
-                <h2 id="wishlist-heading" class="font-serif text-3xl text-ink">
+                <h1 id="wishlist-heading" class="font-serif text-3xl text-ink">
                     Saved
-                </h2>
+                </h1>
                 <p class="text-sm text-ink-muted">
                     Your favourite formulas, in one place.
                 </p>
             </div>
             <WishlistContent
                 :products="displayedProducts"
-                :loading="isLoading"
+                :loading="isLoading || !favourites.isInitialized.value"
                 empty-title="Nothing saved yet"
             />
         </section>
@@ -58,9 +58,10 @@ const displayedProducts = computed(() => {
         <Section
             spacing="sm"
             class="border-b border-border"
-            aria-label="Wishlist header"
+            aria-labelledby="wishlist-heading"
         >
             <PageHeader
+                heading-id="wishlist-heading"
                 eyebrow="Wishlist"
                 title="Saved for later"
                 description="Your favourite formulas, in one place. Sign in to keep them across devices."
@@ -70,7 +71,7 @@ const displayedProducts = computed(() => {
         <Container class="py-8 lg:py-12">
             <WishlistContent
                 :products="displayedProducts"
-                :loading="isLoading"
+                :loading="isLoading || !favourites.isInitialized.value"
                 :show-browse-link="true"
                 empty-title="Your wishlist is empty"
             />

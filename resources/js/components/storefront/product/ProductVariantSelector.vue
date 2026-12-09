@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useId } from 'vue';
 import Badge from '@/components/ui/Badge.vue';
 import { cn } from '@/lib/utils';
 import type { ProductVariantItem } from '@/types/storefront';
@@ -14,13 +15,15 @@ defineProps<{
 const emit = defineEmits<{
     (e: 'select', variant: ProductVariantItem): void;
 }>();
+
+const labelId = useId();
 </script>
 
 <template>
     <div class="flex flex-col gap-4">
         <div v-if="variants && variants.length > 1" class="flex flex-col gap-3">
             <p class="flex items-baseline gap-2 text-sm">
-                <span class="font-medium text-ink">
+                <span :id="labelId" class="font-medium text-ink">
                     {{ variants.some((v) => v.color_hex) ? 'Shade' : 'Option' }}
                 </span>
                 <span v-if="selectedVariant" class="text-ink-muted">
@@ -31,9 +34,7 @@ const emit = defineEmits<{
             <div
                 class="flex flex-wrap items-center gap-2"
                 role="radiogroup"
-                :aria-label="
-                    variants.some((v) => v.color_hex) ? 'Shade' : 'Option'
-                "
+                :aria-labelledby="labelId"
             >
                 <template v-for="variant in variants" :key="variant.id">
                     <button
@@ -41,7 +42,11 @@ const emit = defineEmits<{
                         type="button"
                         role="radio"
                         :aria-checked="selectedVariant?.id === variant.id"
-                        :aria-label="variant.name"
+                        :aria-label="
+                            variant.is_in_stock
+                                ? variant.name
+                                : `${variant.name} (sold out)`
+                        "
                         :title="variant.name"
                         :class="
                             cn(
@@ -73,12 +78,19 @@ const emit = defineEmits<{
                         @click="emit('select', variant)"
                     >
                         {{ variant.name }}
+                        <span v-if="!variant.is_in_stock" class="sr-only">
+                            (sold out)
+                        </span>
                     </button>
                 </template>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 text-sm" role="status">
+        <div
+            class="flex flex-wrap items-center gap-2 text-sm"
+            role="status"
+            aria-label="Availability"
+        >
             <template v-if="isInStock">
                 <span
                     class="size-2 rounded-full bg-success-600"

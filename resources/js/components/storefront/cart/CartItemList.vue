@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import { QuantityInput } from '@/components/form';
+import { cartLineLabel } from '@/lib/formatters';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { CartItemData, Money } from '@/types/storefront';
 import {
@@ -73,6 +74,8 @@ const emit = defineEmits<{
             <li
                 v-for="item in items"
                 :key="item.variant_id"
+                :aria-labelledby="`bag-line-${item.variant_id}-name`"
+                :data-variant-id="item.variant_id"
                 class="flex gap-4 py-6 sm:gap-6"
             >
                 <Link
@@ -102,6 +105,7 @@ const emit = defineEmits<{
                                 {{ item.category.name }}
                             </p>
                             <Link
+                                :id="`bag-line-${item.variant_id}-name`"
                                 :href="productShow.url(item.slug)"
                                 prefetch
                                 class="font-serif text-lg leading-6 text-ink hover:text-rose-800"
@@ -128,6 +132,7 @@ const emit = defineEmits<{
                         <p
                             class="text-base font-semibold text-ink tabular-nums"
                         >
+                            <span class="sr-only">Line total </span>
                             {{ item.line_total.formatted }}
                         </p>
                     </div>
@@ -137,7 +142,7 @@ const emit = defineEmits<{
                     >
                         <QuantityInput
                             size="sm"
-                            :aria-label="`Quantity for ${item.name}`"
+                            :label="cartLineLabel(item)"
                             :model-value="item.quantity"
                             :min="1"
                             :max="item.available_quantity ?? 99"
@@ -152,7 +157,7 @@ const emit = defineEmits<{
                         />
                         <div class="flex items-center gap-2">
                             <IconButton
-                                :label="`Save ${item.name} for later`"
+                                :label="`Save ${cartLineLabel(item)} for later`"
                                 size="sm"
                                 @click="emit('save-for-later', item.variant_id)"
                             >
@@ -162,7 +167,7 @@ const emit = defineEmits<{
                                 />
                             </IconButton>
                             <IconButton
-                                :label="`Remove ${item.name} from bag`"
+                                :label="`Remove ${cartLineLabel(item)} from bag`"
                                 size="sm"
                                 class="hover:text-danger-600"
                                 @click="emit('remove-item', item.variant_id)"

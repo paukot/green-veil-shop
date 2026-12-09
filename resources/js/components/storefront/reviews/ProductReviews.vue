@@ -55,9 +55,14 @@ async function startWriting() {
     <section
         id="reviews"
         class="scroll-mt-24 border-t border-border pt-12 lg:pt-16"
-        aria-label="Customer reviews"
+        aria-labelledby="reviews-heading"
     >
-        <PageHeader level="section" eyebrow="Verified buyers" title="Reviews" />
+        <PageHeader
+            level="section"
+            heading-id="reviews-heading"
+            eyebrow="Verified buyers"
+            title="Reviews"
+        />
 
         <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
             <!-- Summary and call to action -->
@@ -224,9 +229,12 @@ async function startWriting() {
                             class="flex flex-wrap items-center gap-x-3 gap-y-1"
                         >
                             <StarRating :value="review.rating" />
-                            <p v-if="review.title" class="font-medium text-ink">
+                            <h3
+                                v-if="review.title"
+                                class="font-medium text-ink"
+                            >
                                 {{ review.title }}
-                            </p>
+                            </h3>
                         </div>
                         <p class="text-sm whitespace-pre-line text-ink-muted">
                             {{ review.body }}

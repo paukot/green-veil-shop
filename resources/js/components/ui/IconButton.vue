@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
     pressed?: boolean;
     /** Small count bubble, e.g. items in the bag. Hidden when empty or zero. */
     badge?: number | string | null;
+    /** What the badge counts, e.g. "3 items"; exposed as the button's accessible description. */
+    badgeLabel?: string | null;
     class?: string;
 }
 
@@ -26,6 +28,7 @@ const props = withDefaults(defineProps<Props>(), {
     disabled: false,
     pressed: undefined,
     badge: null,
+    badgeLabel: null,
 });
 
 const variantClasses = {
@@ -40,6 +43,8 @@ const variantClasses = {
 const showBadge = computed(
     () => props.badge !== null && props.badge !== '' && props.badge !== 0,
 );
+
+const badgeDescriptionId = useId();
 </script>
 
 <template>
@@ -50,6 +55,7 @@ const showBadge = computed(
         :disabled="href ? undefined : disabled"
         :aria-label="label"
         :aria-pressed="pressed"
+        :aria-describedby="showBadge ? badgeDescriptionId : undefined"
         :aria-disabled="href && disabled ? true : undefined"
         :tabindex="href && disabled ? -1 : undefined"
         :title="label"
@@ -63,9 +69,11 @@ const showBadge = computed(
         "
     >
         <slot />
+        <span v-if="showBadge" :id="badgeDescriptionId" class="sr-only">
+            {{ badgeLabel ?? badge }}
+        </span>
         <span
             v-if="showBadge"
-            data-testid="icon-button-badge"
             class="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-clay-600 px-1 text-xs leading-4 font-semibold text-white"
             aria-hidden="true"
         >

@@ -77,13 +77,18 @@ onBeforeUnmount(() => observer?.disconnect());
                     :disabled="!isInStock"
                     @click="emit('add')"
                 >
-                    {{
-                        justAdded
-                            ? 'Added'
-                            : isInStock
-                              ? 'Add to bag'
-                              : 'Sold out'
-                    }}
+                    <span class="sr-only">
+                        {{ isInStock ? 'Add to bag' : 'Sold out' }}
+                    </span>
+                    <span aria-hidden="true">
+                        {{
+                            justAdded
+                                ? 'Added'
+                                : isInStock
+                                  ? 'Add to bag'
+                                  : 'Sold out'
+                        }}
+                    </span>
                 </Button>
             </Container>
         </div>

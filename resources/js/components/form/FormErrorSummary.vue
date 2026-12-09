@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { TriangleAlertIcon } from '@lucide/vue';
 
 const props = defineProps<{
@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const summary = ref<HTMLElement | null>(null);
+const titleId = useId();
 
 const entries = computed(() =>
     Object.entries(props.errors)
@@ -50,12 +51,12 @@ function focusField(id: string): void {
         ref="summary"
         tabindex="-1"
         role="alert"
-        aria-labelledby="form-error-summary-title"
+        :aria-labelledby="titleId"
         class="flex items-start gap-3 rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-700 outline-none focus-visible:ring-2 focus-visible:ring-danger-600"
     >
         <TriangleAlertIcon class="mt-1 size-4 shrink-0" aria-hidden="true" />
         <div class="flex flex-col gap-2">
-            <p id="form-error-summary-title" class="font-medium">
+            <p :id="titleId" class="font-medium">
                 {{
                     entries.length === 1
                         ? 'Please fix this to continue:'

@@ -121,6 +121,7 @@ const rowClass =
                             :label="`Show ${cat.name} categories`"
                             size="sm"
                             :aria-expanded="Boolean(expandedCategories[cat.id])"
+                            :aria-controls="`mobile-menu-${cat.id}`"
                             @click="toggleCategory(cat.id)"
                         >
                             <ChevronDownIcon
@@ -137,6 +138,7 @@ const rowClass =
                     </div>
                     <ul
                         v-if="expandedCategories[cat.id] && cat.children"
+                        :id="`mobile-menu-${cat.id}`"
                         class="flex flex-col pb-2"
                     >
                         <li v-for="child in cat.children" :key="child.id">
@@ -216,7 +218,9 @@ const rowClass =
         <template v-if="!user" #footer>
             <div class="grid grid-cols-2 gap-3">
                 <Button :href="login.url()" variant="primary"> Sign in </Button>
-                <Button :href="register.url()" variant="outline"> Join </Button>
+                <Button :href="register.url()" variant="outline">
+                    Create account
+                </Button>
             </div>
         </template>
     </Drawer>

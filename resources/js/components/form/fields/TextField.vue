@@ -38,9 +38,14 @@ const autoId = useId();
 const inputId = computed(() => props.id || `field-${autoId}`);
 const errorId = computed(() => `${inputId.value}-error`);
 const hintId = computed(() => `${inputId.value}-hint`);
-const describedBy = computed(() =>
-    props.error ? errorId.value : props.hint ? hintId.value : undefined,
-);
+const describedBy = computed(() => {
+    const ids = [
+        props.subtext ? `${inputId.value}-subtext` : null,
+        props.error ? errorId.value : props.hint ? hintId.value : null,
+    ].filter(Boolean);
+
+    return ids.length > 0 ? ids.join(' ') : undefined;
+});
 </script>
 
 <template>
