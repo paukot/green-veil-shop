@@ -49,6 +49,11 @@ const amountRemaining = computed(() =>
             :aria-valuenow="progress"
             aria-valuemin="0"
             aria-valuemax="100"
+            :aria-valuetext="
+                qualifies
+                    ? 'Free delivery unlocked'
+                    : `${amountRemaining.formatted} to go for free delivery`
+            "
             aria-label="Progress to free delivery"
         >
             <div

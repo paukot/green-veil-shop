@@ -116,7 +116,7 @@ const promises = [
                                     :href="favouritesIndex.url()"
                                     class="text-cream-100 transition-colors hover:text-white"
                                 >
-                                    Favourites
+                                    Wishlist
                                 </Link>
                             </li>
                             <li>

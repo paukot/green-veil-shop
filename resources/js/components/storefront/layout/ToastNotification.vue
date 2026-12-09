@@ -44,7 +44,7 @@ async function show(type: 'success' | 'info' | 'error', message: string) {
     await nextTick();
 
     if (type === 'error') {
-        assertiveAnnouncement.value = message;
+        assertiveAnnouncement.value = `Error: ${message}`;
     } else {
         politeAnnouncement.value = message;
     }
@@ -66,10 +66,22 @@ watch(
 </script>
 
 <template>
-    <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+    <div
+        class="sr-only"
+        role="status"
+        aria-label="Notifications"
+        aria-live="polite"
+        aria-atomic="true"
+    >
         {{ politeAnnouncement }}
     </div>
-    <div class="sr-only" role="alert" aria-live="assertive" aria-atomic="true">
+    <div
+        class="sr-only"
+        role="alert"
+        aria-label="Error notifications"
+        aria-live="assertive"
+        aria-atomic="true"
+    >
         {{ assertiveAnnouncement }}
     </div>
 
@@ -81,7 +93,8 @@ watch(
     >
         <div
             v-if="showToast"
-            data-testid="toast"
+            role="group"
+            aria-label="Notification"
             v-bind="$attrs"
             :class="
                 cn(
@@ -114,7 +127,7 @@ watch(
                 />
                 <TriangleAlertIcon v-else class="size-4" aria-hidden="true" />
             </span>
-            <p class="flex-1 text-sm">
+            <p class="flex-1 text-sm" aria-hidden="true">
                 {{ toastMessage }}
             </p>
             <button

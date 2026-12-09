@@ -19,8 +19,6 @@ const props = withDefaults(
     defineProps<{
         /** Unique per rendered copy (e.g. `mobile` / `desktop`) so field ids never collide. */
         idPrefix?: string;
-        /** Appended to root/total/submit testids, e.g. `-mobile` or `-desktop`. */
-        testIdSuffix?: string;
         items: CartItemData[];
         summary: CartSummaryData;
         appliedPromotion?: AppliedPromotionData | null;
@@ -43,7 +41,6 @@ const props = withDefaults(
     }>(),
     {
         idPrefix: 'summary',
-        testIdSuffix: '',
         appliedPromotion: null,
         availablePromotions: () => [],
         selectedDelivery: null,
@@ -78,6 +75,8 @@ const props = withDefaults(
             <li
                 v-for="item in items"
                 :key="item.variant_id"
+                :aria-labelledby="`${idPrefix}-line-${item.variant_id}-name`"
+                :data-variant-id="item.variant_id"
                 class="flex items-center gap-4"
             >
                 <div class="relative size-16 shrink-0">
@@ -100,7 +99,10 @@ const props = withDefaults(
                     </span>
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <p class="truncate text-sm font-medium text-ink">
+                    <p
+                        :id="`${idPrefix}-line-${item.variant_id}-name`"
+                        class="truncate text-sm font-medium text-ink"
+                    >
                         {{ item.name }}
                     </p>
                     <p class="truncate text-xs text-ink-subtle">
@@ -118,7 +120,6 @@ const props = withDefaults(
 
         <div class="border-t border-border pt-6">
             <PriceBreakdown
-                :test-id-prefix="`checkout${testIdSuffix}`"
                 :subtotal="summary.subtotal"
                 :discount="discount"
                 :promo-code="appliedPromotion?.code"

@@ -86,10 +86,12 @@ const steps = computed<Step[]>(() => {
 <template>
     <section
         class="flex flex-col gap-6 rounded-2xl border border-border p-6"
-        aria-label="Order progress"
+        aria-labelledby="order-progress-heading"
     >
         <div class="flex items-center justify-between gap-4">
-            <h3 class="font-serif text-xl text-ink">Order progress</h3>
+            <h2 id="order-progress-heading" class="font-serif text-xl text-ink">
+                Order progress
+            </h2>
             <Badge v-if="isCancelled" tone="danger">Cancelled</Badge>
             <Badge v-else-if="isRefunded" tone="neutral">Refunded</Badge>
         </div>
@@ -160,8 +162,8 @@ const steps = computed<Step[]>(() => {
                         ]"
                     >
                         {{ step.title }}
-                        <span v-if="!step.isCompleted" class="sr-only">
-                            (not yet)
+                        <span class="sr-only">
+                            {{ step.isCompleted ? '(completed)' : '(not yet)' }}
                         </span>
                     </p>
                     <p

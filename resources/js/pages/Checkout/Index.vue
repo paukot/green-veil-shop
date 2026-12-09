@@ -295,7 +295,6 @@ function submit() {
                 <CheckoutMobileSummary :total="calculatedTotal">
                     <CheckoutOrderSummary
                         id-prefix="mobile"
-                        test-id-suffix="-mobile"
                         bare
                         :show-submit="false"
                         v-bind="summaryProps"
@@ -320,6 +319,7 @@ function submit() {
                                 v-model="form.customer_name"
                                 label="Full name"
                                 required
+                                autocomplete="name"
                                 placeholder="Lady Catherine"
                                 :error="form.errors.customer_name"
                             />
@@ -330,6 +330,7 @@ function submit() {
                                     type="email"
                                     label="Email"
                                     required
+                                    autocomplete="email"
                                     placeholder="catherine@example.com"
                                     :error="form.errors.customer_email"
                                 />
@@ -338,6 +339,7 @@ function submit() {
                                     v-model="form.customer_phone"
                                     type="tel"
                                     label="Phone"
+                                    autocomplete="tel"
                                     subtext="for delivery updates"
                                     placeholder="+353 87 123 4567"
                                     :error="form.errors.customer_phone"
@@ -479,7 +481,9 @@ function submit() {
                                 ? 'Continue to payment'
                                 : 'Place order'
                         }}
-                        · {{ calculatedTotal.formatted }}
+                        <span aria-hidden="true">
+                            · {{ calculatedTotal.formatted }}
+                        </span>
                     </Button>
                 </form>
             </div>
@@ -487,7 +491,6 @@ function submit() {
             <div class="hidden lg:col-span-5 lg:block">
                 <CheckoutOrderSummary
                     id-prefix="desktop"
-                    test-id-suffix="-desktop"
                     form-id="checkout-form"
                     v-bind="summaryProps"
                 />

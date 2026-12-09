@@ -48,10 +48,15 @@ const tabs = computed(() =>
 async function onTabKeydown(event: KeyboardEvent, index: number) {
     const delta =
         event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (delta === 0) return;
+    const isEdgeKey = event.key === 'Home' || event.key === 'End';
+    if (delta === 0 && !isEdgeKey) return;
 
     event.preventDefault();
-    const nextIndex = (index + delta + tabs.value.length) % tabs.value.length;
+    const nextIndex = isEdgeKey
+        ? event.key === 'Home'
+            ? 0
+            : tabs.value.length - 1
+        : (index + delta + tabs.value.length) % tabs.value.length;
     const nextTab = tabs.value[nextIndex];
     if (!nextTab) return;
 
@@ -131,6 +136,7 @@ const specifications = computed(() => {
         class="mt-16 flex flex-col gap-8 border-t border-border pt-12 lg:mt-24"
         aria-label="Product details"
     >
+        <h2 class="sr-only">Product details</h2>
         <div
             role="tablist"
             aria-label="Product information"
@@ -166,6 +172,7 @@ const specifications = computed(() => {
                 v-show="activeTab === 'description'"
                 :id="`${baseId}-panel-description`"
                 role="tabpanel"
+                tabindex="0"
                 :aria-labelledby="`${baseId}-tab-description`"
                 class="rich-text"
             >
@@ -179,6 +186,7 @@ const specifications = computed(() => {
                 v-show="activeTab === 'inci'"
                 :id="`${baseId}-panel-inci`"
                 role="tabpanel"
+                tabindex="0"
                 :aria-labelledby="`${baseId}-tab-inci`"
                 class="flex flex-col gap-6"
             >
@@ -238,10 +246,10 @@ const specifications = computed(() => {
                 v-show="activeTab === 'usage'"
                 :id="`${baseId}-panel-usage`"
                 role="tabpanel"
+                tabindex="0"
                 :aria-labelledby="`${baseId}-tab-usage`"
                 class="rich-text"
             >
-                <h3>How to use</h3>
                 <p class="whitespace-pre-line">{{ product.how_to_use }}</p>
             </div>
 
@@ -249,6 +257,7 @@ const specifications = computed(() => {
                 v-show="activeTab === 'warnings'"
                 :id="`${baseId}-panel-warnings`"
                 role="tabpanel"
+                tabindex="0"
                 :aria-labelledby="`${baseId}-tab-warnings`"
                 class="flex flex-col gap-4"
             >
@@ -286,6 +295,7 @@ const specifications = computed(() => {
                 v-show="activeTab === 'specs'"
                 :id="`${baseId}-panel-specs`"
                 role="tabpanel"
+                tabindex="0"
                 :aria-labelledby="`${baseId}-tab-specs`"
             >
                 <dl

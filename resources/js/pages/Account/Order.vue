@@ -137,9 +137,9 @@ function handlePrint() {
         >
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="font-serif text-3xl text-ink">
+                    <h1 class="font-serif text-3xl text-ink">
                         Order {{ order.number }}
-                    </h2>
+                    </h1>
                     <OrderStatusBadge :status="order.status" />
                     <PaymentStatusBadge :status="order.payment_status" />
                 </div>
@@ -222,12 +222,12 @@ function handlePrint() {
                 aria-hidden="true"
             />
             <div class="flex flex-col gap-1 text-sm">
-                <h3
+                <h2
                     id="order-payment-instructions-heading"
                     class="font-medium text-warning-800"
                 >
                     How to pay: {{ paymentOption.name }}
-                </h3>
+                </h2>
                 <p class="whitespace-pre-line text-warning-700">
                     {{ paymentOption.instructions }}
                 </p>
@@ -240,16 +240,13 @@ function handlePrint() {
             class="flex flex-col gap-6"
             aria-labelledby="order-items-heading"
         >
-            <h3 id="order-items-heading" class="font-serif text-2xl text-ink">
+            <h2 id="order-items-heading" class="font-serif text-2xl text-ink">
                 Items
                 <span class="font-sans text-sm text-ink-subtle">{{
                     items.length
                 }}</span>
-            </h3>
-            <ul
-                class="flex flex-col divide-y divide-border"
-                aria-labelledby="order-items-heading"
-            >
+            </h2>
+            <ul class="flex flex-col divide-y divide-border">
                 <OrderLineItem
                     v-for="item in items"
                     :key="item.id"
@@ -299,12 +296,12 @@ function handlePrint() {
                 class="flex flex-col gap-3"
                 aria-labelledby="order-delivery-heading"
             >
-                <h3
+                <h2
                     id="order-delivery-heading"
                     class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
                 >
                     Delivery
-                </h3>
+                </h2>
                 <OrderAddress
                     class="text-sm"
                     :name="order.customer_name"
@@ -327,17 +324,20 @@ function handlePrint() {
                 class="flex flex-col gap-3"
                 aria-labelledby="order-payment-heading"
             >
-                <h3
+                <h2
                     id="order-payment-heading"
                     class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
                 >
                     Payment
-                </h3>
+                </h2>
                 <p class="flex flex-wrap items-center gap-2 text-sm">
                     <span class="font-medium text-ink">
                         {{ paymentOption?.name ?? 'Standard payment' }}
                     </span>
-                    <PaymentStatusBadge :status="order.payment_status" />
+                    <PaymentStatusBadge
+                        :status="order.payment_status"
+                        :show-prefix="false"
+                    />
                 </p>
                 <div
                     v-if="order.notes"

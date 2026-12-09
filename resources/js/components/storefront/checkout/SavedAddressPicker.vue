@@ -18,11 +18,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <div
-        class="flex flex-col gap-3"
-        role="group"
-        aria-label="Saved shipping addresses"
-    >
+    <div class="flex flex-col gap-3" role="group" aria-label="Saved addresses">
         <p class="flex items-baseline justify-between gap-4 text-sm">
             <span class="font-medium text-ink">Saved addresses</span>
             <span class="text-xs text-ink-subtle">

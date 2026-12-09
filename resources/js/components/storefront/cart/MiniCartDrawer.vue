@@ -11,6 +11,7 @@ import Drawer from '@/components/ui/Drawer.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import { useCart } from '@/composables/useCart';
+import { cartLineLabel } from '@/lib/formatters';
 import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { index as cartIndex } from '@/routes/cart';
 import { show as checkoutShow } from '@/actions/App/Http/Controllers/CheckoutController';
@@ -35,9 +36,16 @@ const serverOnlyCount = computed(() =>
     cart.isEmpty.value ? cart.badgeCount(page.props.cart?.count) : 0,
 );
 
-function visit(url: string) {
+/** The bag reaches the server through a debounced sync, which has to land before checkout opens. */
+async function goToCheckout() {
+    try {
+        await cart.flushSync();
+    } catch {
+        return;
+    }
+
     cart.closeDrawer();
-    router.visit(url);
+    router.visit(checkoutShow.url());
 }
 </script>
 
@@ -48,7 +56,9 @@ function visit(url: string) {
         @close="cart.closeDrawer()"
     >
         <template #title-extra>
-            <Badge v-if="cart.count.value > 0">{{ cart.count.value }}</Badge>
+            <Badge v-if="cart.count.value > 0">
+                {{ cart.count.value }}<span class="sr-only"> items</span>
+            </Badge>
         </template>
 
         <div
@@ -72,7 +82,9 @@ function visit(url: string) {
                     <ShoppingBagIcon aria-hidden="true" />
                 </template>
                 <template #actions>
-                    <Button @click="visit(cartIndex.url())">View bag</Button>
+                    <Button :href="cartIndex.url()" @click="cart.closeDrawer()">
+                        View bag
+                    </Button>
                 </template>
             </EmptyState>
         </div>
@@ -87,7 +99,10 @@ function visit(url: string) {
                     <ShoppingBagIcon aria-hidden="true" />
                 </template>
                 <template #actions>
-                    <Button @click="visit(productsIndex.url())">
+                    <Button
+                        :href="productsIndex.url()"
+                        @click="cart.closeDrawer()"
+                    >
                         Start shopping
                     </Button>
                 </template>
@@ -102,6 +117,8 @@ function visit(url: string) {
             <li
                 v-for="item in cart.items.value"
                 :key="item.variant_id"
+                :aria-labelledby="`mini-bag-line-${item.variant_id}-name`"
+                :data-variant-id="item.variant_id"
                 class="flex gap-4 py-4"
             >
                 <Link
@@ -125,6 +142,7 @@ function visit(url: string) {
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex min-w-0 flex-col gap-0.5">
                             <Link
+                                :id="`mini-bag-line-${item.variant_id}-name`"
                                 :href="productShow.url(item.slug)"
                                 class="line-clamp-2 text-sm font-medium text-ink hover:text-rose-800"
                                 @click="cart.closeDrawer()"
@@ -136,13 +154,14 @@ function visit(url: string) {
                             </p>
                         </div>
                         <p class="text-sm font-semibold text-ink tabular-nums">
+                            <span class="sr-only">Line total </span>
                             {{ item.line_total.formatted }}
                         </p>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <QuantityInput
                             size="sm"
-                            :aria-label="`Quantity for ${item.name}`"
+                            :label="cartLineLabel(item)"
                             :model-value="item.quantity"
                             :min="1"
                             :max="item.available_quantity ?? 99"
@@ -152,7 +171,7 @@ function visit(url: string) {
                             "
                         />
                         <IconButton
-                            :label="`Remove ${item.name}`"
+                            :label="`Remove ${cartLineLabel(item)} from bag`"
                             size="sm"
                             class="hover:text-danger-600"
                             @click="cart.removeItem(item.variant_id)"
@@ -166,12 +185,13 @@ function visit(url: string) {
 
         <template v-if="!cart.isEmpty.value" #footer>
             <div class="flex flex-col gap-4">
-                <div class="flex items-baseline justify-between gap-4">
+                <div
+                    class="flex items-baseline justify-between gap-4"
+                    role="group"
+                    aria-label="Subtotal"
+                >
                     <p class="font-serif text-xl text-ink">Subtotal</p>
-                    <p
-                        class="text-xl font-semibold text-ink tabular-nums"
-                        data-testid="mini-cart-subtotal"
-                    >
+                    <p class="text-xl font-semibold text-ink tabular-nums">
                         {{ cart.subtotal.value.formatted }}
                     </p>
                 </div>
@@ -179,10 +199,14 @@ function visit(url: string) {
                     Delivery and offers are applied at checkout.
                 </p>
                 <div class="grid grid-cols-2 gap-3">
-                    <Button variant="outline" @click="visit(cartIndex.url())">
+                    <Button
+                        :href="cartIndex.url()"
+                        variant="outline"
+                        @click="cart.closeDrawer()"
+                    >
                         View bag
                     </Button>
-                    <Button @click="visit(checkoutShow.url())">Checkout</Button>
+                    <Button @click="goToCheckout">Checkout</Button>
                 </div>
             </div>
         </template>

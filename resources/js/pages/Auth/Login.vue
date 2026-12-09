@@ -69,7 +69,7 @@ const submit = () => {
                         autocomplete="email"
                         required
                         placeholder="you@example.com"
-                        :error="form.errors.email"
+                        :error="form.email ? form.errors.email : undefined"
                     />
 
                     <!-- Password Input -->

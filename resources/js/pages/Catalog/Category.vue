@@ -39,10 +39,11 @@ const jsonLd = computed(() =>
     <Section
         spacing="sm"
         class="border-b border-border"
-        aria-label="Category header"
+        aria-labelledby="category-heading"
     >
         <div class="flex flex-col gap-8">
             <PageHeader
+                heading-id="category-heading"
                 :eyebrow="category.parent ? category.parent.name : 'Collection'"
                 :title="category.name"
                 :description="category.description ?? undefined"
@@ -69,6 +70,7 @@ const jsonLd = computed(() =>
         :filters="filters"
         :facets="facets"
         :base-url="categoryShow.url(category.slug)"
+        :results-label="`Products in ${category.name}`"
         :show-categories-in-sidebar="false"
     />
 </template>

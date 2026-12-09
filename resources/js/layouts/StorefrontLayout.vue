@@ -103,7 +103,13 @@ const favouritesCount = computed(() =>
             class="print:hidden"
         />
 
-        <p class="sr-only" aria-live="polite" aria-atomic="true">
+        <p
+            class="sr-only"
+            role="status"
+            aria-label="Page changes"
+            aria-live="polite"
+            aria-atomic="true"
+        >
             {{ pageAnnouncement }}
         </p>
 

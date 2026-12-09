@@ -16,11 +16,7 @@ defineProps<CheckoutCancelPageProps>();
     <SeoHead :title="`Order ${order.number} Cancelled`" noindex />
 
     <Container size="narrow" class="py-16 lg:py-24">
-        <Card
-            padding="lg"
-            class="flex flex-col items-center gap-6 text-center"
-            role="status"
-        >
+        <Card padding="lg" class="flex flex-col items-center gap-6 text-center">
             <span
                 class="flex size-16 items-center justify-center rounded-full bg-warning-50 text-warning-700"
             >

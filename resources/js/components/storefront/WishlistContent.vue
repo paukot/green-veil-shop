@@ -24,12 +24,7 @@ withDefaults(
 </script>
 
 <template>
-    <div
-        v-if="loading"
-        role="status"
-        aria-busy="true"
-        aria-label="Loading saved items"
-    >
+    <div v-if="loading" aria-busy="true">
         <ProductGridSkeleton :count="4" />
     </div>
 
@@ -37,7 +32,7 @@ withDefaults(
         <div
             class="flex items-center justify-between gap-4 border-b border-border pb-4 text-sm text-ink-muted"
         >
-            <p>
+            <p role="status" aria-label="Saved items count">
                 <span class="font-semibold text-ink">{{
                     products.length
                 }}</span>
@@ -52,11 +47,12 @@ withDefaults(
                 Keep browsing
             </Link>
         </div>
-        <ProductGrid :products="products" />
+        <ProductGrid :products="products" label="Saved products" />
     </div>
 
     <EmptyState
         v-else
+        role="status"
         :title="emptyTitle"
         description="Tap the heart on any product to save it here."
     >

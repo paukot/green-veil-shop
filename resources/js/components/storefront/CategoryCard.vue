@@ -16,6 +16,7 @@ const imageUrl = computed(() => resolveStorageUrl(props.category.image));
 <template>
     <Link
         :href="categoryShow.url(category.slug)"
+        :aria-labelledby="`category-card-name-${category.id}`"
         prefetch
         class="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl bg-rose-900"
     >
@@ -33,7 +34,10 @@ const imageUrl = computed(() => resolveStorageUrl(props.category.image));
             class="absolute inset-0 bg-linear-to-t from-charcoal-950/80 via-charcoal-950/20 to-transparent"
         />
         <div class="relative flex flex-col gap-2 p-4 text-cream-50 sm:p-6">
-            <h3 class="font-serif text-2xl leading-8 sm:text-3xl sm:leading-10">
+            <h3
+                :id="`category-card-name-${category.id}`"
+                class="font-serif text-2xl leading-8 sm:text-3xl sm:leading-10"
+            >
                 {{ category.name }}
             </h3>
             <p

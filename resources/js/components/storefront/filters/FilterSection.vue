@@ -54,7 +54,7 @@ function toggle(val: string) {
             v-model="searchQuery"
             size="sm"
             :placeholder="searchPlaceholder"
-            :aria-label="searchPlaceholder"
+            :aria-label="`Search ${title.toLowerCase()}`"
         />
         <ul
             class="flex max-h-64 flex-col overflow-y-auto"
@@ -95,5 +95,12 @@ function toggle(val: string) {
                 </label>
             </li>
         </ul>
+        <p
+            v-if="searchQuery.trim() && filteredOptions.length === 0"
+            role="status"
+            class="text-sm text-ink-subtle"
+        >
+            No {{ title.toLowerCase() }} match “{{ searchQuery.trim() }}”
+        </p>
     </FilterAccordion>
 </template>

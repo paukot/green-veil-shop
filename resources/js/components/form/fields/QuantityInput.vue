@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { MinusIcon, PlusIcon } from '@lucide/vue';
+import { computed } from 'vue';
 import { cn } from '@/lib/utils';
 
 interface Props {
+    /** What is being counted (usually the product name), so each row's controls are distinct. */
+    label?: string | null;
     min?: number;
     max?: number;
     disabled?: boolean;
@@ -13,6 +16,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+    label: null,
     min: 1,
     max: 99,
     disabled: false,
@@ -24,6 +28,16 @@ const model = defineModel<number>({ default: 1 });
 const emit = defineEmits<{
     (e: 'change', value: number): void;
 }>();
+
+const groupLabel = computed(() =>
+    props.label ? `Quantity of ${props.label}` : 'Quantity',
+);
+const decreaseLabel = computed(() =>
+    props.label ? `Decrease quantity of ${props.label}` : 'Decrease quantity',
+);
+const increaseLabel = computed(() =>
+    props.label ? `Increase quantity of ${props.label}` : 'Increase quantity',
+);
 
 function decrement() {
     if (props.disabled || props.loading || model.value <= props.min) return;
@@ -49,7 +63,7 @@ function increment() {
             )
         "
         role="group"
-        aria-label="Quantity"
+        :aria-label="groupLabel"
         :aria-busy="loading || undefined"
     >
         <button
@@ -62,22 +76,23 @@ function increment() {
                     size === 'sm' ? 'size-8' : 'size-12',
                 )
             "
-            aria-label="Decrease quantity"
+            :aria-label="decreaseLabel"
         >
             <MinusIcon class="size-4" aria-hidden="true" />
         </button>
 
-        <span
+        <output
             :class="
                 cn(
                     'text-center font-semibold text-ink tabular-nums select-none',
                     size === 'sm' ? 'w-6 text-xs' : 'w-8 text-sm',
                 )
             "
+            aria-label="Current quantity"
             aria-live="polite"
         >
             {{ model }}
-        </span>
+        </output>
 
         <button
             type="button"
@@ -89,7 +104,7 @@ function increment() {
                     size === 'sm' ? 'size-8' : 'size-12',
                 )
             "
-            aria-label="Increase quantity"
+            :aria-label="increaseLabel"
         >
             <PlusIcon class="size-4" aria-hidden="true" />
         </button>

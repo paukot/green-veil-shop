@@ -52,7 +52,6 @@ const estimatedShipping = computed<Money | null>(
         </div>
 
         <PriceBreakdown
-            test-id-prefix="cart"
             :subtotal="subtotal"
             :discount="discount"
             :promo-code="appliedPromotion?.code"

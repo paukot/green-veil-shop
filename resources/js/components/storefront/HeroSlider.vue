@@ -117,6 +117,9 @@ const counter = (index: number) => String(index + 1).padStart(2, '0');
                         v-if="current"
                         :key="current.id"
                         class="flex flex-col gap-6"
+                        role="group"
+                        aria-roledescription="slide"
+                        :aria-label="`${currentIndex + 1} of ${slides.length}`"
                         :aria-live="isPausedByUser ? 'polite' : 'off'"
                     >
                         <p
@@ -125,12 +128,12 @@ const counter = (index: number) => String(index + 1).padStart(2, '0');
                             {{ counter(currentIndex) }} /
                             {{ counter(slides.length - 1) }}
                         </p>
-                        <h1
+                        <h2
                             v-if="current.title"
                             class="font-serif text-5xl tracking-tight text-balance text-ink lg:text-7xl"
                         >
                             {{ current.title }}
-                        </h1>
+                        </h2>
                         <p
                             v-if="current.subtitle"
                             class="max-w-md text-base text-pretty text-ink-muted lg:text-lg"
@@ -149,6 +152,11 @@ const counter = (index: number) => String(index + 1).padStart(2, '0');
                                 :target="
                                     current.url_opens_in_new_tab
                                         ? '_blank'
+                                        : undefined
+                                "
+                                :rel="
+                                    current.url_opens_in_new_tab
+                                        ? 'noopener'
                                         : undefined
                                 "
                                 size="lg"

@@ -166,7 +166,7 @@ const formTitle = computed(() => {
             class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
             <div class="flex flex-col gap-2">
-                <h2
+                <h1
                     id="addresses-heading"
                     class="flex items-baseline gap-3 font-serif text-3xl text-ink"
                 >
@@ -174,7 +174,7 @@ const formTitle = computed(() => {
                     <span class="font-sans text-sm text-ink-subtle">
                         {{ addresses.length }} of {{ maxAddresses }}
                     </span>
-                </h2>
+                </h1>
                 <p class="text-sm text-ink-muted">
                     Save up to {{ maxAddresses }} delivery addresses for faster
                     checkout.
@@ -197,16 +197,17 @@ const formTitle = computed(() => {
             remove one to add another.
         </p>
 
-        <div
+        <ul
             v-if="addresses.length > 0"
             class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-            role="list"
             aria-label="Saved addresses"
         >
             <Card
                 v-for="address in addresses"
                 :key="address.id"
-                role="listitem"
+                as="li"
+                :aria-labelledby="`address-${address.id}-name`"
+                :data-address-id="address.id"
                 :class="
                     address.is_default
                         ? 'flex flex-col gap-4 border-rose-300 ring-1 ring-rose-300'
@@ -222,9 +223,11 @@ const formTitle = computed(() => {
                 <address
                     class="flex flex-col gap-1 text-sm text-ink-muted not-italic"
                 >
-                    <span class="font-serif text-lg text-ink">{{
-                        address.recipient_name
-                    }}</span>
+                    <span
+                        :id="`address-${address.id}-name`"
+                        class="font-serif text-lg text-ink"
+                        >{{ address.recipient_name }}</span
+                    >
                     <span>
                         {{ address.line1
                         }}<template v-if="address.line2"
@@ -247,32 +250,38 @@ const formTitle = computed(() => {
                     <Button
                         size="sm"
                         variant="outline"
-                        :aria-label="`Edit ${address.label} address`"
                         @click="openEditForm(address)"
                     >
-                        Edit
+                        Edit<span class="sr-only">
+                            {{ address.label }} address,
+                            {{ address.recipient_name }}</span
+                        >
                     </Button>
                     <Button
                         v-if="!address.is_default"
                         size="sm"
                         variant="ghost"
-                        :aria-label="`Make ${address.label} address default`"
                         @click="setDefaultAddress(address)"
                     >
-                        Make default
+                        Make default<span class="sr-only">
+                            {{ address.label }} address,
+                            {{ address.recipient_name }}</span
+                        >
                     </Button>
                     <Button
                         size="sm"
                         variant="ghost"
                         class="ml-auto text-danger-600 hover:bg-danger-50"
-                        :aria-label="`Remove ${address.label} address`"
                         @click="confirmDelete(address)"
                     >
-                        Remove
+                        Remove<span class="sr-only">
+                            {{ address.label }} address,
+                            {{ address.recipient_name }}</span
+                        >
                     </Button>
                 </div>
             </Card>
-        </div>
+        </ul>
 
         <EmptyState
             v-else
@@ -333,6 +342,7 @@ const formTitle = computed(() => {
                     v-model="form.recipient_name"
                     label="Recipient"
                     required
+                    autocomplete="name"
                     placeholder="Jane Doe"
                     :error="form.errors.recipient_name"
                 />
@@ -341,6 +351,7 @@ const formTitle = computed(() => {
                     v-model="form.phone"
                     type="tel"
                     label="Phone"
+                    autocomplete="tel"
                     subtext="for delivery updates"
                     placeholder="+353 87 123 4567"
                     :error="form.errors.phone"
@@ -388,10 +399,13 @@ const formTitle = computed(() => {
                 : undefined
         "
         size="sm"
+        role="alertdialog"
         @close="cancelDelete"
     >
         <template #footer>
-            <Button variant="ghost" @click="cancelDelete">Keep it</Button>
+            <Button variant="ghost" autofocus @click="cancelDelete">
+                Keep it
+            </Button>
             <Button variant="danger" @click="executeDelete"
                 >Remove address</Button
             >

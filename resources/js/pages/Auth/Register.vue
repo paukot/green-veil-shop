@@ -87,7 +87,7 @@ const submit = () => {
                         variant="uppercase"
                         autocomplete="new-password"
                         required
-                        placeholder="At least 8 characters"
+                        hint="At least 8 characters"
                         :error="form.errors.password"
                     />
 

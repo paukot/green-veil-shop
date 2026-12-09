@@ -30,7 +30,6 @@ const tone = computed(() =>
 
 <template>
     <Badge :tone="tone" :class="props.class">
-        <span v-if="prefix">{{ prefix }}</span>
-        <span>{{ label }}</span>
+        <span>{{ prefix ? `${prefix} ${label}` : label }}</span>
     </Badge>
 </template>

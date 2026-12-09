@@ -63,6 +63,8 @@ const updatePassword = () => {
     <SeoHead title="Account Profile & Security" noindex />
 
     <div class="flex flex-col gap-6">
+        <h1 class="sr-only">Profile</h1>
+
         <!-- Personal Details Section -->
         <section
             class="rounded-2xl border border-border bg-surface-raised p-6 sm:p-8"
@@ -118,7 +120,7 @@ const updatePassword = () => {
                     id="profile_current_password"
                     v-model="profileForm.current_password"
                     type="password"
-                    label="Current Password"
+                    label="Password to confirm email change"
                     variant="uppercase"
                     autocomplete="current-password"
                     hint="Required to change the email you sign in with."
@@ -196,7 +198,7 @@ const updatePassword = () => {
                     variant="uppercase"
                     autocomplete="new-password"
                     required
-                    placeholder="At least 8 characters"
+                    hint="At least 8 characters"
                     :error="passwordForm.errors.password"
                 />
 

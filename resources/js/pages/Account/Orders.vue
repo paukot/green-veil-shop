@@ -26,9 +26,9 @@ const { isLoading } = usePageLoading();
 
     <section class="flex flex-col gap-6" aria-labelledby="orders-heading">
         <div class="flex items-baseline justify-between gap-4">
-            <h2 id="orders-heading" class="font-serif text-3xl text-ink">
+            <h1 id="orders-heading" class="font-serif text-3xl text-ink">
                 Orders
-            </h2>
+            </h1>
             <p v-if="orders.meta.total > 0" class="text-sm text-ink-subtle">
                 {{ orders.meta.total }}
                 {{ orders.meta.total === 1 ? 'order' : 'orders' }}
@@ -50,75 +50,89 @@ const { isLoading } = usePageLoading();
             </template>
         </EmptyState>
 
-        <div v-else class="flex flex-col gap-4" role="list" aria-label="Orders">
-            <Card
-                v-for="order in orders.data"
-                :key="order.public_id"
-                as="article"
-                role="listitem"
-                class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6"
-            >
-                <div
-                    class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
-                >
-                    <img
-                        v-if="order.first_item_image"
-                        :src="resolveStorageUrl(order.first_item_image)"
-                        alt=""
-                        class="size-full object-cover"
-                        loading="lazy"
-                        @error="showPlaceholderOnError"
-                    />
-                </div>
-
-                <div class="flex min-w-0 flex-1 flex-col gap-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <p class="font-mono text-sm font-semibold text-ink">
-                            {{ order.number }}
-                        </p>
-                        <OrderStatusBadge :status="order.status" />
-                        <PaymentStatusBadge :status="order.payment_status" />
-                    </div>
-                    <p
-                        class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
+        <div v-else class="flex flex-col gap-4">
+            <ul class="flex flex-col gap-4" aria-label="Orders">
+                <li v-for="order in orders.data" :key="order.public_id">
+                    <Card
+                        as="article"
+                        :aria-labelledby="`order-${order.public_id}-number`"
+                        class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6"
                     >
-                        <time
-                            v-if="order.placed_at"
-                            :datetime="order.placed_at"
-                            >{{ formatDate(order.placed_at) }}</time
+                        <div
+                            class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
                         >
-                        <span>
-                            {{ order.items_count }}
-                            {{ order.items_count === 1 ? 'item' : 'items' }}
-                        </span>
-                        <span v-if="order.delivery_name">{{
-                            order.delivery_name
-                        }}</span>
-                    </p>
-                </div>
-
-                <div
-                    class="flex items-center justify-between gap-4 sm:justify-end"
-                >
-                    <p class="text-lg font-semibold text-ink tabular-nums">
-                        {{ order.total.formatted }}
-                    </p>
-                    <Button
-                        :href="ordersShow.url(order.public_id)"
-                        variant="outline"
-                        size="sm"
-                        :aria-label="`View order ${order.number}`"
-                    >
-                        Details
-                        <template #trailing>
-                            <ChevronRightIcon
-                                class="size-4"
-                                aria-hidden="true"
+                            <img
+                                v-if="order.first_item_image"
+                                :src="resolveStorageUrl(order.first_item_image)"
+                                alt=""
+                                class="size-full object-cover"
+                                loading="lazy"
+                                @error="showPlaceholderOnError"
                             />
-                        </template>
-                    </Button>
-                </div>
-            </Card>
+                        </div>
+
+                        <div class="flex min-w-0 flex-1 flex-col gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p
+                                    :id="`order-${order.public_id}-number`"
+                                    class="font-mono text-sm font-semibold text-ink"
+                                >
+                                    {{ order.number }}
+                                </p>
+                                <OrderStatusBadge :status="order.status" />
+                                <PaymentStatusBadge
+                                    :status="order.payment_status"
+                                />
+                            </div>
+                            <p
+                                class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
+                            >
+                                <time
+                                    v-if="order.placed_at"
+                                    :datetime="order.placed_at"
+                                    >{{ formatDate(order.placed_at) }}</time
+                                >
+                                <span>
+                                    {{ order.items_count }}
+                                    {{
+                                        order.items_count === 1
+                                            ? 'item'
+                                            : 'items'
+                                    }}
+                                </span>
+                                <span v-if="order.delivery_name">{{
+                                    order.delivery_name
+                                }}</span>
+                            </p>
+                        </div>
+
+                        <div
+                            class="flex items-center justify-between gap-4 sm:justify-end"
+                        >
+                            <p
+                                class="text-lg font-semibold text-ink tabular-nums"
+                            >
+                                {{ order.total.formatted }}
+                            </p>
+                            <Button
+                                :href="ordersShow.url(order.public_id)"
+                                variant="outline"
+                                size="sm"
+                            >
+                                Details<span class="sr-only">
+                                    of order {{ order.number }}</span
+                                >
+                                <template #trailing>
+                                    <ChevronRightIcon
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </template>
+                            </Button>
+                        </div>
+                    </Card>
+                </li>
+            </ul>
 
             <Pagination
                 :links="orders.meta.links"

@@ -29,6 +29,8 @@ const props = withDefaults(
         categories?: CategoryFilterItem[];
         facets?: FilterFacets;
         baseUrl: string;
+        /** Name of the results region, e.g. "Search results" or "Products in Skincare". */
+        resultsLabel?: string;
         showCategoriesInSidebar?: boolean;
         emptyTitle?: string;
         emptyDescription?: string;
@@ -36,6 +38,7 @@ const props = withDefaults(
     {
         categories: () => [],
         facets: undefined,
+        resultsLabel: 'Search results',
         showCategoriesInSidebar: true,
         emptyTitle: 'No matching products',
         emptyDescription:
@@ -73,7 +76,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
             <div
                 id="catalog-results"
                 role="region"
-                aria-label="Search results"
+                :aria-label="resultsLabel"
                 :aria-busy="isLoading"
                 class="flex min-w-0 flex-1 scroll-mt-24 flex-col gap-6 lg:scroll-mt-sticky"
             >
@@ -81,7 +84,11 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                 <div
                     class="flex items-center justify-between gap-4 border-b border-border pb-4"
                 >
-                    <p class="text-sm text-ink-muted">
+                    <p
+                        class="text-sm text-ink-muted"
+                        role="status"
+                        aria-label="Result count"
+                    >
                         <span class="font-semibold text-ink">{{
                             products.meta.total
                         }}</span>
@@ -104,8 +111,18 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                         <template v-if="activeFilterCount > 0" #trailing>
                             <span
                                 class="flex size-4 items-center justify-center rounded-full bg-rose-900 text-xs leading-4 text-cream-50"
+                                aria-hidden="true"
                             >
                                 {{ activeFilterCount }}
+                            </span>
+                            <span class="sr-only">
+                                ({{ activeFilterCount }}
+                                {{
+                                    activeFilterCount === 1
+                                        ? 'filter'
+                                        : 'filters'
+                                }}
+                                applied)
                             </span>
                         </template>
                     </Button>
@@ -114,6 +131,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                 <ActiveFilterChips
                     :filters="filters"
                     :facets="facets"
+                    :categories="categories"
                     :base-url="baseUrl"
                 />
 
@@ -125,6 +143,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                     v-else-if="products.data.length > 0"
                     class="flex flex-col gap-12"
                 >
+                    <h2 class="sr-only">Products</h2>
                     <ProductGrid :products="products.data" />
                     <Pagination
                         :links="products.meta.links"
@@ -134,6 +153,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                 </div>
                 <EmptyState
                     v-else
+                    role="status"
                     :title="emptyTitle"
                     :description="emptyDescription"
                 >

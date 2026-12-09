@@ -27,7 +27,10 @@ const isOpen = ref(false);
                     class="size-4 text-rose-700"
                     aria-hidden="true"
                 />
-                {{ isOpen ? 'Hide' : 'Show' }} order summary
+                <span class="sr-only">Order summary</span>
+                <span aria-hidden="true">
+                    {{ isOpen ? 'Hide' : 'Show' }} order summary
+                </span>
                 <ChevronDownIcon
                     :class="
                         cn(
@@ -38,7 +41,10 @@ const isOpen = ref(false);
                     aria-hidden="true"
                 />
             </span>
-            <span class="text-base font-semibold text-ink tabular-nums">
+            <span
+                class="text-base font-semibold text-ink tabular-nums"
+                aria-hidden="true"
+            >
                 {{ total.formatted }}
             </span>
         </button>

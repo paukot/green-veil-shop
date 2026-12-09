@@ -60,9 +60,14 @@ async function shareProduct() {
 </script>
 
 <template>
-    <div class="flex items-center gap-2">
+    <div
+        class="flex items-center gap-2"
+        role="group"
+        aria-label="Purchase options"
+    >
         <QuantityInput
             v-model="quantity"
+            :label="product.name"
             :max="maxQuantity"
             :disabled="!isInStock"
         />
@@ -76,16 +81,27 @@ async function shareProduct() {
                 <CheckIcon v-if="justAdded" class="size-4" aria-hidden="true" />
                 <ShoppingBagIcon v-else class="size-4" aria-hidden="true" />
             </template>
-            {{
-                justAdded
-                    ? 'Added to bag'
-                    : isInStock
-                      ? 'Add to bag'
-                      : 'Sold out'
-            }}
+            <!-- The visible text confirms the add; the accessible name stays put. -->
+            <span class="sr-only">
+                {{ isInStock ? 'Add to bag' : 'Sold out' }}
+            </span>
+            <span aria-hidden="true">
+                {{
+                    justAdded
+                        ? 'Added to bag'
+                        : isInStock
+                          ? 'Add to bag'
+                          : 'Sold out'
+                }}
+            </span>
         </Button>
-        <span class="sr-only" role="status" aria-live="polite">
-            {{ justAdded ? 'Added to bag' : '' }}
+        <span
+            class="sr-only"
+            role="status"
+            aria-label="Purchase status"
+            aria-live="polite"
+        >
+            {{ justAdded ? 'Added to bag' : shareCopied ? 'Link copied' : '' }}
         </span>
         <FavouriteButton
             :product-id="product.id"
@@ -94,7 +110,7 @@ async function shareProduct() {
             class="border border-border-strong"
         />
         <IconButton
-            :label="shareCopied ? 'Link copied' : 'Share product'"
+            label="Share product"
             variant="outline"
             class="hidden sm:inline-flex"
             @click="shareProduct"

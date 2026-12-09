@@ -26,9 +26,9 @@ const hasUnread = computed(() =>
         aria-labelledby="notifications-heading"
     >
         <div class="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 id="notifications-heading" class="font-serif text-3xl text-ink">
+            <h1 id="notifications-heading" class="font-serif text-3xl text-ink">
                 Notifications
-            </h2>
+            </h1>
             <Link
                 v-if="hasUnread"
                 :href="readAll.url()"

@@ -132,8 +132,9 @@ const isFavouritesPage = computed(() =>
             <!-- Left: menu and search -->
             <div class="flex items-center gap-2">
                 <IconButton
-                    :label="mobileMenuOpen ? 'Close menu' : 'Open menu'"
+                    label="Menu"
                     class="-ml-3 lg:hidden"
+                    aria-haspopup="dialog"
                     :aria-expanded="mobileMenuOpen"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
@@ -148,7 +149,6 @@ const isFavouritesPage = computed(() =>
                     label="Search"
                     class="lg:hidden"
                     :aria-expanded="searchOpen"
-                    aria-controls="storefront-search"
                     @click="toggleSearch"
                 >
                     <SearchIcon class="size-6" aria-hidden="true" />
@@ -158,7 +158,6 @@ const isFavouritesPage = computed(() =>
                     size="sm"
                     class="-ml-4 hidden lg:inline-flex"
                     :aria-expanded="searchOpen"
-                    aria-controls="storefront-search"
                     @click="toggleSearch"
                 >
                     <template #icon>
@@ -193,6 +192,7 @@ const isFavouritesPage = computed(() =>
                     label="Wishlist"
                     :href="favouritesIndex.url()"
                     :badge="favouritesCount"
+                    :badge-label="`${favouritesCount} saved`"
                     :aria-current="isFavouritesPage ? 'page' : undefined"
                     :class="
                         cn(
@@ -213,6 +213,7 @@ const isFavouritesPage = computed(() =>
                     "
                     :href="notificationsIndex.url()"
                     :badge="unreadNotifications || undefined"
+                    :badge-label="`${unreadNotifications} unread`"
                     class="hidden sm:inline-flex"
                 >
                     <BellIcon class="size-6" aria-hidden="true" />
@@ -221,6 +222,7 @@ const isFavouritesPage = computed(() =>
                 <IconButton
                     label="Shopping bag"
                     :badge="cartCount"
+                    :badge-label="`${cartCount} ${cartCount === 1 ? 'item' : 'items'}`"
                     @click="cart.openDrawer()"
                 >
                     <ShoppingBagIcon class="size-6" aria-hidden="true" />
@@ -248,6 +250,8 @@ const isFavouritesPage = computed(() =>
                     <div
                         v-if="user"
                         id="account-menu"
+                        role="group"
+                        aria-label="Account menu"
                         :class="
                             cn(
                                 'absolute top-full right-0 z-50 w-64 pt-2 transition-[opacity,visibility] duration-150',
