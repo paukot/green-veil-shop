@@ -40,7 +40,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
             if (! config('app.debug') && in_array($response->getStatusCode(), [500, 503, 404, 403])) {
-                return Inertia::render('Error', ['status' => $response->getStatusCode()])
+                return Inertia::render('Error', [
+                    'status' => $response->getStatusCode(),
+                    // An unknown address never reaches HandleInertiaRequests, and the page
+                    // cannot build its <head> without these two.
+                    'name' => config('app.name'),
+                    'app_url' => rtrim((string) config('app.url'), '/'),
+                ])
                     ->toResponse($request)
                     ->setStatusCode($response->getStatusCode());
             }
