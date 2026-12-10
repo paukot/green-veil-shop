@@ -80,6 +80,21 @@ function defaultVariant(Product $product): ProductVariant
     return $product->variants()->where('is_default', true)->firstOrFail();
 }
 
+/** A browser test selector for the button with exactly this accessible name. */
+function buttonNamed(string $name): string
+{
+    return sprintf('internal:role=button[name="%s"s]', $name);
+}
+
+/**
+ * The field whose label starts with the given text: required fields end their label with an
+ * aria-hidden "*", which label matching still reads.
+ */
+function fieldLabelled(string $label): string
+{
+    return sprintf('internal:label=/^%s(?:\s*\*)?$/', preg_quote($label, '/'));
+}
+
 /**
  * Commit what the test has written so far, for MySQL behaviour that only shows on committed
  * rows: FULLTEXT indexes skip uncommitted ones, and TRUNCATE commits on its own. Those rows
