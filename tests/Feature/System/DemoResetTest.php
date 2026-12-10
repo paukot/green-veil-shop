@@ -6,8 +6,10 @@ use App\Models\AdminRole;
 use App\Models\Order;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
+use Database\Seeders\BrandSeeder;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 it('refuses to touch the data when demo mode is off', function () {
     config(['demo.enabled' => false]);
@@ -31,6 +33,17 @@ it('empties the visitor data and seeds the demo again', function () {
     expect(User::where('email', 'visitor@example.com')->exists())->toBeFalse();
     expect(AdminRole::where('slug', AdminRole::DEMO_SLUG)->exists())->toBeTrue();
     expect(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('keeps the countries, so seed data that refers to them can be restored', function () {
+    config(['demo.enabled' => true]);
+    Storage::fake('public');
+
+    commitDatabaseWrites();
+
+    $this->artisan('app:demo-reset', ['--seeder' => BrandSeeder::class])->assertSuccessful();
+
+    $this->assertDatabaseHas('brands', ['slug' => 'maybelline-new-york', 'country_of_origin' => 'US']);
 });
 
 it('schedules the nightly reset only while demo mode and the reset are both on', function (bool $demo, bool $reset, bool $runs) {
