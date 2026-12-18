@@ -317,7 +317,7 @@ class OrderSeeder extends Seeder
             ];
 
             // Stripe Event Logs in ascending chronological order
-            if ($isStripe && $stripeSessionId && $stripePaymentIntentId) {
+            if ($isStripe) {
                 $totalCents = $total->toStripeAmount();
                 $cardBrands = ['Visa', 'Mastercard', 'Amex'];
                 $cardBrand = $cardBrands[$i % count($cardBrands)];

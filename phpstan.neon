@@ -11,3 +11,4 @@ parameters:
         - routes/
 
     level: 8
+    treatPhpDocTypesAsCertain: false
