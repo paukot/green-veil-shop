@@ -57,7 +57,10 @@ async function goToCheckout() {
     >
         <template #title-extra>
             <Badge v-if="cart.count.value > 0">
-                {{ cart.count.value }}<span class="sr-only"> items</span>
+                {{ cart.count.value
+                }}<span class="sr-only">{{
+                    cart.count.value === 1 ? ' item' : ' items'
+                }}</span>
             </Badge>
         </template>
 
