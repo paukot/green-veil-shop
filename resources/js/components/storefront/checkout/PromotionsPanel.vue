@@ -149,7 +149,7 @@ function submit() {
                                 : 'border-border',
                             !offer.is_eligible &&
                                 !offer.is_applied &&
-                                'opacity-70',
+                                'border-dashed bg-surface-sunken',
                         )
                     "
                 >

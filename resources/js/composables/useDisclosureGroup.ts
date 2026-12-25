@@ -8,9 +8,13 @@ import { usePointerDownOutside } from '@/composables/usePointerDownOutside';
  * menus and account menu. Each panel is toggled by a button that carries `aria-expanded`;
  * Escape closes the open panel and puts focus back on its button, and a click outside the
  * container or moving to another page closes it.
+ *
+ * Panels that CSS also opens on hover stay open under a resting pointer, so Escape sets
+ * `isHoverDismissed`; bind `allowHover` to `pointerenter` to lift it on the next visit.
  */
 export function useDisclosureGroup(container: Ref<HTMLElement | null>) {
     const openKey = ref<string | null>(null);
+    const isHoverDismissed = ref(false);
     let trigger: HTMLElement | null = null;
 
     function isOpen(key: string): boolean {
@@ -45,9 +49,14 @@ export function useDisclosureGroup(container: Ref<HTMLElement | null>) {
     }
 
     function onKeydown(event: KeyboardEvent): void {
-        if (event.key === 'Escape' && openKey.value !== null) {
+        if (event.key === 'Escape') {
+            isHoverDismissed.value = true;
             close(true);
         }
+    }
+
+    function allowHover(): void {
+        isHoverDismissed.value = false;
     }
 
     usePointerDownOutside(container, () => close());
@@ -68,5 +77,5 @@ export function useDisclosureGroup(container: Ref<HTMLElement | null>) {
         document.removeEventListener('keydown', onKeydown);
     });
 
-    return { openKey, isOpen, toggle, close };
+    return { openKey, isOpen, toggle, close, isHoverDismissed, allowHover };
 }

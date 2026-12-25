@@ -21,12 +21,13 @@ use Throwable;
 class DemoResetCommand extends Command
 {
     /**
-     * Tables the reset leaves alone: the migration log, the cache tables that hold the
-     * scheduler's overlap lock for this very command, and Pulse's metrics, so the
-     * dashboard keeps its history (Pulse trims it after seven days itself).
+     * Tables the reset leaves alone: the migration log, the countries (filled by their
+     * migration, not by a seeder, and read-only to the demo admin), the cache tables that
+     * hold the scheduler's overlap lock for this very command, and Pulse's metrics, so
+     * the dashboard keeps its history (Pulse trims it after seven days itself).
      */
     private const array KEPT_TABLES = [
-        'migrations', 'cache', 'cache_locks',
+        'migrations', 'countries', 'cache', 'cache_locks',
         'pulse_values', 'pulse_entries', 'pulse_aggregates',
     ];
 

@@ -3,8 +3,8 @@ import SeoHead from '@/components/storefront/SeoHead';
 import Container from '@/components/ui/Container.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
-import { computed, onMounted } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { computed, onMounted, ref } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
 import WishlistContent from '@/components/storefront/WishlistContent.vue';
 import type { CustomerUser, ProductCardData } from '@/types/storefront';
 import { useFavourites } from '@/composables/useFavourites';
@@ -20,11 +20,46 @@ const props = defineProps<{
 
 const favourites = useFavourites();
 
-onMounted(() => {
-    if (props.products.length > 0) {
-        favourites.initFromServer(props.products.map((p) => p.id));
+/** True while a product saved moments ago is still on its way to the server and back. */
+const isCatchingUp = ref(false);
+
+/**
+ * Favourites reach the server through a debounced sync, so a shopper who saves a product and
+ * comes straight here can get a page rendered without it. Send what is pending, then ask again.
+ */
+async function catchUpWithBrowser() {
+    const rendered = new Set(props.products.map((p) => p.id));
+
+    if (favourites.productIds.value.every((id) => rendered.has(id))) {
+        return;
     }
+
+    isCatchingUp.value = true;
+
+    if ((await favourites.flushSync()) === null) {
+        isCatchingUp.value = false;
+        return;
+    }
+
+    router.reload({
+        only: ['products'],
+        onFinish: () => {
+            isCatchingUp.value = false;
+        },
+    });
+}
+
+onMounted(() => {
+    favourites.initFromServer(props.products.map((p) => p.id));
+    void catchUpWithBrowser();
 });
+
+const isWaiting = computed(
+    () =>
+        isLoading.value ||
+        isCatchingUp.value ||
+        !favourites.isInitialized.value,
+);
 
 const displayedProducts = computed(() => {
     return props.products.filter((p) => favourites.isFavourited(p.id));
@@ -46,7 +81,7 @@ const displayedProducts = computed(() => {
             </div>
             <WishlistContent
                 :products="displayedProducts"
-                :loading="isLoading || !favourites.isInitialized.value"
+                :loading="isWaiting"
                 empty-title="Nothing saved yet"
             />
         </section>
@@ -71,7 +106,7 @@ const displayedProducts = computed(() => {
         <Container class="py-8 lg:py-12">
             <WishlistContent
                 :products="displayedProducts"
-                :loading="isLoading || !favourites.isInitialized.value"
+                :loading="isWaiting"
                 :show-browse-link="true"
                 empty-title="Your wishlist is empty"
             />

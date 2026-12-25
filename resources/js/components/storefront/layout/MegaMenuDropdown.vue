@@ -12,6 +12,8 @@ const props = defineProps<{
     category: CategoryNavigationItem;
     /** Opened with the department's menu button; hovering the department also shows it. */
     open: boolean;
+    /** Escape was pressed while hovering: stay closed until the pointer comes back. */
+    hoverDismissed: boolean;
 }>();
 
 const layout = computed(() => getNavigationLayout(props.category));
@@ -30,9 +32,10 @@ const layout = computed(() => getNavigationLayout(props.category));
         :class="
             cn(
                 'absolute inset-x-0 top-full z-50 border-t border-border bg-surface-raised shadow-lg transition-[opacity,visibility] duration-150',
-                open
-                    ? 'visible opacity-100'
-                    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100',
+                open ? 'visible opacity-100' : 'invisible opacity-0',
+                !open &&
+                    !hoverDismissed &&
+                    'group-hover:visible group-hover:opacity-100',
             )
         "
     >

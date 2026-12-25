@@ -122,6 +122,14 @@ export function useFavourites() {
         isInitialized.value = true;
     }
 
+    /**
+     * Send any pending change now and resolve once the server has the latest favourites, or
+     * with null when the request failed.
+     */
+    function flushSync(): Promise<FavouriteSyncResponse | null> {
+        return favouritesSyncer.flush();
+    }
+
     return {
         productIds: readonly(productIds),
         isInitialized: readonly(isInitialized),
@@ -129,5 +137,6 @@ export function useFavourites() {
         isFavourited,
         toggle,
         initFromServer,
+        flushSync,
     };
 }

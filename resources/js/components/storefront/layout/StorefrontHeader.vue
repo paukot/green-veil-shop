@@ -228,7 +228,10 @@ const isFavouritesPage = computed(() =>
                     <ShoppingBagIcon class="size-6" aria-hidden="true" />
                 </IconButton>
 
-                <div class="group relative -mr-3">
+                <div
+                    class="group relative -mr-3"
+                    @pointerenter="menus.allowHover"
+                >
                     <!-- Guests go straight to sign in; signed-in shoppers get a small menu. -->
                     <IconButton
                         v-if="!user"
@@ -257,7 +260,10 @@ const isFavouritesPage = computed(() =>
                                 'absolute top-full right-0 z-50 w-64 pt-2 transition-[opacity,visibility] duration-150',
                                 menus.isOpen('account')
                                     ? 'visible opacity-100'
-                                    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100',
+                                    : 'invisible opacity-0',
+                                !menus.isOpen('account') &&
+                                    !menus.isHoverDismissed.value &&
+                                    'group-hover:visible group-hover:opacity-100',
                             )
                         "
                     >
@@ -335,6 +341,7 @@ const isFavouritesPage = computed(() =>
                         v-for="cat in navigation"
                         :key="cat.id"
                         class="group flex"
+                        @pointerenter="menus.allowHover"
                     >
                         <Link
                             :href="categoryShow.url(cat.slug)"
@@ -377,6 +384,7 @@ const isFavouritesPage = computed(() =>
                             :id="`department-menu-${cat.id}`"
                             :category="cat"
                             :open="menus.isOpen(`department-${cat.id}`)"
+                            :hover-dismissed="menus.isHoverDismissed.value"
                         />
                     </li>
                 </ul>

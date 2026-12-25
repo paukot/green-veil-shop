@@ -128,6 +128,17 @@ describe('Customer Authentication', function () {
             $response->assertSessionHasErrors(['name', 'email', 'password']);
         });
 
+        it('answers too many sign-ups with a form error that says how long to wait', function () {
+            foreach (range(1, 5) as $attempt) {
+                $this->post('/register', []);
+            }
+
+            $response = $this->from(route('register'))->post('/register', []);
+
+            $response->assertRedirect(route('register'))->assertSessionHasErrors('email');
+            expect(session('errors')->get('email')[0])->toMatch('/^Too many sign-up attempts\. Please try again in \d+ seconds\.$/');
+        });
+
         it('registers new customers and authenticates them as storefront users', function () {
             $response = $this->post('/register', [
                 'name' => 'Rosemary Green',

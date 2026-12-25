@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Stripe\StripeClient;
 
 class AppServiceProvider extends ServiceProvider
@@ -64,7 +65,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('cart', fn (Request $request): Limit => Limit::perMinute(120)->by($byUserOrIp($request)));
         RateLimiter::for('favourites', fn (Request $request): Limit => Limit::perMinute(60)->by($byUserOrIp($request)));
 
-        RateLimiter::for('register', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
+        // A bare 429 would show nothing on the sign-up page, so browsers get it as a form error.
+        RateLimiter::for('register', fn (Request $request): Limit => Limit::perMinute(5)
+            ->by((string) $request->ip())
+            ->response(fn (Request $request, array $headers) => throw ValidationException::withMessages([
+                'email' => "Too many sign-up attempts. Please try again in {$headers['Retry-After']} seconds.",
+            ])->status(429)));
 
         // LoginRequest already limits attempts per email; this caps one IP spraying many emails.
         RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(20)->by((string) $request->ip()));

@@ -19,20 +19,6 @@ use App\Models\User;
  * Elements are found the way a shopper finds them, by role and accessible name or by label.
  */
 
-function buttonNamed(string $name): string
-{
-    return sprintf('internal:role=button[name="%s"s]', $name);
-}
-
-/**
- * The field whose label starts with the given text: required fields end their label with an
- * aria-hidden "*", which label matching still reads.
- */
-function fieldLabelled(string $label): string
-{
-    return sprintf('internal:label=/^%s(?:\s*\*)?$/', preg_quote($label, '/'));
-}
-
 beforeEach(function () {
     $this->product = Product::factory()->price(40.00)->create(['name' => 'Rosehip Renewal Serum']);
     DeliveryOption::factory()->standard()->create();

@@ -5,6 +5,7 @@ import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue'
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
+import { money } from '@/lib/money';
 import { index as productsIndex } from '@/routes/products';
 import type {
     AppliedPromotionData,
@@ -33,6 +34,14 @@ const emit = defineEmits<{
 const estimatedShipping = computed<Money | null>(
     () => props.deliveryOptions[0]?.cost ?? null,
 );
+
+/** What the shopper would pay with that delivery, so the lines above add up to it. */
+const estimatedTotal = computed<Money>(() =>
+    money(
+        props.total.cents + (estimatedShipping.value?.cents ?? 0),
+        props.total.currency,
+    ),
+);
 </script>
 
 <template>
@@ -56,7 +65,7 @@ const estimatedShipping = computed<Money | null>(
             :discount="discount"
             :promo-code="appliedPromotion?.code"
             :shipping="estimatedShipping"
-            :total="total"
+            :total="estimatedTotal"
             total-label="Estimated total"
             note="Prices include VAT. Delivery is confirmed at checkout."
         />

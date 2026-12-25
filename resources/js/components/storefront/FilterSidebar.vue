@@ -63,8 +63,9 @@ function priceInput(value: CatalogFilters['min_price']): string {
 
 // Local state: edited freely, sent to the server only on "Apply filters".
 const selectedCategory = ref<string>(props.filters.category || '');
-const minPrice = ref<string>(priceInput(props.filters.min_price));
-const maxPrice = ref<string>(priceInput(props.filters.max_price));
+// A `type="number"` input makes v-model hand back a number once the shopper types in it.
+const minPrice = ref<string | number>(priceInput(props.filters.min_price));
+const maxPrice = ref<string | number>(priceInput(props.filters.max_price));
 const inStock = ref<boolean>(Boolean(props.filters.in_stock));
 const highlyRated = ref<boolean>(Number(props.filters.min_rating) >= 4);
 const selectedSort = ref<string>(props.filters.sort || 'featured');
@@ -134,11 +135,11 @@ function applyFilters(overrides: Partial<CatalogFilters> = {}) {
         if (value) params[facet.param] = value;
     }
 
-    const min = overrides.min_price ?? minPrice.value.trim();
-    if (min !== '' && min !== null) params.min_price = Number(min);
+    const min = overrides.min_price ?? priceInput(minPrice.value);
+    if (min !== '') params.min_price = Number(min);
 
-    const max = overrides.max_price ?? maxPrice.value.trim();
-    if (max !== '' && max !== null) params.max_price = Number(max);
+    const max = overrides.max_price ?? priceInput(maxPrice.value);
+    if (max !== '') params.max_price = Number(max);
 
     if (overrides.in_stock ?? inStock.value) params.in_stock = true;
 
