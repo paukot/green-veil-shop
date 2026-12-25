@@ -85,6 +85,21 @@ describe('useFavourites', () => {
         ]);
     });
 
+    it('sends a product saved a moment ago straight away on flush', async () => {
+        stubBrowser();
+        const requests = serverAnswers();
+        const favourites = await freshFavourites();
+        favourites.initFromServer([]);
+
+        favourites.toggle(7);
+        const flushed = favourites.flushSync();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(requests.map((r) => r.body)).toEqual([{ product_ids: [7] }]);
+        requests[0]!.resolve({ favourites: [7], count: 1 });
+        await expect(flushed).resolves.toEqual({ favourites: [7], count: 1 });
+    });
+
     it('drops favourites the server no longer sells', async () => {
         stubBrowser();
         const requests = serverAnswers();
