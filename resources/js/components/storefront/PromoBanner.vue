@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { CheckIcon, CopyIcon } from '@lucide/vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -12,19 +12,39 @@ defineProps<{
 }>();
 
 const copiedCode = ref<string | null>(null);
+const failedCode = ref<string | null>(null);
 let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
-function copyCode(code: string): void {
-    if (!navigator.clipboard?.writeText) return;
+/** Browsers can refuse clipboard access, so success is only reported once the write went through. */
+async function copyCode(code: string): Promise<void> {
+    let isCopied = false;
 
-    void navigator.clipboard.writeText(code);
-    copiedCode.value = code;
+    try {
+        await navigator.clipboard.writeText(code);
+        isCopied = true;
+    } catch {
+        // Refused, or no clipboard at all (an insecure page): the shopper is told below.
+    }
+
+    copiedCode.value = isCopied ? code : null;
+    failedCode.value = isCopied ? null : code;
 
     if (resetTimer) clearTimeout(resetTimer);
-    resetTimer = setTimeout(() => {
-        copiedCode.value = null;
-    }, 2500);
+    resetTimer = setTimeout(
+        () => {
+            copiedCode.value = null;
+            failedCode.value = null;
+        },
+        isCopied ? 2500 : 6000,
+    );
 }
+
+const copyStatus = computed(() => {
+    if (copiedCode.value) return `Code ${copiedCode.value} copied`;
+    if (failedCode.value) return `Could not copy code ${failedCode.value}`;
+
+    return '';
+});
 
 onUnmounted(() => {
     if (resetTimer) clearTimeout(resetTimer);
@@ -112,12 +132,19 @@ function discountLabel(promo: PromotionBanner): string {
                         <p v-else class="text-xs font-medium text-rose-700">
                             Applied automatically in your bag
                         </p>
+                        <p
+                            v-if="promo.code && failedCode === promo.code"
+                            class="text-xs font-medium text-danger-600"
+                            aria-hidden="true"
+                        >
+                            Could not copy. Select the code instead.
+                        </p>
                     </div>
                 </li>
             </ul>
         </div>
         <p class="sr-only" role="status" aria-label="Copy status">
-            {{ copiedCode ? `Code ${copiedCode} copied` : '' }}
+            {{ copyStatus }}
         </p>
     </Section>
 </template>
