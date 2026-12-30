@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { LockIcon } from '@lucide/vue';
+import ProductThumbnail from '@/components/storefront/ProductThumbnail.vue';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
 import PromotionsPanel from '@/components/storefront/checkout/PromotionsPanel.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
-import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -56,20 +56,21 @@ const props = withDefaults(
 <template>
     <component
         :is="bare ? 'div' : Card"
-        :padding="bare ? undefined : 'lg'"
         class="flex flex-col gap-6"
         role="region"
         aria-label="Order summary"
     >
         <div v-if="!bare" class="flex items-center justify-between gap-4">
-            <h2 class="font-serif text-2xl text-ink">Order summary</h2>
+            <h2 class="font-serif text-2xl tracking-tight text-ink">
+                Order summary
+            </h2>
             <Badge>
                 {{ summary.count }} {{ summary.count === 1 ? 'item' : 'items' }}
             </Badge>
         </div>
 
         <ul
-            class="-mt-2 flex max-h-80 flex-col gap-4 overflow-y-auto pt-2 pr-2"
+            class="flex max-h-72 flex-col divide-y divide-border overflow-y-auto"
             aria-label="Order items"
         >
             <li
@@ -77,39 +78,23 @@ const props = withDefaults(
                 :key="item.variant_id"
                 :aria-labelledby="`${idPrefix}-line-${item.variant_id}-name`"
                 :data-variant-id="item.variant_id"
-                class="flex items-center gap-4"
+                class="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
             >
-                <div class="relative size-16 shrink-0">
-                    <div
-                        class="size-full overflow-hidden rounded-lg bg-surface-sunken"
-                    >
-                        <img
-                            v-if="item.image"
-                            :src="resolveStorageUrl(item.image)"
-                            alt=""
-                            class="size-full object-cover"
-                            @error="showPlaceholderOnError"
-                        />
-                    </div>
-                    <span
-                        class="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-rose-900 px-1 text-xs font-semibold text-cream-50 ring-2 ring-surface-raised"
-                    >
-                        <span class="sr-only">Quantity </span>
-                        {{ item.quantity }}
-                    </span>
-                </div>
+                <ProductThumbnail :image="item.image" class="w-14" />
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <p
                         :id="`${idPrefix}-line-${item.variant_id}-name`"
-                        class="truncate text-sm font-medium text-ink"
+                        class="font-serif text-base leading-5 text-ink"
                     >
                         {{ item.name }}
                     </p>
-                    <p class="truncate text-xs text-ink-subtle">
+                    <p class="text-xs text-ink-muted">
                         {{ item.variant_name }}
                     </p>
-                    <p class="text-xs text-ink-subtle tabular-nums">
-                        {{ item.price.formatted }} each
+                    <p class="text-xs text-ink-muted tabular-nums">
+                        <span class="sr-only">Quantity </span
+                        >{{ item.quantity }} ×
+                        {{ item.price.formatted }}
                     </p>
                 </div>
                 <p class="text-sm font-semibold text-ink tabular-nums">
@@ -135,14 +120,6 @@ const props = withDefaults(
             />
         </div>
 
-        <div class="border-t border-border pt-6">
-            <PromotionsPanel
-                :id-prefix="idPrefix"
-                :applied-promotion="appliedPromotion"
-                :available-promotions="availablePromotions"
-            />
-        </div>
-
         <Button
             v-if="showSubmit"
             type="submit"
@@ -160,5 +137,13 @@ const props = withDefaults(
             </span>
             <span v-else>Place order</span>
         </Button>
+
+        <div class="border-t border-border pt-6">
+            <PromotionsPanel
+                :id-prefix="idPrefix"
+                :applied-promotion="appliedPromotion"
+                :available-promotions="availablePromotions"
+            />
+        </div>
     </component>
 </template>

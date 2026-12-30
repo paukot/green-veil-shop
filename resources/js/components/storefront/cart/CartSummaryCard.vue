@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ArrowLeftIcon, LoaderCircleIcon, LockIcon } from '@lucide/vue';
+import { LoaderCircleIcon, LockIcon } from '@lucide/vue';
 import PriceBreakdown from '@/components/storefront/checkout/PriceBreakdown.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import { money } from '@/lib/money';
-import { index as productsIndex } from '@/routes/products';
 import type {
     AppliedPromotionData,
     DeliveryOptionItem,
@@ -47,12 +46,14 @@ const estimatedTotal = computed<Money>(() =>
 <template>
     <Card
         as="section"
-        padding="lg"
         class="flex flex-col gap-6"
         aria-labelledby="cart-summary-heading"
     >
         <div class="flex items-center justify-between gap-4">
-            <h2 id="cart-summary-heading" class="font-serif text-2xl text-ink">
+            <h2
+                id="cart-summary-heading"
+                class="font-serif text-2xl tracking-tight text-ink"
+            >
                 Order summary
             </h2>
             <Badge
@@ -85,7 +86,7 @@ const estimatedTotal = computed<Money>(() =>
             </Button>
             <p
                 v-if="isSyncing"
-                class="flex items-center justify-center gap-2 text-xs text-ink-subtle"
+                class="flex items-center justify-center gap-2 text-xs text-ink-muted"
                 role="status"
             >
                 <LoaderCircleIcon
@@ -94,16 +95,6 @@ const estimatedTotal = computed<Money>(() =>
                 />
                 Saving your bag…
             </p>
-            <Button
-                :href="productsIndex.url()"
-                variant="link"
-                class="self-center"
-            >
-                <template #icon>
-                    <ArrowLeftIcon class="size-4" aria-hidden="true" />
-                </template>
-                Continue shopping
-            </Button>
         </div>
     </Card>
 </template>

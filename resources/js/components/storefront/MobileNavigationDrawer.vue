@@ -5,7 +5,6 @@ import {
     ChevronDownIcon,
     HeartIcon,
     LogOutIcon,
-    PackageIcon,
     ShoppingBagIcon,
     UserIcon,
 } from '@lucide/vue';
@@ -21,7 +20,6 @@ import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryCon
 import { index as cartIndex } from '@/routes/cart';
 import { index as favouritesIndex } from '@/routes/favourites';
 import { profile } from '@/routes/account';
-import { index as ordersIndex } from '@/routes/account/orders';
 import { cn } from '@/lib/utils';
 
 const open = defineModel<boolean>('open', { default: false });
@@ -65,7 +63,7 @@ onUnmounted(() => {
 });
 
 const rowClass =
-    'flex h-12 w-full items-center gap-3 px-6 text-base text-ink transition-colors hover:bg-surface-sunken';
+    'flex h-12 w-full items-center gap-3 px-6 text-base text-ink transition-colors hover:bg-surface-elevated';
 </script>
 
 <template>
@@ -111,7 +109,7 @@ const rowClass =
                     <div class="flex items-center justify-between pr-4">
                         <Link
                             :href="categoryShow.url(cat.slug)"
-                            class="flex h-12 flex-1 items-center px-6 font-serif text-xl text-ink"
+                            class="flex h-12 flex-1 items-center px-6 font-serif text-2xl text-ink"
                             @click="close"
                         >
                             {{ cat.name }}
@@ -144,7 +142,7 @@ const rowClass =
                         <li v-for="child in cat.children" :key="child.id">
                             <Link
                                 :href="categoryShow.url(child.slug)"
-                                class="flex h-8 items-center px-12 text-sm text-ink-muted transition-colors hover:text-ink"
+                                class="flex h-11 items-center px-10 text-base text-ink-muted transition-colors hover:text-ink"
                                 @click="close"
                             >
                                 {{ child.name }}
@@ -160,10 +158,7 @@ const rowClass =
                     :class="rowClass"
                     @click="close"
                 >
-                    <HeartIcon
-                        class="size-6 text-rose-700"
-                        aria-hidden="true"
-                    />
+                    <HeartIcon class="size-6 text-accent" aria-hidden="true" />
                     Wishlist
                     <Badge v-if="favouritesCount > 0" class="ml-auto">
                         {{ favouritesCount }}
@@ -171,7 +166,7 @@ const rowClass =
                 </Link>
                 <Link :href="cartIndex.url()" :class="rowClass" @click="close">
                     <ShoppingBagIcon
-                        class="size-6 text-rose-700"
+                        class="size-6 text-accent"
                         aria-hidden="true"
                     />
                     Shopping bag
@@ -186,27 +181,16 @@ const rowClass =
                         @click="close"
                     >
                         <UserIcon
-                            class="size-6 text-rose-700"
+                            class="size-6 text-accent"
                             aria-hidden="true"
                         />
                         My account
                     </Link>
                     <Link
-                        :href="ordersIndex.url()"
-                        :class="rowClass"
-                        @click="close"
-                    >
-                        <PackageIcon
-                            class="size-6 text-rose-700"
-                            aria-hidden="true"
-                        />
-                        Orders
-                    </Link>
-                    <Link
                         :href="logout.url()"
                         method="post"
                         as="button"
-                        :class="cn(rowClass, 'text-danger-600')"
+                        :class="cn(rowClass, 'text-critical')"
                     >
                         <LogOutIcon class="size-6" aria-hidden="true" />
                         Sign out

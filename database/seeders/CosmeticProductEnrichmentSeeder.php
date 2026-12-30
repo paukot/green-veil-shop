@@ -84,7 +84,7 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                 'is_active' => true,
                 'is_featured' => true,
                 'sort_order' => 1,
-                'main_image' => $seedImages->productImage('makeup', 'MAY-SKYHIGH'),
+                'main_image' => $seedImages->photo('mascara', 0),
                 'meta_title' => 'Maybelline Lash Sensational Sky High Mascara | Green Veil',
                 'meta_description' => 'Kup Maybelline Lash Sensational Sky High. Wydłużający i pogrubiający tusz do rzęs z ekstraktem z bambusa.',
             ]
@@ -162,7 +162,6 @@ class CosmeticProductEnrichmentSeeder extends Seeder
                     'track_inventory' => true,
                     'is_active' => true,
                     'is_default' => $v['is_default'],
-                    'image' => $seedImages->shadeSwatch($v['name'], $v['color_hex']),
                     'sort_order' => $v['sort_order'],
                 ]
             );

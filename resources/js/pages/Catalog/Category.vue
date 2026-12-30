@@ -5,11 +5,11 @@ import SeoHead from '@/components/storefront/SeoHead';
 import { breadcrumbJsonLd } from '@/lib/seo';
 import type { SharedProps } from '@/types/storefront';
 import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
-import Chip from '@/components/ui/Chip.vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import CatalogListingLayout from '@/components/storefront/CatalogListingLayout.vue';
+import DepartmentHeading from '@/components/storefront/DepartmentHeading.vue';
+import SubcategoryLinks from '@/components/storefront/SubcategoryLinks.vue';
 import type { CategoryPageProps } from '@/types/storefront';
 
 const props = defineProps<CategoryPageProps>();
@@ -26,8 +26,7 @@ const jsonLd = computed(() =>
     <SeoHead
         :title="category.name"
         :description="
-            category.description ||
-            `Shop our curated ${category.name} collection of skincare and cosmetics.`
+            category.description || `Shop ${category.name} at Green Veil.`
         "
         :image="category.image"
         :json-ld="jsonLd"
@@ -37,30 +36,23 @@ const jsonLd = computed(() =>
     <Breadcrumbs :items="breadcrumbs" />
 
     <Section
-        spacing="sm"
-        class="border-b border-border"
+        spacing="none"
+        class="border-b border-border py-8 lg:py-10"
         aria-labelledby="category-heading"
     >
-        <div class="flex flex-col gap-8">
-            <PageHeader
+        <div class="flex flex-col gap-6">
+            <DepartmentHeading
                 heading-id="category-heading"
-                :eyebrow="category.parent ? category.parent.name : 'Collection'"
                 :title="category.name"
                 :description="category.description ?? undefined"
+                :current-url="categoryShow.url(category.slug)"
+                :standalone="Boolean(category.parent)"
             />
-            <nav
+            <SubcategoryLinks
                 v-if="category.children && category.children.length > 0"
-                aria-label="Subcategories"
-                class="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
-            >
-                <Chip
-                    v-for="child in category.children"
-                    :key="child.id"
-                    :href="categoryShow.url(child.slug)"
-                >
-                    {{ child.name }}
-                </Chip>
-            </nav>
+                :key="category.id"
+                :categories="category.children"
+            />
         </div>
     </Section>
 

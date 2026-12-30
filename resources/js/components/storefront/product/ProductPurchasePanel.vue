@@ -43,7 +43,7 @@ async function shareProduct() {
                 title: `${props.product.name} · Green Veil`,
                 text:
                     props.product.short_description ||
-                    `Discover ${props.product.name} at Green Veil.`,
+                    `${props.product.name} at Green Veil.`,
                 url: window.location.href,
             });
             return;
@@ -61,7 +61,7 @@ async function shareProduct() {
 
 <template>
     <div
-        class="flex items-center gap-2"
+        class="flex flex-wrap items-center gap-3"
         role="group"
         aria-label="Purchase options"
     >
@@ -71,8 +71,34 @@ async function shareProduct() {
             :max="maxQuantity"
             :disabled="!isInStock"
         />
+        <span
+            class="sr-only"
+            role="status"
+            aria-label="Purchase status"
+            aria-live="polite"
+        >
+            {{ justAdded ? 'Added to bag' : shareCopied ? 'Link copied' : '' }}
+        </span>
+        <FavouriteButton
+            :product-id="product.id"
+            :product-name="product.name"
+            variant="icon"
+            class="ml-auto border border-border-strong"
+        />
+        <IconButton
+            label="Share product"
+            variant="outline"
+            @click="shareProduct"
+        >
+            <CheckIcon
+                v-if="shareCopied"
+                class="size-4 text-sage"
+                aria-hidden="true"
+            />
+            <Share2Icon v-else class="size-4" aria-hidden="true" />
+        </IconButton>
         <Button
-            class="min-w-0 flex-1"
+            block
             :variant="justAdded ? 'secondary' : 'primary'"
             :disabled="!isInStock"
             @click="emit('add')"
@@ -95,32 +121,5 @@ async function shareProduct() {
                 }}
             </span>
         </Button>
-        <span
-            class="sr-only"
-            role="status"
-            aria-label="Purchase status"
-            aria-live="polite"
-        >
-            {{ justAdded ? 'Added to bag' : shareCopied ? 'Link copied' : '' }}
-        </span>
-        <FavouriteButton
-            :product-id="product.id"
-            :product-name="product.name"
-            variant="icon"
-            class="border border-border-strong"
-        />
-        <IconButton
-            label="Share product"
-            variant="outline"
-            class="hidden sm:inline-flex"
-            @click="shareProduct"
-        >
-            <CheckIcon
-                v-if="shareCopied"
-                class="size-4 text-success-700"
-                aria-hidden="true"
-            />
-            <Share2Icon v-else class="size-4" aria-hidden="true" />
-        </IconButton>
     </div>
 </template>

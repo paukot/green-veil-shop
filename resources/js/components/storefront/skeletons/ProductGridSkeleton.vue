@@ -4,19 +4,25 @@ import ProductCardSkeleton from '@/components/storefront/skeletons/ProductCardSk
 withDefaults(
     defineProps<{
         count?: number;
+        /** Match the grid this stands in for. */
+        columns?: 3 | 4;
     }>(),
     {
         count: 12,
+        columns: 4,
     },
 );
 </script>
 
 <template>
-    <div
-        class="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:gap-x-6 lg:gap-y-12 xl:grid-cols-4"
-        role="status"
-        aria-label="Loading products"
-    >
-        <ProductCardSkeleton v-for="i in count" :key="i" />
+    <div class="@container" role="status" aria-label="Loading products">
+        <div
+            :class="[
+                'grid grid-cols-2 gap-3 @2xl:gap-6 @3xl:grid-cols-3',
+                columns === 4 && '@6xl:grid-cols-4',
+            ]"
+        >
+            <ProductCardSkeleton v-for="i in count" :key="i" />
+        </div>
     </div>
 </template>

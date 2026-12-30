@@ -5,7 +5,7 @@ import { computed, nextTick, ref } from 'vue';
 import ReviewForm from '@/components/storefront/reviews/ReviewForm.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
+import SectionHeading from '@/components/ui/SectionHeading.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import StarRating from '@/components/ui/StarRating.vue';
 import { formatDate } from '@/lib/utils';
@@ -52,17 +52,8 @@ async function startWriting() {
 </script>
 
 <template>
-    <section
-        id="reviews"
-        class="scroll-mt-24 border-t border-border pt-12 lg:pt-16"
-        aria-labelledby="reviews-heading"
-    >
-        <PageHeader
-            level="section"
-            heading-id="reviews-heading"
-            eyebrow="Verified buyers"
-            title="Reviews"
-        />
+    <section id="reviews" aria-labelledby="reviews-heading">
+        <SectionHeading heading-id="reviews-heading" title="Reviews" />
 
         <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-16">
             <!-- Summary and call to action -->
@@ -102,16 +93,16 @@ async function startWriting() {
                             </dt>
                             <dd class="flex flex-1 items-center gap-3">
                                 <span
-                                    class="h-2 flex-1 overflow-hidden rounded-full bg-surface-sunken"
+                                    class="h-2 flex-1 overflow-hidden rounded-full bg-surface-elevated"
                                     aria-hidden="true"
                                 >
                                     <span
-                                        class="block h-full rounded-full bg-clay-500"
+                                        class="block h-full rounded-full bg-accent"
                                         :style="{ width: `${row.percent}%` }"
                                     />
                                 </span>
                                 <span
-                                    class="w-8 text-right text-ink-subtle tabular-nums"
+                                    class="w-8 text-right text-ink-muted tabular-nums"
                                 >
                                     {{ row.count }}
                                 </span>
@@ -126,7 +117,7 @@ async function startWriting() {
                 </p>
 
                 <div
-                    class="flex flex-col gap-3 rounded-2xl bg-surface-sunken p-5 text-sm"
+                    class="flex flex-col gap-3 rounded-2xl border border-border bg-surface-raised p-5 text-sm"
                 >
                     <template v-if="state.state === 'eligible'">
                         <p class="text-ink-muted">
@@ -166,7 +157,7 @@ async function startWriting() {
                             Bought this?
                             <Link
                                 :href="login.url()"
-                                class="font-medium text-rose-800 underline-offset-4 hover:underline"
+                                class="font-medium text-accent underline-offset-4 hover:underline"
                                 >Sign in</Link
                             >
                             to review it once it has arrived.
@@ -216,14 +207,14 @@ async function startWriting() {
                     manual
                     preserve-url
                     as="ul"
-                    class="flex flex-col divide-y divide-border"
+                    class="-mt-6 flex flex-col divide-y divide-border"
                     aria-label="Reviews"
                 >
                     <li
                         v-for="review in reviews.data"
                         :key="review.id"
                         :data-review-id="review.id"
-                        class="flex flex-col gap-2 py-6 first:pt-0"
+                        class="flex flex-col gap-2 py-6"
                     >
                         <div
                             class="flex flex-wrap items-center gap-x-3 gap-y-1"
@@ -240,14 +231,14 @@ async function startWriting() {
                             {{ review.body }}
                         </p>
                         <p
-                            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-subtle"
+                            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted"
                         >
                             <span class="font-medium text-ink">{{
                                 review.author
                             }}</span>
                             <span
                                 v-if="review.verified_purchase"
-                                class="inline-flex items-center gap-1 text-success-700"
+                                class="inline-flex items-center gap-1 text-sage"
                             >
                                 <BadgeCheckIcon
                                     class="size-3.5"
@@ -286,10 +277,10 @@ async function startWriting() {
 
                 <div
                     v-else-if="!isWriting"
-                    class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10 text-center text-sm text-ink-muted"
+                    class="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface-raised p-10 text-center text-sm text-ink-muted"
                 >
                     <MessageSquareTextIcon
-                        class="size-6 text-ink-subtle"
+                        class="size-6 text-ink-muted"
                         aria-hidden="true"
                     />
                     Be the first to share your experience.

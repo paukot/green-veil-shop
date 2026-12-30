@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 final class SeedImages
 {
     /** @var array<string, list<string>> */
-    private array $productPools = [];
+    private array $pools = [];
 
     public function __construct(
         private readonly Filesystem $disk,
@@ -30,34 +30,56 @@ final class SeedImages
     }
 
     /**
-     * Downloaded product photos for a catalogue domain, falling back to skincare.
+     * Downloaded photos for a group. A thin group is topped up from its parent, own photos first.
      *
      * @return list<string>
      */
-    public function productPool(string $domain): array
+    public function pool(string $group): array
     {
-        if (! array_key_exists($domain, SeedImageCatalog::PRODUCTS)) {
-            $domain = 'skincare';
+        if (isset($this->pools[$group])) {
+            return $this->pools[$group];
         }
 
-        return $this->productPools[$domain] ??= array_values(array_filter(
-            array_map(
-                fn (int $index): string => SeedImageCatalog::productPath($domain, $index),
-                array_keys(SeedImageCatalog::PRODUCTS[$domain]),
-            ),
-            fn (string $path): bool => $this->disk->exists($path),
-        ));
+        $pool = array_values(array_filter(SeedImageCatalog::productPaths($group), $this->disk->exists(...)));
+        $parent = SeedImageCatalog::PARENTS[$group] ?? null;
+
+        if ($parent !== null && count($pool) < SeedImageCatalog::COMFORTABLE_GROUP_SIZE) {
+            $borrowed = array_diff($this->pool($parent), $pool);
+            $pool = [...$pool, ...array_slice(array_values($borrowed), 0, SeedImageCatalog::COMFORTABLE_GROUP_SIZE - count($pool))];
+        }
+
+        return $this->pools[$group] = $pool;
     }
 
     /**
-     * A product photo for the domain, chosen deterministically from the seed value.
-     *
-     * Consecutive offsets give distinct photos while the pool is large enough, so a
-     * product's gallery (offsets 1 and 2) never repeats its main image (offset 0).
+     * The photo at a position in a group, starting over when positions run past its end, so
+     * neighbouring positions never share one.
      */
-    public function productImage(string $domain, string|int $seed, int $offset = 0): ?string
+    public function photo(string $group, int $position): ?string
     {
-        return self::pick($this->productPool($domain), $seed, $offset);
+        $pool = $this->pool($group);
+
+        return $pool === [] ? null : $pool[$position % count($pool)];
+    }
+
+    /**
+     * Distinct photos to show next to a product's main image, varied by the seed. Ends with one
+     * photo of each ingredient the product name mentions.
+     *
+     * @return list<string>
+     */
+    public function gallery(string $group, string $productName, ?string $mainImage, int $seed, int $count): array
+    {
+        $offset = crc32((string) $seed);
+        $others = array_values(array_diff($this->pool($group), [$mainImage]));
+        $start = $others === [] ? 0 : $offset % count($others);
+        $photos = array_slice([...array_slice($others, $start), ...array_slice($others, 0, $start)], 0, $count);
+
+        foreach (SeedImageCatalog::ingredientGroups($productName) as $ingredient) {
+            $photos[] = $this->photo($ingredient, $offset);
+        }
+
+        return array_values(array_unique(array_diff(array_filter($photos), [$mainImage])));
     }
 
     public function slideImage(string $slide): ?string
@@ -65,18 +87,6 @@ final class SeedImages
         $path = SeedImageCatalog::slidePath($slide);
 
         return $this->disk->exists($path) ? $path : null;
-    }
-
-    /**
-     * @param  list<string>  $pool
-     */
-    public static function pick(array $pool, string|int $seed, int $offset = 0): ?string
-    {
-        if ($pool === []) {
-            return null;
-        }
-
-        return $pool[(crc32((string) $seed) + $offset) % count($pool)];
     }
 
     /**
@@ -95,28 +105,6 @@ final class SeedImages
               <text x="160" y="80" fill="hsl({$hue}, 28%, 28%)" font-family="Georgia, 'Times New Roman', serif" font-size="{$fontSize}" text-anchor="middle" dominant-baseline="central">{$name}</text>
             </svg>
             SVG);
-
-        return $path;
-    }
-
-    /**
-     * Write a shade swatch for a colour variant and return its public-disk path.
-     */
-    public function shadeSwatch(string $shadeName, string $hex): string
-    {
-        $path = 'product-variants/swatch-'.Str::slug($shadeName).'.svg';
-
-        if (! $this->disk->exists($path)) {
-            $colour = htmlspecialchars($hex, ENT_XML1 | ENT_QUOTES);
-
-            $this->disk->put($path, <<<SVG
-                <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-                  <rect width="400" height="400" fill="#f6f3eb"/>
-                  <circle cx="200" cy="200" r="150" fill="{$colour}"/>
-                  <ellipse cx="150" cy="140" rx="60" ry="28" fill="#ffffff" fill-opacity="0.18" transform="rotate(-30 150 140)"/>
-                </svg>
-                SVG);
-        }
 
         return $path;
     }

@@ -27,7 +27,7 @@ A cosmetics shop that works like a real one. Shoppers can browse and filter the 
 
 - You don't need an account to check out. Place an order as a guest, then register in the same browser and the order moves into your new account.
 - The demo admin can see every area and move orders through fulfilment. It can't change the catalogue, settings, staff accounts or its own sign-in details.
-- **Everything resets every night at 03:30 UTC** to the seed data, so feel free to click every button.
+- **Accounts, orders, reviews and stock reset every night at 03:30 UTC**, so feel free to click every button.
 
 ## What's inside
 
@@ -81,7 +81,7 @@ The success page doesn't decide whether an order was paid. Stripe's webhook deci
 - **No mail server, by choice.** Order updates arrive as database notifications (a bell in the header, plus Filament's notifications for staff). Invoices and credit notes are PDFs rendered on demand. Their numbers come from a per-year counter with no gaps ([`DocumentNumbers`](app/Services/DocumentNumbers.php)), as accounting requires.
 - **A responsive bag that stays correct.** The bag and wishlist update in local storage instantly and sync to the server after a short pause. A response is applied only when nothing changed while it was in flight, so a slow request never overwrites a newer click. Vitest covers that race ([`debouncedSync.test.ts`](resources/js/lib/debouncedSync.test.ts)).
 - **Payment providers are pluggable.** Stripe and offline payment both implement [`PaymentGateway`](app/Payments/Contracts/PaymentGateway.php). The checkout and refund code don't know which provider they're talking to.
-- **A demo that's safe to share.** The public admin account has a read-mostly role. The nightly reset empties the tables and seeds them again rather than running `migrate:fresh`, which production blocks.
+- **A demo that's safe to share.** The public admin account has a read-mostly role. The nightly reset puts sold stock back and replaces only what visitors can change (accounts, orders, reviews), in one transaction while the shop stays open.
 
 ## Quality gates
 

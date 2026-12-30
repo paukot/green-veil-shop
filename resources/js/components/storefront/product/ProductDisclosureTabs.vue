@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { TriangleAlertIcon } from '@lucide/vue';
+import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
+import { index as productsIndex } from '@/routes/products';
 import type {
     ProductDetailPageProps,
     ProductVariantItem,
@@ -80,11 +83,23 @@ const specifications = computed(() => {
     const rows: Array<{
         label: string;
         value: string | number | null | undefined;
-        mono?: boolean;
+        href?: string;
     }> = [
-        { label: 'Brand', value: product.brand?.name },
+        {
+            label: 'Brand',
+            value: product.brand?.name,
+            href: product.brand
+                ? productsIndex.url({ query: { brands: product.brand.slug } })
+                : undefined,
+        },
         { label: 'Series', value: product.series },
-        { label: 'Category', value: product.category?.name },
+        {
+            label: 'Category',
+            value: product.category?.name,
+            href: product.category
+                ? categoryShow.url(product.category.slug)
+                : undefined,
+        },
         {
             label: 'Net content',
             value: product.volume
@@ -114,8 +129,8 @@ const specifications = computed(() => {
             value: product.pao_months ? `${product.pao_months} months` : null,
         },
         { label: 'Country of origin', value: manufacturedCountryName.value },
-        { label: 'Barcode', value: props.selectedVariant?.barcode, mono: true },
-        { label: 'SKU', value: props.selectedVariant?.sku, mono: true },
+        { label: 'Barcode', value: props.selectedVariant?.barcode },
+        { label: 'SKU', value: props.selectedVariant?.sku },
         ...Object.entries(product.custom_characteristics ?? {}).map(
             ([label, value]) => ({
                 label,
@@ -133,14 +148,14 @@ const specifications = computed(() => {
 
 <template>
     <section
-        class="mt-16 flex flex-col gap-8 border-t border-border pt-12 lg:mt-24"
+        class="mt-12 flex flex-col gap-8 lg:mt-20"
         aria-label="Product details"
     >
         <h2 class="sr-only">Product details</h2>
         <div
             role="tablist"
             aria-label="Product information"
-            class="-mx-4 scrollbar-none flex gap-8 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
+            class="-mx-5 scrollbar-none flex gap-8 overflow-x-auto border-b border-border px-5 sm:mx-0 sm:px-0"
         >
             <button
                 v-for="(tab, index) in tabs"
@@ -154,10 +169,10 @@ const specifications = computed(() => {
                 :tabindex="activeTab === tab.key ? 0 : -1"
                 :class="
                     cn(
-                        '-mb-px flex h-12 shrink-0 items-center border-b-2 text-sm font-medium whitespace-nowrap transition-colors',
+                        '-mb-px flex h-14 shrink-0 items-center border-b-2 font-serif text-xl whitespace-nowrap transition-colors',
                         activeTab === tab.key
-                            ? 'border-ink text-ink'
-                            : 'border-transparent text-ink-subtle hover:text-ink',
+                            ? 'border-accent text-ink'
+                            : 'border-transparent text-ink-muted hover:text-ink',
                     )
                 "
                 @click="activeTab = tab.key"
@@ -200,7 +215,7 @@ const specifications = computed(() => {
                     </p>
                 </div>
                 <p
-                    class="rounded-2xl bg-surface-sunken p-6 font-mono text-xs leading-6 text-ink select-all"
+                    class="rounded-2xl border border-border bg-surface-raised p-6 text-xs leading-6 text-ink select-all"
                 >
                     {{ product.inci_list }}
                 </p>
@@ -208,11 +223,7 @@ const specifications = computed(() => {
                     v-if="product.ingredients && product.ingredients.length > 0"
                     class="flex flex-col gap-4"
                 >
-                    <h4
-                        class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
-                    >
-                        Key actives
-                    </h4>
+                    <h4 class="text-xs text-ink-muted">Key actives</h4>
                     <ul
                         class="grid gap-4 sm:grid-cols-2"
                         aria-label="Key active ingredients"
@@ -225,10 +236,7 @@ const specifications = computed(() => {
                             <p class="text-sm font-medium text-ink">
                                 {{ ing.name }}
                             </p>
-                            <p
-                                v-if="ing.inci_name"
-                                class="font-mono text-xs text-rose-700"
-                            >
+                            <p v-if="ing.inci_name" class="text-xs text-accent">
                                 {{ ing.inci_name }}
                             </p>
                             <p
@@ -262,17 +270,17 @@ const specifications = computed(() => {
                 class="flex flex-col gap-4"
             >
                 <div
-                    class="flex items-start gap-4 rounded-2xl border border-warning-200 bg-warning-50 p-6"
+                    class="flex items-start gap-4 rounded-2xl border border-border bg-surface-raised p-6"
                 >
                     <TriangleAlertIcon
-                        class="size-6 shrink-0 text-warning-600"
+                        class="size-6 shrink-0 text-accent"
                         aria-hidden="true"
                     />
                     <div class="flex flex-col gap-1">
-                        <h3 class="text-sm font-semibold text-warning-800">
+                        <h3 class="text-sm font-semibold text-ink">
                             Precautions
                         </h3>
-                        <p class="text-sm text-warning-700">
+                        <p class="text-sm text-ink-muted">
                             {{
                                 product.warnings ||
                                 'For external use only. Avoid contact with eyes. Discontinue use if irritation occurs. Keep out of reach of children.'
@@ -307,16 +315,16 @@ const specifications = computed(() => {
                         :key="row.label"
                         class="grid grid-cols-3 gap-4 py-3 text-sm"
                     >
-                        <dt class="text-ink-subtle">{{ row.label }}</dt>
-                        <dd
-                            :class="
-                                cn(
-                                    'col-span-2 text-ink',
-                                    row.mono && 'font-mono text-xs leading-5',
-                                )
-                            "
-                        >
-                            {{ row.value }}
+                        <dt class="text-ink-muted">{{ row.label }}</dt>
+                        <dd class="col-span-2 text-ink">
+                            <Link
+                                v-if="row.href"
+                                :href="row.href"
+                                class="text-accent underline-offset-4 hover:underline"
+                            >
+                                {{ row.value }}
+                            </Link>
+                            <template v-else>{{ row.value }}</template>
                         </dd>
                     </div>
                 </dl>

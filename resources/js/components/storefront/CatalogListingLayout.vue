@@ -52,13 +52,10 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
 </script>
 
 <template>
-    <Container class="py-8 lg:py-12">
-        <div class="flex items-start gap-12">
+    <Container class="py-6 lg:py-8">
+        <div class="flex items-start gap-10">
             <!-- Desktop filters -->
-            <aside
-                class="hidden w-64 shrink-0 pr-4 lg:block"
-                aria-label="Filters"
-            >
+            <aside class="hidden w-64 shrink-0 lg:block" aria-label="Filters">
                 <Deferred data="facets">
                     <template #fallback>
                         <FilterSidebarSkeleton />
@@ -78,7 +75,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                 role="region"
                 :aria-label="resultsLabel"
                 :aria-busy="isLoading"
-                class="flex min-w-0 flex-1 scroll-mt-24 flex-col gap-6 lg:scroll-mt-sticky"
+                class="flex min-w-0 flex-1 flex-col gap-6"
             >
                 <!-- Toolbar -->
                 <div
@@ -89,7 +86,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                         role="status"
                         aria-label="Result count"
                     >
-                        <span class="font-semibold text-ink">{{
+                        <span class="text-ink tabular-nums">{{
                             products.meta.total
                         }}</span>
                         {{ products.meta.total === 1 ? 'product' : 'products' }}
@@ -110,7 +107,7 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                         Filter & sort
                         <template v-if="activeFilterCount > 0" #trailing>
                             <span
-                                class="flex size-4 items-center justify-center rounded-full bg-rose-900 text-xs leading-4 text-cream-50"
+                                class="flex size-4 items-center justify-center rounded-md bg-accent text-xs leading-4 text-on-accent"
                                 aria-hidden="true"
                             >
                                 {{ activeFilterCount }}
@@ -138,13 +135,14 @@ const activeFilterCount = computed(() => countActiveFilters(props.filters));
                 <ProductGridSkeleton
                     v-if="isLoading"
                     :count="products.data.length || 12"
+                    :columns="3"
                 />
                 <div
                     v-else-if="products.data.length > 0"
                     class="flex flex-col gap-12"
                 >
                     <h2 class="sr-only">Products</h2>
-                    <ProductGrid :products="products.data" />
+                    <ProductGrid :products="products.data" :columns="3" />
                     <Pagination
                         :links="products.meta.links"
                         :only="CATALOG_RELOAD_PROPS"

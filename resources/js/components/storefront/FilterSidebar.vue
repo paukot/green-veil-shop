@@ -20,7 +20,6 @@ import type {
     CategoryFilterItem,
     FilterFacets,
 } from '@/types/storefront';
-import { FunnelIcon } from '@lucide/vue';
 
 const { isLoading } = usePageLoading();
 
@@ -172,7 +171,11 @@ function clearAllFilters() {
 </script>
 
 <template>
-    <div class="flex flex-col" role="group" aria-label="Filter options">
+    <div
+        class="flex flex-col [&_:is(button,input,select)]:scroll-mb-28"
+        role="group"
+        aria-label="Filter options"
+    >
         <FilterAccordion v-model:is-open="openSections.sort" title="Sort by">
             <SelectInput
                 v-model="selectedSort"
@@ -240,7 +243,7 @@ function clearAllFilters() {
                             {{ cat.name }}
                         </span>
                         <span
-                            class="text-xs text-ink-subtle tabular-nums"
+                            class="text-xs text-ink-muted tabular-nums"
                             aria-hidden="true"
                         >
                             {{ cat.products_count }}
@@ -280,7 +283,7 @@ function clearAllFilters() {
                     aria-label="Minimum price"
                     @keydown.enter="applyFilters()"
                 />
-                <span class="text-ink-subtle" aria-hidden="true">–</span>
+                <span class="text-ink-muted" aria-hidden="true">–</span>
                 <TextInput
                     v-model="maxPrice"
                     type="number"
@@ -312,17 +315,19 @@ function clearAllFilters() {
             />
         </div>
 
+        <!-- Always in reach while the filters scroll by; controls keep clear of it when focused. -->
         <div
-            class="sticky bottom-0 -mx-6 -mb-6 flex flex-col gap-3 border-t border-border bg-surface-raised p-6 lg:static lg:mx-0 lg:mb-0 lg:border-t-0 lg:bg-transparent lg:px-0 lg:pb-0"
+            class="sticky bottom-0 -mx-6 -mb-6 flex gap-2 border-t border-border bg-surface-raised p-6 lg:mx-0 lg:mb-0 lg:border-t-0 lg:bg-surface lg:px-0 lg:py-4"
         >
-            <Button block :loading="isLoading" @click="applyFilters()">
-                <template #icon>
-                    <FunnelIcon class="size-4" aria-hidden="true" />
-                </template>
+            <Button
+                class="flex-1 px-4"
+                :loading="isLoading"
+                @click="applyFilters()"
+            >
                 {{ isLoading ? 'Applying' : 'Apply filters' }}
             </Button>
-            <Button block variant="ghost" @click="clearAllFilters">
-                Reset filters
+            <Button variant="ghost" class="px-4" @click="clearAllFilters">
+                Reset<span class="sr-only"> filters</span>
             </Button>
         </div>
     </div>

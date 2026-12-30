@@ -3,7 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\AdminRole;
+use App\Models\DeliveryOption;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\PaymentOption;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Promotion;
 use App\Models\User;
 use Database\Seeders\AdminRoleSeeder;
 use Database\Seeders\BrandSeeder;
@@ -20,14 +26,65 @@ it('refuses to touch the data when demo mode is off', function () {
     expect($order->fresh())->not->toBeNull();
 });
 
-it('empties the visitor data and seeds the demo again', function () {
+describe('nightly reset', function () {
+    beforeEach(function () {
+        config(['demo.enabled' => true]);
+        DeliveryOption::factory()->standard()->create();
+        PaymentOption::factory()->bankTransfer()->create();
+    });
+
+    it('puts bought stock and promotion uses back, once', function () {
+        $promotion = Promotion::factory()->create(['times_used' => 6]);
+        $variant = ProductVariant::factory()->create(['track_inventory' => true, 'stock_quantity' => 7]);
+        $order = Order::factory()->create(['promotion_id' => $promotion->id]);
+        OrderItem::factory()->for($order)->create([
+            'product_id' => $variant->product_id, 'product_variant_id' => $variant->id, 'quantity' => 3,
+        ]);
+
+        // The second night finds only sample orders, which never took any stock.
+        $this->artisan('app:demo-reset')->assertSuccessful();
+        $this->artisan('app:demo-reset')->assertSuccessful();
+
+        expect($variant->fresh()->stock_quantity)->toBe(10);
+        expect($promotion->fresh()->times_used)->toBe(5);
+    });
+
+    it('replaces visitor accounts and orders with sample ones', function () {
+        ProductVariant::factory()->create();
+        $order = Order::factory()->create();
+        $visitor = User::factory()->create(['email' => 'visitor@example.com']);
+        $shopper = User::factory()->create(['email' => config('demo.customer.email'), 'password' => 'changed-by-a-visitor']);
+
+        $this->artisan('app:demo-reset')->assertSuccessful();
+
+        $this->assertModelMissing($order);
+        $this->assertModelMissing($visitor);
+        $this->assertModelMissing($shopper);
+        $this->assertDatabaseHas('orders', ['number' => 'GV-DEMO-0001']);
+        expect(auth('web')->validate(config('demo.customer')))->toBeTrue();
+        expect(User::min('id'))->toBeGreaterThan($shopper->id);
+    });
+
+    it('leaves the catalogue as it is and the shop open', function () {
+        $product = Product::factory()->withoutVariants()->create(['name' => 'Edited by the owner', 'rating_count' => 4, 'rating_avg' => 1.5]);
+        $soldOut = ProductVariant::factory()->for($product)->create(['stock_quantity' => 0, 'is_active' => false]);
+
+        $this->artisan('app:demo-reset')->assertSuccessful()->doesntExpectOutputToContain('Emptied');
+
+        expect(Product::sole())->name->toBe('Edited by the owner')->rating_count->toBe(0)->rating_avg->toBeNull();
+        expect($soldOut->fresh()->stock_quantity)->toBe(0);
+        expect(app()->isDownForMaintenance())->toBeFalse();
+    });
+});
+
+it('empties every table and seeds the demo again on a full reset', function () {
     config(['demo.enabled' => true]);
     Order::factory()->count(2)->create();
     User::factory()->create(['email' => 'visitor@example.com']);
 
     commitDatabaseWrites();
 
-    $this->artisan('app:demo-reset', ['--seeder' => AdminRoleSeeder::class])->assertSuccessful();
+    $this->artisan('app:demo-reset', ['--full' => true, '--seeder' => AdminRoleSeeder::class])->assertSuccessful();
 
     expect(Order::count())->toBe(0);
     expect(User::where('email', 'visitor@example.com')->exists())->toBeFalse();
@@ -41,7 +98,7 @@ it('keeps the countries, so seed data that refers to them can be restored', func
 
     commitDatabaseWrites();
 
-    $this->artisan('app:demo-reset', ['--seeder' => BrandSeeder::class])->assertSuccessful();
+    $this->artisan('app:demo-reset', ['--full' => true, '--seeder' => BrandSeeder::class])->assertSuccessful();
 
     $this->assertDatabaseHas('brands', ['slug' => 'maybelline-new-york', 'country_of_origin' => 'US']);
 });

@@ -55,7 +55,7 @@ const sizeClasses = {
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 flex items-end justify-center bg-charcoal-950/40 p-4 backdrop-blur-sm sm:items-center sm:p-6"
+                class="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 backdrop-blur-sm sm:items-center sm:p-6"
                 @click.self="emit('close')"
             >
                 <div
@@ -68,7 +68,7 @@ const sizeClasses = {
                     v-bind="$attrs"
                     :class="
                         cn(
-                            'flex max-h-[90vh] w-full flex-col rounded-2xl bg-surface-raised shadow-xl outline-none',
+                            'flex max-h-[90vh] w-full flex-col rounded-2xl border border-border bg-surface-raised shadow-xl outline-none',
                             sizeClasses[size],
                         )
                     "

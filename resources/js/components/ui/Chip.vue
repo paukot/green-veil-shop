@@ -35,9 +35,9 @@ const emit = defineEmits<{
     <span
         :class="
             cn(
-                'inline-flex h-8 shrink-0 items-center rounded-full border text-xs font-medium whitespace-nowrap transition-colors',
+                'inline-flex h-8 shrink-0 items-center rounded-lg border text-xs font-medium whitespace-nowrap transition-colors',
                 selected
-                    ? 'border-rose-900 bg-rose-900 text-cream-50'
+                    ? 'border-accent bg-accent text-on-accent'
                     : 'border-border-strong bg-surface-raised text-ink',
                 !props.static && !selected && 'hover:border-ink',
                 props.class,
@@ -64,7 +64,7 @@ const emit = defineEmits<{
             v-if="removable"
             type="button"
             :aria-label="removeLabel"
-            class="mr-1 inline-flex size-6 items-center justify-center rounded-full transition-colors hover:bg-ink/10"
+            class="mr-[3px] inline-flex size-6 items-center justify-center rounded-md transition-colors hover:bg-ink/10"
             @click="emit('remove')"
         >
             <XIcon class="size-3" aria-hidden="true" />

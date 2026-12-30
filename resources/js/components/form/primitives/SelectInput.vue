@@ -70,7 +70,7 @@ const model = defineModel<string | number | null>();
         <div
             :class="
                 cn(
-                    'pointer-events-none absolute inset-y-0 right-0 flex items-center text-ink-subtle',
+                    'pointer-events-none absolute inset-y-0 right-0 flex items-center text-ink-muted',
                     size === 'sm' ? 'pr-2' : 'pr-4',
                 )
             "

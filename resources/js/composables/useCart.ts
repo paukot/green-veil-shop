@@ -45,7 +45,7 @@ const availablePromotions = ref<AvailablePromotionData[]>([]);
 const isUpdatingPromotion = ref(false);
 const syncWarnings = ref<string[]>([]);
 const isInitialized = ref(false);
-const isDrawerOpen = ref(false);
+const isMiniBagOpen = ref(false);
 /** Set once the shopper edits the bag in this browser; from then on the local bag is the truth. */
 const hasLocalChanges = ref(false);
 
@@ -234,7 +234,7 @@ export function useCart() {
     /**
      * Add a variant to the bag optimistically and schedule a debounced sync.
      */
-    function addItem(line: CartLineInput, quantity = 1, openDrawer = false) {
+    function addItem(line: CartLineInput, quantity = 1, openMiniBag = false) {
         const existing = items.value.find(
             (i) => i.variant_id === line.variant_id,
         );
@@ -254,8 +254,8 @@ export function useCart() {
 
         commitLocalChange();
 
-        if (openDrawer) {
-            isDrawerOpen.value = true;
+        if (openMiniBag) {
+            isMiniBagOpen.value = true;
         }
     }
 
@@ -397,12 +397,12 @@ export function useCart() {
         isInitialized.value = true;
     }
 
-    function openDrawer() {
-        isDrawerOpen.value = true;
+    function openMiniBag() {
+        isMiniBagOpen.value = true;
     }
 
-    function closeDrawer() {
-        isDrawerOpen.value = false;
+    function closeMiniBag() {
+        isMiniBagOpen.value = false;
     }
 
     return {
@@ -418,9 +418,9 @@ export function useCart() {
         badgeCount,
         isSyncing,
         syncWarnings,
-        isDrawerOpen,
-        openDrawer,
-        closeDrawer,
+        isMiniBagOpen,
+        openMiniBag,
+        closeMiniBag,
         addItem,
         updateQuantity,
         removeItem,

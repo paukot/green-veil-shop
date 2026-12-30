@@ -39,7 +39,7 @@ const label = computed(
         :aria-label="label"
         :class="cn('relative inline-flex shrink-0', props.class)"
     >
-        <span class="flex text-cream-400" aria-hidden="true">
+        <span class="flex text-ink-faint" aria-hidden="true">
             <StarIcon
                 v-for="n in MAX"
                 :key="n"
@@ -49,7 +49,7 @@ const label = computed(
             />
         </span>
         <span
-            class="absolute inset-y-0 left-0 flex overflow-hidden text-clay-500"
+            class="absolute inset-y-0 left-0 flex overflow-hidden text-accent"
             :style="{ width: `${filledPercent}%` }"
             aria-hidden="true"
         >

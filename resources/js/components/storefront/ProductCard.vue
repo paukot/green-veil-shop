@@ -1,25 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useTimedFlag } from '@/composables/useTimedFlag';
 import { Link } from '@inertiajs/vue3';
 import FavouriteButton from '@/components/storefront/FavouriteButton.vue';
 import type { ProductCardData } from '@/types/storefront';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
-import IconButton from '@/components/ui/IconButton.vue';
 import Price from '@/components/ui/Price.vue';
 import StarRating from '@/components/ui/StarRating.vue';
 import { showPlaceholderOnError } from '@/lib/utils';
 import { toCartLine, useCart } from '@/composables/useCart';
-import { CheckIcon, MinusIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
+import { MinusIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 
 const props = defineProps<{
     product: ProductCardData;
 }>();
 
 const cart = useCart();
-const { isOn: justAdded, trigger: flashJustAdded } = useTimedFlag(800);
 
 /** Only a single-variant product can go straight into the bag; the rest need a choice first. */
 const quickAddVariant = computed(() => props.product.quick_add_variant);
@@ -44,11 +41,20 @@ const isMaxStockReached = computed(() => {
     );
 });
 
+/** Under the price: how many options there are and the pack size. */
+const sizeDetails = computed(() => {
+    const { variants_count, volume, unit } = props.product;
+
+    return [
+        variants_count > 1 && `${variants_count} options`,
+        volume && `${volume} ${unit || 'ml'}`,
+    ].filter(Boolean);
+});
+
 function addToBag() {
     const variant = quickAddVariant.value;
     if (!variant || !variant.is_in_stock) return;
     cart.addItem(toCartLine(props.product, variant), 1);
-    flashJustAdded();
 }
 
 function incrementInBag() {
@@ -68,40 +74,34 @@ function decrementFromBag() {
 
 <template>
     <article
-        class="group relative flex flex-col gap-4"
+        class="group @container relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-satin transition hover:-translate-y-0.5 hover:border-border-hover"
         :aria-labelledby="`product-card-name-${product.id}`"
         :data-product-id="product.id"
     >
-        <!-- Image -->
-        <div
-            class="relative aspect-[4/5] overflow-hidden rounded-2xl bg-surface-sunken"
-        >
+        <!-- Edge to edge: the card clips the photo. The overlays share the text padding below. -->
+        <div class="relative aspect-3/4 bg-surface-elevated">
             <Link
                 :href="productShow.url(product.slug)"
                 prefetch
-                class="block size-full"
+                class="block size-full overflow-hidden"
                 tabindex="-1"
                 aria-hidden="true"
             >
                 <img
                     :src="product.main_image"
                     :srcset="product.main_image_srcset ?? undefined"
-                    sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
+                    sizes="(min-width: 1280px) 24rem, (min-width: 1024px) 30vw, 50vw"
                     :alt="product.name"
-                    class="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    class="size-full object-cover transition-transform group-hover:scale-103"
                     loading="lazy"
                     @error="showPlaceholderOnError"
                 />
             </Link>
 
             <div
-                class="pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-2"
+                class="pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-2 @2xs:top-5 @2xs:left-5"
             >
-                <Badge
-                    v-if="product.discount_percentage"
-                    tone="inverse"
-                    class="bg-clay-700"
-                >
+                <Badge v-if="product.discount_percentage" tone="inverse">
                     <span class="sr-only">Discount </span>-{{
                         product.discount_percentage
                     }}%
@@ -109,39 +109,25 @@ function decrementFromBag() {
                 <Badge v-if="!product.is_in_stock" tone="neutral">
                     Sold out
                 </Badge>
-                <Badge
-                    v-else-if="product.variants_count > 1"
-                    tone="neutral"
-                    class="bg-surface-raised/90"
-                >
-                    {{ product.variants_count }} options
-                </Badge>
             </div>
 
             <FavouriteButton
                 :product-id="product.id"
                 :product-name="product.name"
-                class="absolute top-3 right-3"
+                class="absolute top-3 right-3 @2xs:top-5 @2xs:right-5"
             />
         </div>
 
         <!-- Details -->
-        <div class="flex flex-1 flex-col gap-2">
-            <p
-                v-if="product.brand || product.category"
-                class="truncate text-xs font-semibold tracking-wider text-ink-subtle uppercase"
-            >
-                {{ product.brand?.name ?? product.category?.name }}
-            </p>
-
+        <div class="flex flex-1 flex-col gap-2 p-3 @2xs:p-5">
             <h3
                 :id="`product-card-name-${product.id}`"
-                class="font-serif text-lg leading-6 text-ink"
+                class="font-serif text-base text-ink @2xs:text-xl"
             >
                 <Link
                     :href="productShow.url(product.slug)"
                     prefetch
-                    class="line-clamp-2 transition-colors hover:text-rose-800"
+                    class="line-clamp-2 transition-colors hover:text-accent"
                 >
                     {{ product.name }}
                 </Link>
@@ -149,7 +135,7 @@ function decrementFromBag() {
 
             <p
                 v-if="product.rating_count > 0 && product.rating_avg"
-                class="flex items-center gap-1.5 text-xs text-ink-subtle"
+                class="flex items-center gap-1.5 text-xs text-ink-muted"
             >
                 <StarRating :value="product.rating_avg" size="xs" />
                 <span class="tabular-nums">
@@ -162,7 +148,10 @@ function decrementFromBag() {
                 </span>
             </p>
 
-            <div class="mt-auto flex items-end justify-between gap-2 pt-2">
+            <!-- Narrow cards stack the price and the action; the action keeps its height either way. -->
+            <div
+                class="mt-auto flex flex-col gap-3 pt-2 @2xs:flex-row @2xs:items-end @2xs:justify-between"
+            >
                 <div class="flex min-w-0 flex-col gap-1">
                     <Price
                         v-if="product.price"
@@ -171,20 +160,14 @@ function decrementFromBag() {
                         :is-from="product.has_price_range"
                     />
                     <p
-                        v-if="product.volume || product.formatted_unit_price"
-                        class="truncate text-xs text-ink-subtle"
+                        v-if="
+                            sizeDetails.length > 0 ||
+                            product.formatted_unit_price
+                        "
+                        class="text-xs text-ink-muted tabular-nums"
                     >
-                        <span v-if="product.volume">
-                            {{ product.volume }} {{ product.unit || 'ml' }}
-                        </span>
-                        <span
-                            v-if="
-                                product.volume && product.formatted_unit_price
-                            "
-                        >
-                            ·
-                        </span>
-                        <span v-if="product.formatted_unit_price">
+                        {{ sizeDetails.join(' · ') }}
+                        <span v-if="product.formatted_unit_price" class="block">
                             {{ product.formatted_unit_price }}
                         </span>
                     </p>
@@ -194,7 +177,6 @@ function decrementFromBag() {
                     v-if="product.is_in_stock && !quickAddVariant"
                     :href="productShow.url(product.slug)"
                     variant="outline"
-                    class="shrink-0"
                 >
                     Choose<span class="sr-only">
                         options for {{ product.name }}</span
@@ -202,29 +184,28 @@ function decrementFromBag() {
                 </Button>
 
                 <template v-else-if="product.is_in_stock">
-                    <IconButton
+                    <Button
                         v-if="quantityInCart === 0"
-                        :label="`Add ${product.name} to bag`"
-                        :variant="justAdded ? 'solid' : 'outline'"
+                        variant="outline"
                         @click="addToBag"
                     >
-                        <CheckIcon
-                            v-if="justAdded"
-                            class="size-4"
-                            aria-hidden="true"
-                        />
-                        <PlusIcon v-else class="size-4" aria-hidden="true" />
-                    </IconButton>
+                        <template #icon>
+                            <PlusIcon class="size-4" aria-hidden="true" />
+                        </template>
+                        Add<span class="sr-only">
+                            {{ product.name }} to bag</span
+                        >
+                    </Button>
 
                     <div
                         v-else
-                        class="flex h-12 shrink-0 items-center rounded-full bg-rose-900 text-cream-50"
+                        class="flex h-12 shrink-0 items-center justify-between rounded-lg bg-accent text-on-accent"
                         role="group"
                         :aria-label="`${product.name} in bag`"
                     >
                         <button
                             type="button"
-                            class="flex size-12 items-center justify-center rounded-full transition-colors hover:bg-rose-800"
+                            class="flex size-12 items-center justify-center rounded-l-lg transition-colors hover:bg-accent-hover"
                             :aria-label="
                                 quantityInCart === 1
                                     ? `Remove ${product.name} from bag`
@@ -252,7 +233,7 @@ function decrementFromBag() {
                         </output>
                         <button
                             type="button"
-                            class="flex size-12 items-center justify-center rounded-full transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-40"
+                            class="flex size-12 items-center justify-center rounded-r-lg transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
                             :disabled="isMaxStockReached"
                             :aria-label="`Add another ${product.name} to bag`"
                             @click="incrementInBag"

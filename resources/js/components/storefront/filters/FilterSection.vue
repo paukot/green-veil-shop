@@ -87,7 +87,7 @@ function toggle(val: string) {
                         {{ opt.name || opt.value }}
                     </span>
                     <span
-                        class="text-xs text-ink-subtle tabular-nums"
+                        class="text-xs text-ink-muted tabular-nums"
                         aria-hidden="true"
                     >
                         {{ opt.products_count ?? opt.count ?? 0 }}
@@ -98,7 +98,7 @@ function toggle(val: string) {
         <p
             v-if="searchQuery.trim() && filteredOptions.length === 0"
             role="status"
-            class="text-sm text-ink-subtle"
+            class="text-sm text-ink-muted"
         >
             No {{ title.toLowerCase() }} match “{{ searchQuery.trim() }}”
         </p>

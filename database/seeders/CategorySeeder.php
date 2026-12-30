@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Category;
+use Database\Seeders\Support\ProductCatalogue;
 use Database\Seeders\Support\SeedImages;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -160,7 +161,7 @@ class CategorySeeder extends Seeder
                         'parent_id' => null,
                         'name' => $dept['name'],
                         'description' => $dept['description'],
-                        'image' => $seedImages->productImage($dept['slug'], $dept['slug']),
+                        'image' => $seedImages->photo(ProductCatalogue::photoGroup($dept['slug']), 0),
                         'sort_order' => $dept['sort_order'],
                         'is_active' => true,
                     ]
@@ -174,7 +175,7 @@ class CategorySeeder extends Seeder
                             'parent_id' => $parent->id,
                             'name' => $child['name'],
                             'description' => $child['description'],
-                            'image' => $seedImages->productImage($this->resolveChildDomain($child['slug'], $dept['slug']), $child['slug']),
+                            'image' => $seedImages->photo(ProductCatalogue::photoGroup($child['slug']), crc32($child['slug'])),
                             'sort_order' => $childSort++,
                             'is_active' => true,
                         ]
@@ -182,24 +183,5 @@ class CategorySeeder extends Seeder
                 }
             }
         });
-    }
-
-    /**
-     * Pick the photo domain for a child category from its slug, defaulting to its department.
-     */
-    protected function resolveChildDomain(string $slug, string $departmentSlug): string
-    {
-        return match (true) {
-            str_contains($slug, 'brush') || str_contains($slug, 'sponge') || str_contains($slug, 'tool') => 'accessories',
-            str_contains($slug, 'perfume') || str_contains($slug, 'fragrance') || str_contains($slug, 'mist') => 'perfumes',
-            str_contains($slug, 'shav') || str_contains($slug, 'beard') || str_contains($slug, 'mens') => 'men',
-            str_contains($slug, 'shampoo') || str_contains($slug, 'conditioner') || str_contains($slug, 'hair') => 'hair',
-            str_contains($slug, 'body') || str_contains($slug, 'bath') || str_contains($slug, 'scrub') => 'body-care',
-            str_contains($slug, 'serum') || str_contains($slug, 'cream') || str_contains($slug, 'moistur')
-                || str_contains($slug, 'cleans') || str_contains($slug, 'remover') || str_contains($slug, 'wipe') => 'skincare',
-            str_contains($slug, 'lip') || str_contains($slug, 'eye') || str_contains($slug, 'lash') || str_contains($slug, 'brow')
-                || str_contains($slug, 'nail') || str_contains($slug, 'palette') || str_contains($slug, 'mascara') => 'makeup',
-            default => $departmentSlug,
-        };
     }
 }

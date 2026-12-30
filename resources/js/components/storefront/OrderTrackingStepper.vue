@@ -85,11 +85,14 @@ const steps = computed<Step[]>(() => {
 
 <template>
     <section
-        class="flex flex-col gap-6 rounded-2xl border border-border p-6"
+        class="flex flex-col gap-6"
         aria-labelledby="order-progress-heading"
     >
         <div class="flex items-center justify-between gap-4">
-            <h2 id="order-progress-heading" class="font-serif text-xl text-ink">
+            <h2
+                id="order-progress-heading"
+                class="font-serif text-2xl tracking-tight text-ink"
+            >
                 Order progress
             </h2>
             <Badge v-if="isCancelled" tone="danger">Cancelled</Badge>
@@ -98,7 +101,7 @@ const steps = computed<Step[]>(() => {
 
         <p
             v-if="isCancelled"
-            class="rounded-lg bg-danger-50 p-4 text-sm text-danger-700"
+            class="rounded-lg bg-critical-tint p-4 text-sm text-critical"
         >
             This order was cancelled and won't be dispatched.
             <template v-if="moneyWasReturned">
@@ -109,7 +112,7 @@ const steps = computed<Step[]>(() => {
 
         <p
             v-else-if="isRefunded"
-            class="rounded-lg bg-surface-sunken p-4 text-sm text-ink-muted"
+            class="rounded-lg bg-surface-elevated p-4 text-sm text-ink-muted"
         >
             This order was refunded in full to the original payment method.
         </p>
@@ -128,21 +131,21 @@ const steps = computed<Step[]>(() => {
                 <div
                     v-if="idx < steps.length - 1"
                     :class="[
-                        'absolute top-4 left-1/2 hidden h-px w-full sm:block',
+                        'absolute top-8 left-4 h-[calc(100%-0.5rem)] w-px sm:top-4 sm:left-1/2 sm:h-px sm:w-full',
                         steps[idx + 1]?.isCompleted
-                            ? 'bg-rose-700'
+                            ? 'bg-sage'
                             : 'bg-border-strong',
                     ]"
                     aria-hidden="true"
                 />
                 <span
                     :class="[
-                        'relative flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                        'relative flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold',
                         step.isCompleted
-                            ? 'bg-rose-800 text-cream-50'
+                            ? 'bg-sage text-on-accent'
                             : step.isCurrent
-                              ? 'border-2 border-rose-800 bg-surface-raised text-rose-900'
-                              : 'border border-border-strong bg-surface-sunken text-ink-subtle',
+                              ? 'border-2 border-sage bg-surface-raised text-sage'
+                              : 'border border-border-strong bg-surface-elevated text-ink-muted',
                     ]"
                 >
                     <CheckIcon
@@ -158,7 +161,7 @@ const steps = computed<Step[]>(() => {
                             'text-sm font-medium',
                             step.isCompleted || step.isCurrent
                                 ? 'text-ink'
-                                : 'text-ink-subtle',
+                                : 'text-ink-muted',
                         ]"
                     >
                         {{ step.title }}
@@ -168,7 +171,7 @@ const steps = computed<Step[]>(() => {
                     </p>
                     <p
                         v-if="step.date && step.isCompleted"
-                        class="text-xs text-rose-700 tabular-nums"
+                        class="text-xs text-sage tabular-nums"
                     >
                         <time :datetime="step.date">{{
                             formatDate(step.date)

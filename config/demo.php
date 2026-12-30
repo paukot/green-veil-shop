@@ -10,8 +10,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | When enabled, the storefront shows the demo notice and Stripe test card,
-    | and the database is reset to the seed data every night, so a public
-    | visitor can try every flow without leaving a lasting mark.
+    | and every night the accounts, orders and reviews visitors made are
+    | cleared and the stock they bought is put back. The catalogue and the
+    | settings, which visitors cannot change, are left alone.
     |
     */
 

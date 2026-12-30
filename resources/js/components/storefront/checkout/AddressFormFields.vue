@@ -69,7 +69,7 @@ function errorFor(field: keyof AddressData): string | undefined {
             :error="errorFor('line2')"
         />
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.4fr_1fr]">
             <TextField
                 :id="`${idPrefix}_city`"
                 v-model="model.city"

@@ -75,3 +75,17 @@ it('shows the storefront pages without JavaScript errors', function () {
         route('cart.index'),
     ])->assertNoJavaScriptErrors();
 });
+
+it('opens the bag under its button and closes it again with Escape', function () {
+    visit(route('products.show', $this->product))
+        ->click(buttonNamed('Add to bag'))
+        ->assertVisible('#mini-bag')
+        ->assertSeeIn('#mini-bag', 'Rosehip Renewal Serum')
+        ->keys('#mini-bag', 'Escape')
+        ->assertMissing('#mini-bag')
+        ->click(buttonNamed('Shopping bag'))
+        ->assertVisible('#mini-bag')
+        ->click(buttonNamed('Shopping bag'))
+        ->assertMissing('#mini-bag')
+        ->assertNoJavaScriptErrors();
+});

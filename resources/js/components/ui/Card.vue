@@ -28,8 +28,8 @@ const paddingClasses = {
         :is="as"
         :class="
             cn(
-                'rounded-2xl border border-border',
-                tone === 'raised' ? 'bg-surface-raised' : 'bg-surface-sunken',
+                'rounded-2xl border border-border shadow-satin',
+                tone === 'raised' ? 'bg-surface-raised' : 'bg-surface-elevated',
                 paddingClasses[padding],
                 props.class,
             )

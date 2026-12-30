@@ -3,6 +3,7 @@ import SeoHead from '@/components/storefront/SeoHead';
 import { Link, useForm } from '@inertiajs/vue3';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
+import Card from '@/components/ui/Card.vue';
 import { login, register } from '@/routes';
 
 const form = useForm({
@@ -24,121 +25,106 @@ const submit = () => {
 <template>
     <SeoHead title="Create an Account" noindex />
 
-    <div class="px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div class="mx-auto max-w-md">
-            <div class="mb-8 space-y-2 text-center">
-                <p
-                    class="text-xs font-semibold tracking-widest text-rose-600 uppercase"
-                >
-                    Join Green Veil
-                </p>
+    <div class="px-5 py-10 sm:px-8 sm:py-16 lg:py-20">
+        <Card padding="lg" class="mx-auto flex max-w-110 flex-col gap-8">
+            <header class="flex flex-col gap-3 text-center">
                 <h1
                     id="register-heading"
-                    class="font-serif text-3xl tracking-tight text-rose-900 sm:text-4xl"
+                    class="font-serif text-4xl tracking-tight text-balance text-ink"
                 >
-                    Begin Your Ritual
+                    Create your account
                 </h1>
-                <p class="text-sm text-charcoal-600">
-                    Create an account to save your favourites, track orders, and
-                    curate your beauty cabinet.
+                <p class="text-base text-pretty text-ink-muted">
+                    Create an account to save your favourites and track orders.
                 </p>
-            </div>
+            </header>
 
-            <div
-                class="rounded-2xl border border-cream-200 bg-white p-6 shadow-sm sm:p-8"
+            <form
+                @submit.prevent="submit"
+                class="space-y-4"
+                aria-labelledby="register-heading"
             >
-                <form
-                    @submit.prevent="submit"
-                    class="space-y-4"
-                    aria-labelledby="register-heading"
+                <!-- Full Name -->
+                <TextField
+                    id="name"
+                    v-model="form.name"
+                    type="text"
+                    label="Full Name"
+                    autocomplete="name"
+                    required
+                    placeholder="Emma Evans"
+                    :error="form.errors.name"
+                />
+
+                <!-- Email Address -->
+                <TextField
+                    id="email"
+                    v-model="form.email"
+                    type="email"
+                    label="Email Address"
+                    autocomplete="email"
+                    required
+                    placeholder="emma@example.com"
+                    :error="form.errors.email"
+                />
+
+                <!-- Password -->
+                <TextField
+                    id="password"
+                    v-model="form.password"
+                    type="password"
+                    label="Password"
+                    autocomplete="new-password"
+                    required
+                    hint="At least 8 characters"
+                    :error="form.errors.password"
+                />
+
+                <!-- Password Confirmation -->
+                <TextField
+                    id="password_confirmation"
+                    v-model="form.password_confirmation"
+                    type="password"
+                    label="Confirm Password"
+                    autocomplete="new-password"
+                    required
+                    placeholder="Repeat password"
+                    :error="form.errors.password_confirmation"
+                />
+
+                <!-- Terms info -->
+                <p class="text-sm text-ink-muted">
+                    We use your email to sign you in and to send updates about
+                    your orders.
+                </p>
+
+                <!-- Submit Button -->
+                <Button
+                    type="submit"
+                    :loading="form.processing"
+                    size="md"
+                    block
+                    class="mt-2"
                 >
-                    <!-- Full Name -->
-                    <TextField
-                        id="name"
-                        v-model="form.name"
-                        type="text"
-                        label="Full Name"
-                        variant="uppercase"
-                        autocomplete="name"
-                        required
-                        placeholder="Emma Evans"
-                        :error="form.errors.name"
-                    />
+                    {{
+                        form.processing
+                            ? 'Creating Account...'
+                            : 'Create Account'
+                    }}
+                </Button>
+            </form>
 
-                    <!-- Email Address -->
-                    <TextField
-                        id="email"
-                        v-model="form.email"
-                        type="email"
-                        label="Email Address"
-                        variant="uppercase"
-                        autocomplete="email"
-                        required
-                        placeholder="emma@example.com"
-                        :error="form.errors.email"
-                    />
-
-                    <!-- Password -->
-                    <TextField
-                        id="password"
-                        v-model="form.password"
-                        type="password"
-                        label="Password"
-                        variant="uppercase"
-                        autocomplete="new-password"
-                        required
-                        hint="At least 8 characters"
-                        :error="form.errors.password"
-                    />
-
-                    <!-- Password Confirmation -->
-                    <TextField
-                        id="password_confirmation"
-                        v-model="form.password_confirmation"
-                        type="password"
-                        label="Confirm Password"
-                        variant="uppercase"
-                        autocomplete="new-password"
-                        required
-                        placeholder="Repeat password"
-                        :error="form.errors.password_confirmation"
-                    />
-
-                    <!-- Terms info -->
-                    <p class="pt-1 text-xs leading-relaxed text-charcoal-500">
-                        By creating an account, you agree to receive essential
-                        order notifications and experience clean, respectful
-                        beauty shopping.
-                    </p>
-
-                    <!-- Submit Button -->
-                    <Button
-                        type="submit"
-                        :loading="form.processing"
-                        size="md"
-                        block
-                        class="mt-2"
-                    >
-                        {{
-                            form.processing
-                                ? 'Creating Account...'
-                                : 'Create Account'
-                        }}
-                    </Button>
-                </form>
-
-                <div
-                    class="mt-6 border-t border-cream-200 pt-6 text-center text-xs text-charcoal-600"
+            <p
+                class="border-t border-border pt-6 text-center text-sm text-ink-muted"
+            >
+                Already have an account?
+                <Link
+                    :href="login.url()"
+                    class="font-medium text-accent underline underline-offset-4 hover:text-ink"
                 >
-                    <span>Already have an account?</span>
-                    <Link
-                        :href="login.url()"
-                        class="ml-2 font-semibold text-rose-800 underline underline-offset-2 hover:text-rose-900"
-                    >
-                        Sign in
-                    </Link>
-                </div>
-            </div>
-        </div>
+                    Sign in
+                </Link>
+            </p>
+        </Card>
     </div>
 </template>

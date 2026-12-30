@@ -51,13 +51,13 @@ withDefaults(
                 v-if="discount && discount.cents > 0"
                 class="flex items-center justify-between gap-4"
             >
-                <dt class="flex items-center gap-2 text-success-700">
+                <dt class="flex items-center gap-2 text-sage">
                     Savings
-                    <Badge v-if="promoCode" tone="success" class="font-mono">
+                    <Badge v-if="promoCode" tone="success">
                         {{ promoCode }}
                     </Badge>
                 </dt>
-                <dd class="font-medium text-success-700 tabular-nums">
+                <dd class="font-medium text-sage tabular-nums">
                     −{{ discount.formatted }}
                 </dd>
             </div>
@@ -66,7 +66,7 @@ withDefaults(
                 <dt class="text-ink-muted">Delivery</dt>
                 <dd
                     v-if="shipping && shipping.cents === 0"
-                    class="font-medium text-success-700"
+                    class="font-medium text-sage"
                 >
                     Free
                 </dd>
@@ -76,7 +76,7 @@ withDefaults(
                 >
                     {{ shipping.formatted }}
                 </dd>
-                <dd v-else class="text-ink-subtle">At checkout</dd>
+                <dd v-else class="text-ink-muted">At checkout</dd>
             </div>
         </dl>
 
@@ -91,15 +91,15 @@ withDefaults(
                     {{ total.formatted }}
                 </dd>
             </dl>
-            <p v-if="note" class="text-xs text-ink-subtle">{{ note }}</p>
-            <p v-if="tax && tax.cents > 0" class="text-xs text-ink-subtle">
+            <p v-if="note" class="text-xs text-ink-muted">{{ note }}</p>
+            <p v-if="tax && tax.cents > 0" class="text-xs text-ink-muted">
                 Incl. {{ tax.formatted }} VAT<template v-if="taxRateBps">
                     ({{ formatTaxRate(taxRateBps) }})</template
                 >
             </p>
             <p
                 v-else-if="tax && taxRateBps === 0"
-                class="text-xs text-ink-subtle"
+                class="text-xs text-ink-muted"
             >
                 No VAT: shipped outside the EU
             </p>

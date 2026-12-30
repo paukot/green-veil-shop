@@ -21,7 +21,7 @@ const layout = computed(() => getNavigationLayout(props.category));
 
 <template>
     <!--
-        Full-width panel under the navigation bar. It opens on hover, or from the department's
+        Full-width panel under the sticky header, which is what it is positioned against. It opens on hover, or from the department's
         menu button (a disclosure, so Tab does not walk through every closed menu), and stays
         out of the tab order while closed.
     -->
@@ -31,7 +31,7 @@ const layout = computed(() => getNavigationLayout(props.category));
         :aria-label="`${category.name} menu`"
         :class="
             cn(
-                'absolute inset-x-0 top-full z-50 border-t border-border bg-surface-raised shadow-lg transition-[opacity,visibility] duration-150',
+                'absolute inset-x-0 top-full z-50 border-y border-border bg-surface-raised shadow-lg transition-[opacity,visibility]',
                 open ? 'visible opacity-100' : 'invisible opacity-0',
                 !open &&
                     !hoverDismissed &&
@@ -48,7 +48,7 @@ const layout = computed(() => getNavigationLayout(props.category));
                     <Link
                         :href="categoryShow.url(category.slug)"
                         prefetch
-                        class="inline-flex items-center gap-2 text-sm font-medium text-rose-800 hover:underline"
+                        class="inline-flex items-center gap-2 text-sm font-medium text-accent hover:underline"
                     >
                         Shop all {{ category.name }}
                         <ArrowRightIcon class="size-4" aria-hidden="true" />
@@ -72,7 +72,7 @@ const layout = computed(() => getNavigationLayout(props.category));
                             <Link
                                 :href="categoryShow.url(child.slug)"
                                 prefetch
-                                class="flex h-8 items-center text-sm text-ink-muted transition-colors hover:text-ink"
+                                class="flex min-h-8 items-center py-1 text-sm leading-snug text-ink-muted transition-colors hover:text-ink"
                             >
                                 {{ child.name }}
                             </Link>
@@ -84,7 +84,7 @@ const layout = computed(() => getNavigationLayout(props.category));
             <Link
                 :href="categoryShow.url(category.slug)"
                 prefetch
-                class="group/tile relative col-span-4 hidden aspect-[4/5] max-h-80 overflow-hidden rounded-2xl bg-surface-sunken lg:block xl:col-span-3"
+                class="group/tile relative col-span-4 hidden aspect-[4/5] max-h-80 overflow-hidden rounded-2xl bg-surface-elevated lg:block xl:col-span-3"
                 tabindex="-1"
                 aria-hidden="true"
             >
@@ -94,21 +94,16 @@ const layout = computed(() => getNavigationLayout(props.category));
                     :srcset="category.image_srcset ?? undefined"
                     sizes="20rem"
                     alt=""
-                    class="size-full object-cover transition-transform duration-700 group-hover/tile:scale-105"
+                    class="size-full object-cover transition-transform group-hover/tile:scale-103"
                     loading="lazy"
                     @error="showPlaceholderOnError"
                 />
                 <div
-                    class="absolute inset-0 bg-linear-to-t from-charcoal-950/70 to-transparent"
+                    class="absolute inset-0 bg-linear-to-t from-surface/90 to-transparent"
                 />
                 <p
-                    class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-6 text-cream-50"
+                    class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-6 text-ink"
                 >
-                    <span
-                        class="text-xs font-semibold tracking-widest uppercase"
-                    >
-                        Discover
-                    </span>
                     <span class="font-serif text-2xl">{{ category.name }}</span>
                 </p>
             </Link>

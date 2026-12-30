@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SeoHead from '@/components/storefront/SeoHead';
+import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Container from '@/components/ui/Container.vue';
@@ -18,27 +19,28 @@ defineProps<CheckoutCancelPageProps>();
     <Container size="narrow" class="py-16 lg:py-24">
         <Card padding="lg" class="flex flex-col items-center gap-6 text-center">
             <span
-                class="flex size-16 items-center justify-center rounded-full bg-warning-50 text-warning-700"
+                class="flex size-16 items-center justify-center rounded-lg bg-accent-tint text-accent"
             >
                 <CircleAlertIcon class="size-6" aria-hidden="true" />
             </span>
+            <Badge tone="warning">Payment incomplete</Badge>
             <div class="flex flex-col gap-3">
-                <p
-                    class="text-xs font-semibold tracking-widest text-warning-700 uppercase"
+                <h1
+                    class="font-serif text-4xl tracking-tight text-balance text-ink lg:text-5xl"
                 >
-                    Payment incomplete
-                </p>
-                <h1 class="font-serif text-4xl tracking-tight text-ink">
                     Your order wasn't finalised
                 </h1>
-                <p class="max-w-md text-sm text-ink-muted">
+                <p class="max-w-md text-base text-pretty text-ink-muted">
                     No payment was taken for order
-                    <span class="font-mono font-semibold text-ink">{{
-                        order.number
-                    }}</span>
-                    (<span>{{ order.total.formatted }}</span>). Your items are
-                    still reserved if you'd like to try again or choose another
-                    way to pay.
+                    <span
+                        class="font-semibold whitespace-nowrap text-ink tabular-nums"
+                        >{{ order.number }}</span
+                    >
+                    (<span class="tabular-nums">{{
+                        order.total.formatted
+                    }}</span
+                    >). Your items are still reserved if you'd like to try again
+                    or choose another way to pay.
                 </p>
             </div>
             <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
@@ -46,7 +48,7 @@ defineProps<CheckoutCancelPageProps>();
                     :href="checkoutRetry.url(order.public_id)"
                     method="post"
                     as="button"
-                    class="inline-flex h-12 items-center justify-center rounded-full bg-rose-900 px-8 text-xs font-semibold tracking-wider text-cream-50 uppercase transition-colors hover:bg-rose-800"
+                    class="inline-flex h-12 items-center justify-center rounded-lg bg-accent px-8 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
                 >
                     Try payment again
                 </Link>

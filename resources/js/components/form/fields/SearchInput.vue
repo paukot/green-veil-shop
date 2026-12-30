@@ -46,7 +46,7 @@ function onClear() {
                     fieldSurfaceClasses,
                     fieldSizeClasses[size],
                     fieldStateClasses(false),
-                    'rounded-full pr-12 [&::-webkit-search-cancel-button]:hidden',
+                    'rounded-lg pr-12 [&::-webkit-search-cancel-button]:hidden',
                     props.class,
                 )
             "
@@ -58,8 +58,8 @@ function onClear() {
             @click="onClear"
             :class="
                 cn(
-                    'absolute top-1/2 right-2 flex -translate-y-1/2 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink',
-                    size === 'sm' ? 'size-6' : 'size-8',
+                    'absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink',
+                    size === 'sm' ? 'right-1 size-6' : 'right-2 size-8',
                 )
             "
             aria-label="Clear search"
