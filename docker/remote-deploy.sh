@@ -176,22 +176,29 @@ rotate() {
 
 # Consistent while the shop is running (--single-transaction snapshot, no table locks).
 backup() {
-    local label=${1:-manual} stamp db files
+    local label=${1:-manual} stamp db files errors tables
     app_running || die 'the app container is not running, nothing to back up (start the stack first)'
     mkdir -p backups
     stamp=$(date +%Y%m%d-%H%M%S)
     db="backups/db-$stamp-$label.sql.gz"
     files="backups/files-$stamp-$label.tar.gz"
 
-    if ! "${COMPOSE[@]}" exec -T mysql sh -c \
-        'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --no-tablespaces "$MYSQL_DATABASE"' \
-        2>/dev/null | gzip >"$db"; then
+    # Errors from both mysqldump and gzip (a full disk, say) are kept and shown on failure.
+    if ! errors=$({
+        "${COMPOSE[@]}" exec -T mysql sh -c \
+            'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --no-tablespaces "$MYSQL_DATABASE"' \
+            | gzip >"$db"
+    } 2>&1); then
         rm -f "$db"
-        die 'database backup failed'
+        grep -vF 'Using a password on the command line' <<<"$errors" >&2 || true
+        die 'database backup failed (see the error above)'
     fi
     gzip -t "$db"
     # A dump without any table means an empty or wrong database: keep it, but say so.
-    if ! gunzip -c "$db" | grep -q 'CREATE TABLE'; then
+    # Counted, not `grep -q`: that stops at the first match, gunzip then dies of SIGPIPE,
+    # and pipefail would report a good dump as an empty one.
+    tables=$(gunzip -c "$db" | grep -c '^CREATE TABLE') || true
+    if ((tables == 0)); then
         info "Warning: $db contains no tables (empty database?)"
     fi
     info "Database backup: $db"
