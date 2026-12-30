@@ -20,7 +20,7 @@ const isSummarised = useErrorsSummarised();
         v-if="message"
         :id="id"
         :role="isSummarised ? undefined : 'alert'"
-        :class="cn('mt-2 text-xs text-danger-600', props.class)"
+        :class="cn('mt-2 text-sm text-critical', props.class)"
     >
         {{ message }}
     </p>

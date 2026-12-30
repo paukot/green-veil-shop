@@ -10,6 +10,7 @@ import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
 import Chip from '@/components/ui/Chip.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
 import Modal from '@/components/ui/Modal.vue';
 import type { SavedAddressItem } from '@/types/storefront';
 import {
@@ -162,35 +163,28 @@ const formTitle = computed(() => {
     <SeoHead title="Saved Shipping Addresses" noindex />
 
     <section class="flex flex-col gap-6" aria-labelledby="addresses-heading">
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+        <PageHeader
+            title="Addresses"
+            heading-id="addresses-heading"
+            :description="`${addresses.length} of ${maxAddresses} saved, for faster checkout.`"
         >
-            <div class="flex flex-col gap-2">
-                <h1
-                    id="addresses-heading"
-                    class="flex items-baseline gap-3 font-serif text-3xl text-ink"
+            <template #actions>
+                <Button
+                    :variant="addresses.length > 0 ? 'primary' : 'outline'"
+                    :disabled="!canAddAddress"
+                    @click="openCreateForm"
                 >
-                    Addresses
-                    <span class="font-sans text-sm text-ink-subtle">
-                        {{ addresses.length }} of {{ maxAddresses }}
-                    </span>
-                </h1>
-                <p class="text-sm text-ink-muted">
-                    Save up to {{ maxAddresses }} delivery addresses for faster
-                    checkout.
-                </p>
-            </div>
-            <Button :disabled="!canAddAddress" @click="openCreateForm">
-                <template #icon>
-                    <PlusIcon class="size-4" aria-hidden="true" />
-                </template>
-                Add address
-            </Button>
-        </div>
+                    <template #icon>
+                        <PlusIcon class="size-4" aria-hidden="true" />
+                    </template>
+                    Add address
+                </Button>
+            </template>
+        </PageHeader>
 
         <p
             v-if="!canAddAddress"
-            class="rounded-lg bg-surface-sunken p-4 text-sm text-ink-muted"
+            class="rounded-lg bg-surface-elevated p-4 text-sm text-ink-muted"
             role="status"
         >
             You've saved the maximum of {{ maxAddresses }} addresses. Edit or
@@ -199,7 +193,7 @@ const formTitle = computed(() => {
 
         <ul
             v-if="addresses.length > 0"
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 xl:grid-cols-2"
             aria-label="Saved addresses"
         >
             <Card
@@ -210,7 +204,7 @@ const formTitle = computed(() => {
                 :data-address-id="address.id"
                 :class="
                     address.is_default
-                        ? 'flex flex-col gap-4 border-rose-300 ring-1 ring-rose-300'
+                        ? 'flex flex-col gap-4 border-border-hover ring-1 ring-border-hover'
                         : 'flex flex-col gap-4'
                 "
             >
@@ -250,6 +244,7 @@ const formTitle = computed(() => {
                     <Button
                         size="sm"
                         variant="outline"
+                        class="h-10"
                         @click="openEditForm(address)"
                     >
                         Edit<span class="sr-only">
@@ -261,6 +256,7 @@ const formTitle = computed(() => {
                         v-if="!address.is_default"
                         size="sm"
                         variant="ghost"
+                        class="h-10"
                         @click="setDefaultAddress(address)"
                     >
                         Make default<span class="sr-only">
@@ -271,7 +267,7 @@ const formTitle = computed(() => {
                     <Button
                         size="sm"
                         variant="ghost"
-                        class="ml-auto text-danger-600 hover:bg-danger-50"
+                        class="ml-auto h-10 text-critical hover:bg-critical-tint"
                         @click="confirmDelete(address)"
                     >
                         Remove<span class="sr-only">
@@ -286,7 +282,7 @@ const formTitle = computed(() => {
         <EmptyState
             v-else
             title="No saved addresses"
-            description="Save where you usually receive deliveries for one-click checkout."
+            description="Save where you usually receive deliveries for faster checkout."
         >
             <template #icon>
                 <MapPinIcon aria-hidden="true" />
@@ -371,7 +367,7 @@ const formTitle = computed(() => {
             />
             <p
                 v-if="form.errors.address_limit"
-                class="text-sm text-danger-600"
+                class="text-sm text-critical"
                 role="alert"
             >
                 {{ form.errors.address_limit }}

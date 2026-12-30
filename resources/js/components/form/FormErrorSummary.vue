@@ -52,7 +52,7 @@ function focusField(id: string): void {
         tabindex="-1"
         role="alert"
         :aria-labelledby="titleId"
-        class="flex items-start gap-3 rounded-2xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-700 outline-none focus-visible:ring-2 focus-visible:ring-danger-600"
+        class="flex items-start gap-3 rounded-2xl border border-critical/30 bg-critical-tint p-4 text-sm text-critical outline-none focus-visible:ring-2 focus-visible:ring-critical"
     >
         <TriangleAlertIcon class="mt-1 size-4 shrink-0" aria-hidden="true" />
         <div class="flex flex-col gap-2">

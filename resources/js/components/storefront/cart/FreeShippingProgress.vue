@@ -24,27 +24,27 @@ const amountRemaining = computed(() =>
         <p class="flex items-center gap-2 text-sm text-ink">
             <CheckIcon
                 v-if="qualifies"
-                class="size-4 text-success-700"
+                class="size-4 text-sage"
                 aria-hidden="true"
             />
             <TruckIcon
                 v-else
-                class="size-4 text-ink-subtle"
+                class="size-4 text-ink-muted"
                 aria-hidden="true"
             />
-            <span v-if="qualifies" class="font-medium text-success-700">
+            <span v-if="qualifies" class="font-medium text-sage">
                 Free delivery unlocked
             </span>
             <span v-else>
                 Add
-                <span class="font-semibold">{{
+                <span class="font-semibold tabular-nums">{{
                     amountRemaining.formatted
                 }}</span>
                 for free delivery
             </span>
         </p>
         <div
-            class="h-1 w-full overflow-hidden rounded-full bg-surface-sunken"
+            class="h-1 w-full overflow-hidden rounded-full bg-surface-elevated"
             role="progressbar"
             :aria-valuenow="progress"
             aria-valuemin="0"
@@ -57,7 +57,7 @@ const amountRemaining = computed(() =>
             aria-label="Progress to free delivery"
         >
             <div
-                class="h-full rounded-full bg-rose-700 transition-[width] duration-500 ease-out"
+                class="h-full rounded-full bg-sage transition-[width]"
                 :style="{ width: `${progress}%` }"
             />
         </div>

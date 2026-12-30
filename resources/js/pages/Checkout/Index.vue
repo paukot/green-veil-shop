@@ -259,7 +259,7 @@ function submit() {
 <template>
     <SeoHead title="Secure Checkout" noindex />
 
-    <Container class="flex flex-col gap-8 py-8 lg:gap-12 lg:py-12">
+    <Container class="flex flex-col gap-6 py-8 lg:gap-8 lg:py-12">
         <div class="flex flex-col gap-4">
             <Breadcrumbs
                 inline
@@ -274,7 +274,7 @@ function submit() {
                         Have an account?
                         <Link
                             :href="login.url()"
-                            class="font-medium text-rose-800 underline underline-offset-4"
+                            class="font-medium text-accent underline underline-offset-4"
                         >
                             Sign in
                         </Link>
@@ -289,9 +289,9 @@ function submit() {
             page drops the inner one). The desktop summary's button submits by form id.
         -->
         <div
-            class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12"
+            class="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem]"
         >
-            <div class="flex min-w-0 flex-col gap-8 lg:col-span-7">
+            <div class="flex min-w-0 flex-col gap-4">
                 <CheckoutMobileSummary :total="calculatedTotal">
                     <CheckoutOrderSummary
                         id-prefix="mobile"
@@ -303,7 +303,7 @@ function submit() {
 
                 <form
                     id="checkout-form"
-                    class="flex flex-col gap-8"
+                    class="flex flex-col gap-4"
                     aria-label="Checkout"
                     @submit.prevent="submit"
                 >
@@ -312,7 +312,7 @@ function submit() {
                         :field-id="fieldIdForError"
                     />
 
-                    <Card padding="lg">
+                    <Card>
                         <FormSection :step="1" title="Contact">
                             <TextField
                                 id="customer_name"
@@ -348,7 +348,7 @@ function submit() {
                         </FormSection>
                     </Card>
 
-                    <Card padding="lg">
+                    <Card>
                         <FormSection :step="2" title="Shipping address">
                             <SavedAddressPicker
                                 v-if="
@@ -363,7 +363,7 @@ function submit() {
 
                             <div
                                 v-if="selectedSavedAddress"
-                                class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4 sm:flex-row sm:items-start sm:justify-between"
+                                class="flex flex-col gap-4 rounded-lg bg-surface-elevated p-4 sm:flex-row sm:items-start sm:justify-between"
                             >
                                 <div class="flex flex-col gap-1 text-sm">
                                     <p class="font-medium text-ink">
@@ -374,7 +374,7 @@ function submit() {
                                     </p>
                                     <p
                                         v-if="form.customer_phone"
-                                        class="text-xs text-ink-subtle"
+                                        class="text-xs text-ink-muted"
                                     >
                                         Delivery updates to
                                         {{ form.customer_phone }}
@@ -400,7 +400,7 @@ function submit() {
 
                                 <div
                                     v-if="customer && canSaveAddress"
-                                    class="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4"
+                                    class="flex flex-col gap-4 rounded-lg bg-surface-elevated p-4"
                                 >
                                     <CheckboxField
                                         id="save_address_to_profile"
@@ -433,7 +433,7 @@ function submit() {
                                     v-if="!form.billing_same_as_shipping"
                                     class="flex flex-col gap-4"
                                 >
-                                    <h3 class="text-sm font-medium text-ink">
+                                    <h3 class="font-serif text-xl text-ink">
                                         Billing address
                                     </h3>
                                     <AddressFormFields
@@ -448,7 +448,7 @@ function submit() {
                         </FormSection>
                     </Card>
 
-                    <Card padding="lg">
+                    <Card>
                         <FormSection :step="3" title="Delivery">
                             <DeliveryMethodSection
                                 v-model="form.delivery_option_id"
@@ -458,7 +458,7 @@ function submit() {
                         </FormSection>
                     </Card>
 
-                    <Card padding="lg">
+                    <Card>
                         <FormSection :step="4" title="Payment">
                             <PaymentMethodSection
                                 v-model="form.payment_option_id"
@@ -488,7 +488,7 @@ function submit() {
                 </form>
             </div>
 
-            <div class="hidden lg:col-span-5 lg:block">
+            <div class="hidden lg:sticky lg:top-sticky lg:block">
                 <CheckoutOrderSummary
                     id-prefix="desktop"
                     form-id="checkout-form"

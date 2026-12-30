@@ -12,20 +12,25 @@ if (process.env.VITEST) {
     process.env.LARAVEL_BYPASS_ENV_CHECK = '1';
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600, 700],
-                }),
-                bunny('Playfair Display', {
-                    weights: [400, 500, 600],
-                    styles: ['normal', 'italic'],
-                }),
-            ],
+            // The plugin deletes public/fonts-manifest.dev.json when its process exits, so a test
+            // run would take the fonts away from a dev server that is still using them.
+            fonts: process.env.VITEST
+                ? []
+                : [
+                      bunny('Domine', {
+                          weights: [400],
+                          preload: [{ weight: 400 }],
+                      }),
+                      bunny('Roboto', {
+                          weights: [400, 500, 600, 700],
+                          preload: [{ weight: 400 }],
+                      }),
+                  ],
         }),
         inertia(),
         tailwindcss(),
@@ -42,9 +47,10 @@ export default defineConfig({
         }),
     ]),
     // Bundle every dependency into bootstrap/ssr/ssr.js, so the production image can run the
-    // SSR server with Node alone, without shipping node_modules.
+    // SSR server with Node alone, without shipping node_modules. Only when building: the dev
+    // server cannot evaluate CommonJS packages such as Vue unless Node loads them itself.
     ssr: {
-        noExternal: true,
+        noExternal: command === 'build' ? true : undefined,
     },
     // `vp test`: unit tests for the storefront's plain TypeScript (sync logic, money). They
     // stub the few browser APIs they touch, so they run in Node without a DOM library.
@@ -98,4 +104,4 @@ export default defineConfig({
             stylesheet: 'resources/css/app.css',
         },
     },
-});
+}));

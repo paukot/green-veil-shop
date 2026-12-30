@@ -85,7 +85,7 @@ const describedBy = computed(() => {
         <p
             v-if="hint && !error"
             :id="hintId"
-            class="mt-2 text-xs text-ink-subtle"
+            class="mt-2 text-xs text-ink-muted"
         >
             {{ hint }}
         </p>

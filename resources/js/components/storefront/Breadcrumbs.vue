@@ -20,10 +20,10 @@ withDefaults(
         aria-label="Breadcrumb"
         :class="inline ? '' : 'border-b border-border'"
     >
-        <div :class="inline ? '' : 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'">
+        <div :class="inline ? '' : 'mx-auto max-w-324 px-5 sm:px-8 lg:px-12'">
             <ol
                 :class="[
-                    'scrollbar-none flex items-center gap-2 overflow-x-auto text-xs whitespace-nowrap text-ink-subtle',
+                    'scrollbar-none flex items-center gap-2 overflow-x-auto text-xs whitespace-nowrap text-ink-muted',
                     inline ? '' : 'h-12',
                 ]"
             >

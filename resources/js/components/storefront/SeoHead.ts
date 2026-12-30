@@ -6,7 +6,7 @@ import type { JsonLdNode } from '@/lib/seo';
 import type { SharedProps } from '@/types/storefront';
 
 const DEFAULT_DESCRIPTION =
-    'Discover skincare, makeup and fragrance from the brands you love, chosen for visible results and a daily beauty ritual.';
+    'Skincare, makeup, hair care, body care and fragrance from Green Veil and other brands. See ingredients, directions and delivery prices before you order.';
 
 export type ExtraMetaTag = { property: string; content: string };
 

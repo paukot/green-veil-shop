@@ -7,140 +7,114 @@ import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryCon
 import { index as cartIndex } from '@/routes/cart';
 import { index as favouritesIndex } from '@/routes/favourites';
 import { profile } from '@/routes/account';
-import { login } from '@/routes';
-import { RabbitIcon, RecycleIcon, SparklesIcon } from '@lucide/vue';
+import { index as ordersIndex } from '@/routes/account/orders';
+import { home, login } from '@/routes';
+import { formatShort } from '@/lib/money';
 import Container from '@/components/ui/Container.vue';
 
 const page = usePage<SharedProps>();
 const user = computed(() => page.props.auth?.user);
-const navigation = computed(() => page.props.navigation || []);
+const freeShippingThreshold = computed(
+    () => page.props.cart?.free_shipping_threshold ?? null,
+);
 const currentYear = new Date().getFullYear();
 
-const promises = [
-    { icon: SparklesIcon, label: 'Skin-first formulas' },
-    { icon: RabbitIcon, label: 'Never tested on animals' },
-    { icon: RecycleIcon, label: 'Recyclable glass & refills' },
-];
+const linkGroups = computed(() => [
+    {
+        label: 'Shop',
+        prefetch: true,
+        links: [
+            { label: 'All products', href: productsIndex.url() },
+            ...(page.props.navigation || []).map((category) => ({
+                label: category.name,
+                href: categoryShow.url(category.slug),
+            })),
+        ],
+    },
+    {
+        label: 'Customer care',
+        // Prefetching the orders page as a guest would make it the page they land on after signing in.
+        prefetch: false,
+        links: [
+            { label: 'Track order', href: ordersIndex.url() },
+            { label: 'Shopping bag', href: cartIndex.url() },
+            { label: 'Wishlist', href: favouritesIndex.url() },
+            user.value
+                ? { label: 'My account', href: profile.url() }
+                : { label: 'Sign in', href: login.url() },
+        ],
+    },
+]);
 </script>
 
 <template>
-    <footer class="mt-16 bg-rose-950 text-cream-100">
-        <Container class="flex flex-col gap-16 py-16 lg:py-24">
-            <div class="grid gap-12 lg:grid-cols-12">
-                <div class="flex flex-col gap-6 lg:col-span-5">
-                    <p class="font-serif text-4xl text-cream-50">Green Veil</p>
-                    <p class="max-w-sm text-sm leading-6 text-rose-200">
-                        Skincare, makeup and fragrance from the brands you love,
-                        chosen for results you can see.
-                    </p>
-                    <ul
-                        aria-label="Our promises"
-                        class="flex flex-col gap-3 text-sm text-rose-100"
-                    >
-                        <li
-                            v-for="promise in promises"
-                            :key="promise.label"
-                            class="flex items-center gap-3"
-                        >
-                            <span
-                                class="flex size-8 items-center justify-center rounded-full bg-rose-900 text-rose-300"
-                            >
-                                <component
-                                    :is="promise.icon"
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </span>
-                            {{ promise.label }}
-                        </li>
-                    </ul>
-                </div>
+    <footer
+        class="mt-16 overflow-hidden border-t border-border bg-surface-raised text-ink"
+    >
+        <Container class="flex flex-col gap-8 pt-12 pb-10 lg:pt-16">
+            <div
+                class="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between lg:gap-16"
+            >
+                <Link
+                    :href="home.url()"
+                    class="font-serif text-3xl leading-none tracking-tight whitespace-nowrap text-ink"
+                >
+                    Green Veil
+                </Link>
 
                 <nav
-                    class="grid gap-8 sm:grid-cols-2 lg:col-span-6 lg:col-start-7"
+                    class="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-col lg:items-end"
                     aria-label="Footer"
                 >
-                    <div class="flex flex-col gap-4">
-                        <h2
-                            id="footer-shop-heading"
-                            class="text-xs font-semibold tracking-widest text-rose-300 uppercase"
-                        >
-                            Shop
-                        </h2>
-                        <ul
-                            aria-labelledby="footer-shop-heading"
-                            class="flex flex-col gap-3 text-sm"
-                        >
-                            <li>
-                                <Link
-                                    :href="productsIndex.url()"
-                                    prefetch
-                                    class="text-cream-100 transition-colors hover:text-white"
-                                >
-                                    All products
-                                </Link>
-                            </li>
-                            <li v-for="cat in navigation" :key="cat.id">
-                                <Link
-                                    :href="categoryShow.url(cat.slug)"
-                                    prefetch
-                                    class="text-cream-100 transition-colors hover:text-white"
-                                >
-                                    {{ cat.name }}
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div class="flex flex-col gap-4">
-                        <h2
-                            id="footer-care-heading"
-                            class="text-xs font-semibold tracking-widest text-rose-300 uppercase"
-                        >
-                            Customer care
-                        </h2>
-                        <ul
-                            aria-labelledby="footer-care-heading"
-                            class="flex flex-col gap-3 text-sm"
-                        >
-                            <li>
-                                <Link
-                                    :href="cartIndex.url()"
-                                    class="text-cream-100 transition-colors hover:text-white"
-                                >
-                                    Shopping bag
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="favouritesIndex.url()"
-                                    class="text-cream-100 transition-colors hover:text-white"
-                                >
-                                    Wishlist
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="user ? profile.url() : login.url()"
-                                    class="text-cream-100 transition-colors hover:text-white"
-                                >
-                                    {{ user ? 'My account' : 'Sign in' }}
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
+                    <ul
+                        v-for="group in linkGroups"
+                        :key="group.label"
+                        :aria-label="group.label"
+                        class="flex flex-col gap-x-6 text-sm sm:flex-row sm:flex-wrap"
+                    >
+                        <li v-for="link in group.links" :key="link.label">
+                            <Link
+                                :href="link.href"
+                                :prefetch="group.prefetch"
+                                class="inline-flex h-10 items-center text-ink-muted transition-colors hover:text-ink sm:h-8"
+                            >
+                                {{ link.label }}
+                            </Link>
+                        </li>
+                    </ul>
                 </nav>
             </div>
 
             <div
-                class="flex flex-col gap-4 border-t border-rose-800 pt-8 text-xs text-rose-300 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between"
             >
                 <p>
                     © {{ currentYear }} Green Veil Cosmetics. All rights
                     reserved.
                 </p>
-                <p>Clean beauty · Cruelty free · Sustainably sourced</p>
+                <p v-if="freeShippingThreshold">
+                    Free delivery over
+                    {{ formatShort(freeShippingThreshold) }}
+                </p>
             </div>
         </Container>
+
+        <!-- Decoration: the wordmark across the full width, cut off by the page edge. -->
+        <svg
+            viewBox="0 0 1000 150"
+            class="block w-full fill-surface-elevated"
+            aria-hidden="true"
+        >
+            <text
+                x="500"
+                y="172"
+                text-anchor="middle"
+                textLength="984"
+                lengthAdjust="spacingAndGlyphs"
+                class="font-serif text-[210px]"
+            >
+                Green Veil
+            </text>
+        </svg>
     </footer>
 </template>

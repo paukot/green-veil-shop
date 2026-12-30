@@ -32,10 +32,10 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const variantClasses = {
-    ghost: 'text-ink hover:bg-surface-sunken',
+    ghost: 'text-ink hover:bg-surface-elevated',
     outline:
         'border border-border-strong bg-surface-raised text-ink hover:border-ink',
-    solid: 'bg-rose-900 text-cream-50 hover:bg-rose-800',
+    solid: 'bg-accent text-on-accent hover:bg-accent-hover',
     overlay:
         'bg-surface-raised/90 text-ink shadow-sm backdrop-blur hover:bg-surface-raised',
 } as const;
@@ -61,7 +61,7 @@ const badgeDescriptionId = useId();
         :title="label"
         :class="
             cn(
-                'relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'relative inline-flex shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50',
                 size === 'sm' ? 'size-8' : 'size-12',
                 variantClasses[variant],
                 props.class,
@@ -74,7 +74,7 @@ const badgeDescriptionId = useId();
         </span>
         <span
             v-if="showBadge"
-            class="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-clay-600 px-1 text-xs leading-4 font-semibold text-white"
+            class="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-md bg-accent px-1 text-xs leading-4 font-semibold text-on-accent"
             aria-hidden="true"
         >
             {{ badge }}

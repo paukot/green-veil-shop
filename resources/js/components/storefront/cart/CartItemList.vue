@@ -3,7 +3,6 @@ import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import { QuantityInput } from '@/components/form';
 import { cartLineLabel } from '@/lib/formatters';
-import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import type { CartItemData, Money } from '@/types/storefront';
 import {
     BookmarkIcon,
@@ -11,6 +10,7 @@ import {
     TriangleAlertIcon,
     XIcon,
 } from '@lucide/vue';
+import ProductThumbnail from '@/components/storefront/ProductThumbnail.vue';
 import FreeShippingProgress from '@/components/storefront/cart/FreeShippingProgress.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Card from '@/components/ui/Card.vue';
@@ -32,20 +32,20 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4">
         <div
             v-if="warnings && warnings.length > 0"
-            class="flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4"
+            class="flex items-start gap-3 rounded-2xl border border-border-hover bg-accent-tint p-4"
             role="alert"
         >
             <TriangleAlertIcon
-                class="mt-1 size-4 shrink-0 text-warning-600"
+                class="mt-1 size-4 shrink-0 text-accent"
                 aria-hidden="true"
             />
-            <div class="flex flex-1 flex-col gap-1 text-sm text-warning-800">
+            <div class="flex flex-1 flex-col gap-1 text-sm text-accent">
                 <p class="font-medium">Your bag was updated</p>
                 <ul
-                    class="flex flex-col gap-1 text-warning-700"
+                    class="flex flex-col gap-1 text-accent"
                     aria-label="Bag warnings"
                 >
                     <li v-for="(warn, idx) in warnings" :key="idx">
@@ -56,7 +56,7 @@ const emit = defineEmits<{
             <IconButton
                 label="Dismiss bag warnings"
                 size="sm"
-                class="-mt-1 -mr-1 text-warning-700 hover:bg-warning-100"
+                class="-mt-1 -mr-1 text-accent hover:bg-accent-tint"
                 @click="emit('dismiss-warnings')"
             >
                 <XIcon class="size-4" aria-hidden="true" />
@@ -67,78 +67,63 @@ const emit = defineEmits<{
             <FreeShippingProgress :threshold="freeShippingThreshold" />
         </Card>
 
-        <ul
-            class="flex flex-col divide-y divide-border border-y border-border"
-            aria-label="Bag items"
-        >
+        <ul class="@container flex flex-col gap-4" aria-label="Bag items">
             <li
                 v-for="item in items"
                 :key="item.variant_id"
                 :aria-labelledby="`bag-line-${item.variant_id}-name`"
                 :data-variant-id="item.variant_id"
-                class="flex gap-4 py-6 sm:gap-6"
+                class="flex gap-3 rounded-2xl border border-border bg-surface-raised p-4 shadow-satin @lg:gap-4 @lg:p-6"
             >
-                <Link
+                <ProductThumbnail
+                    :image="item.image"
                     :href="productShow.url(item.slug)"
-                    prefetch
-                    aria-hidden="true"
-                    tabindex="-1"
-                    class="size-24 shrink-0 overflow-hidden rounded-lg bg-surface-sunken sm:size-32"
-                >
-                    <img
-                        v-if="item.image"
-                        :src="resolveStorageUrl(item.image)"
-                        alt=""
-                        class="size-full object-cover"
-                        loading="lazy"
-                        @error="showPlaceholderOnError"
-                    />
-                </Link>
+                    class="w-24 self-start @lg:w-28"
+                />
 
-                <div class="flex min-w-0 flex-1 flex-col gap-4">
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="flex min-w-0 flex-col gap-1">
-                            <p
-                                v-if="item.category"
-                                class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
-                            >
-                                {{ item.category.name }}
-                            </p>
+                <div class="flex min-w-0 flex-1 flex-col justify-between gap-3">
+                    <!-- Narrow: the total sits under the name, beside the unit price. Wide: beside the name. -->
+                    <div
+                        class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1"
+                    >
+                        <div
+                            class="col-span-2 flex min-w-0 flex-col gap-1 @lg:col-span-1"
+                        >
                             <Link
                                 :id="`bag-line-${item.variant_id}-name`"
                                 :href="productShow.url(item.slug)"
                                 prefetch
-                                class="font-serif text-lg leading-6 text-ink hover:text-rose-800"
+                                class="font-serif text-lg leading-6 text-ink transition-colors hover:text-accent @lg:text-xl"
                             >
                                 {{ item.name }}
                             </Link>
                             <p class="text-sm text-ink-muted">
                                 {{ item.variant_name }}
                             </p>
-                            <p class="text-sm text-ink-muted tabular-nums">
-                                {{ item.price.formatted }} each
-                            </p>
-                            <Badge
-                                v-if="
-                                    item.available_quantity !== null &&
-                                    item.available_quantity <= 5
-                                "
-                                tone="warning"
-                                class="self-start"
-                            >
-                                Only {{ item.available_quantity }} left
-                            </Badge>
                         </div>
+                        <p class="text-xs text-ink-muted tabular-nums">
+                            {{ item.price.formatted }} each
+                        </p>
                         <p
-                            class="text-base font-semibold text-ink tabular-nums"
+                            class="text-right text-base font-semibold text-ink tabular-nums @lg:col-start-2 @lg:row-start-1 @lg:text-lg"
                         >
                             <span class="sr-only">Line total </span>
                             {{ item.line_total.formatted }}
                         </p>
+                        <Badge
+                            v-if="
+                                item.available_quantity !== null &&
+                                item.available_quantity <= 5
+                            "
+                            tone="warning"
+                            class="col-span-2 mt-1 justify-self-start"
+                        >
+                            Only {{ item.available_quantity }} left
+                        </Badge>
                     </div>
 
                     <div
-                        class="mt-auto flex items-center justify-between gap-2"
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <QuantityInput
                             size="sm"
@@ -155,10 +140,11 @@ const emit = defineEmits<{
                                     )
                             "
                         />
-                        <div class="flex items-center gap-2">
+                        <div class="-mr-2 flex items-center">
                             <IconButton
                                 :label="`Save ${cartLineLabel(item)} for later`"
                                 size="sm"
+                                class="size-10 text-ink-muted hover:text-ink"
                                 @click="emit('save-for-later', item.variant_id)"
                             >
                                 <BookmarkIcon
@@ -169,7 +155,7 @@ const emit = defineEmits<{
                             <IconButton
                                 :label="`Remove ${cartLineLabel(item)} from bag`"
                                 size="sm"
-                                class="hover:text-danger-600"
+                                class="size-10 text-ink-muted hover:text-critical"
                                 @click="emit('remove-item', item.variant_id)"
                             >
                                 <Trash2Icon class="size-4" aria-hidden="true" />

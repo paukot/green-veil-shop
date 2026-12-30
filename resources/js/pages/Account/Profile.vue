@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { TextField } from '@/components/form';
 import Button from '@/components/ui/Button.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
 import { formatMonthYear } from '@/lib/utils';
 import {
     updateProfile as updateProfileRoute,
@@ -63,22 +64,22 @@ const updatePassword = () => {
     <SeoHead title="Account Profile & Security" noindex />
 
     <div class="flex flex-col gap-6">
-        <h1 class="sr-only">Profile</h1>
+        <PageHeader title="Profile" />
 
         <!-- Personal Details Section -->
         <section
-            class="rounded-2xl border border-border bg-surface-raised p-6 sm:p-8"
+            class="rounded-2xl border border-border bg-surface-raised p-6 shadow-satin sm:p-8"
             aria-labelledby="profile-personal-heading"
         >
             <div class="mb-6 flex flex-col gap-1 border-b border-border pb-4">
                 <h2
                     id="profile-personal-heading"
-                    class="font-serif text-2xl text-ink"
+                    class="font-serif text-2xl tracking-tight text-ink"
                 >
                     Personal Information
                 </h2>
                 <p class="text-sm text-ink-muted">
-                    Update your client account name and email address.
+                    Update your name and email address.
                     <template v-if="profile.created_at">
                         Member since
                         {{ formatMonthYear(profile.created_at) }}.
@@ -97,7 +98,6 @@ const updatePassword = () => {
                     v-model="profileForm.name"
                     type="text"
                     label="Full Name"
-                    variant="uppercase"
                     autocomplete="name"
                     required
                     :error="profileForm.errors.name"
@@ -109,7 +109,6 @@ const updatePassword = () => {
                     v-model="profileForm.email"
                     type="email"
                     label="Email Address"
-                    variant="uppercase"
                     autocomplete="email"
                     required
                     :error="profileForm.errors.email"
@@ -121,7 +120,6 @@ const updatePassword = () => {
                     v-model="profileForm.current_password"
                     type="password"
                     label="Password to confirm email change"
-                    variant="uppercase"
                     autocomplete="current-password"
                     hint="Required to change the email you sign in with."
                     required
@@ -144,7 +142,7 @@ const updatePassword = () => {
 
                     <span
                         v-if="profileForm.recentlySuccessful"
-                        class="animate-fade-in text-xs font-medium text-rose-700"
+                        class="animate-fade-in text-sm font-medium text-sage"
                         role="status"
                     >
                         Saved successfully!
@@ -155,19 +153,18 @@ const updatePassword = () => {
 
         <!-- Password & Security Section -->
         <section
-            class="rounded-2xl border border-border bg-surface-raised p-6 sm:p-8"
+            class="rounded-2xl border border-border bg-surface-raised p-6 shadow-satin sm:p-8"
             aria-labelledby="profile-password-heading"
         >
             <div class="mb-6 flex flex-col gap-1 border-b border-border pb-4">
                 <h2
                     id="profile-password-heading"
-                    class="font-serif text-2xl text-ink"
+                    class="font-serif text-2xl tracking-tight text-ink"
                 >
                     Security & Password
                 </h2>
                 <p class="text-sm text-ink-muted">
-                    Ensure your account is using a long, random password to stay
-                    secure.
+                    Use a long password that you use nowhere else.
                 </p>
             </div>
 
@@ -182,7 +179,6 @@ const updatePassword = () => {
                     v-model="passwordForm.current_password"
                     type="password"
                     label="Current Password"
-                    variant="uppercase"
                     autocomplete="current-password"
                     required
                     placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
@@ -195,7 +191,6 @@ const updatePassword = () => {
                     v-model="passwordForm.password"
                     type="password"
                     label="New Password"
-                    variant="uppercase"
                     autocomplete="new-password"
                     required
                     hint="At least 8 characters"
@@ -208,7 +203,6 @@ const updatePassword = () => {
                     v-model="passwordForm.password_confirmation"
                     type="password"
                     label="Confirm New Password"
-                    variant="uppercase"
                     autocomplete="new-password"
                     required
                     placeholder="Repeat new password"
@@ -218,6 +212,7 @@ const updatePassword = () => {
                 <div class="flex items-center gap-4 pt-2">
                     <Button
                         type="submit"
+                        variant="outline"
                         :loading="passwordForm.processing"
                         size="md"
                     >
@@ -230,7 +225,7 @@ const updatePassword = () => {
 
                     <span
                         v-if="passwordForm.recentlySuccessful"
-                        class="animate-fade-in text-xs font-medium text-rose-700"
+                        class="animate-fade-in text-sm font-medium text-sage"
                         role="status"
                     >
                         Password updated!

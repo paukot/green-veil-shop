@@ -2,10 +2,10 @@
 import { computed, onUnmounted, ref } from 'vue';
 import { CheckIcon, CopyIcon } from '@lucide/vue';
 import IconButton from '@/components/ui/IconButton.vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import type { PromotionBanner } from '@/types/storefront';
 import { formatDiscount } from '@/lib/formatters';
+import { formatShort } from '@/lib/money';
 
 defineProps<{
     promotions: PromotionBanner[];
@@ -58,88 +58,87 @@ function discountLabel(promo: PromotionBanner): string {
 <template>
     <Section
         v-if="promotions.length > 0"
-        tone="accent"
+        spacing="sm"
         aria-labelledby="home-offers-heading"
     >
-        <div class="flex flex-col gap-8">
-            <PageHeader
-                level="section"
-                heading-id="home-offers-heading"
-                eyebrow="Offers"
-                title="Rituals, for less"
-                description="Apply a code at checkout or pick an offer in your bag."
-            />
+        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div class="flex flex-col gap-3 lg:col-span-4">
+                <h2
+                    id="home-offers-heading"
+                    class="font-serif text-3xl tracking-tight text-ink lg:text-4xl"
+                >
+                    Current offers
+                </h2>
+                <p class="max-w-sm text-base text-pretty text-ink-muted">
+                    Apply a code at checkout or pick an offer in your bag.
+                </p>
+            </div>
 
             <ul
                 aria-label="Promotions"
-                class="-mx-4 scrollbar-none flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3"
+                class="divide-y divide-border border-y border-border lg:col-span-8"
             >
                 <li
                     v-for="promo in promotions"
                     :key="promo.id"
-                    class="flex w-80 shrink-0 snap-start flex-col gap-6 rounded-2xl border border-clay-200 bg-surface-raised p-6 sm:w-auto"
+                    class="flex flex-wrap items-center gap-x-6 gap-y-2 py-4 sm:flex-nowrap"
                 >
-                    <div class="flex flex-col gap-2">
-                        <p class="font-serif text-5xl text-clay-700">
-                            {{ discountLabel(promo) }}
-                            <span class="text-2xl">off</span>
-                        </p>
-                        <h3 class="text-base font-medium text-ink">
+                    <p class="w-28 shrink-0 text-lg text-accent tabular-nums">
+                        {{ discountLabel(promo) }} off
+                    </p>
+                    <div
+                        class="order-last flex w-full min-w-0 flex-col sm:order-none sm:w-auto sm:flex-1"
+                    >
+                        <h3 class="text-sm font-medium text-ink">
                             {{ promo.name }}
                         </h3>
                         <p
                             v-if="promo.description"
-                            class="line-clamp-2 text-sm text-ink-muted"
+                            class="text-sm text-ink-muted"
                         >
                             {{ promo.description }}
                         </p>
-                    </div>
-
-                    <div class="mt-auto flex flex-col gap-3">
                         <p
                             v-if="promo.minimum_order"
-                            class="text-xs text-ink-subtle"
+                            class="text-xs text-ink-muted"
                         >
                             On orders over
-                            {{ promo.minimum_order.formatted }}
-                        </p>
-                        <div
-                            v-if="promo.code"
-                            class="flex h-12 items-center justify-between gap-2 rounded-full border border-dashed border-clay-300 pr-2 pl-4"
-                        >
-                            <span
-                                class="font-mono text-sm font-semibold tracking-wider text-ink"
-                            >
-                                {{ promo.code }}
-                            </span>
-                            <IconButton
-                                :label="`Copy code ${promo.code}`"
-                                size="sm"
-                                @click="copyCode(promo.code)"
-                            >
-                                <CheckIcon
-                                    v-if="copiedCode === promo.code"
-                                    class="size-4 text-success-700"
-                                    aria-hidden="true"
-                                />
-                                <CopyIcon
-                                    v-else
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </IconButton>
-                        </div>
-                        <p v-else class="text-xs font-medium text-rose-700">
-                            Applied automatically in your bag
+                            {{ formatShort(promo.minimum_order) }}
                         </p>
                         <p
                             v-if="promo.code && failedCode === promo.code"
-                            class="text-xs font-medium text-danger-600"
+                            class="text-xs font-medium text-critical"
                             aria-hidden="true"
                         >
                             Could not copy. Select the code instead.
                         </p>
                     </div>
+                    <div
+                        v-if="promo.code"
+                        class="ml-auto flex shrink-0 items-center gap-1"
+                    >
+                        <span class="text-sm text-ink tabular-nums">
+                            {{ promo.code }}
+                        </span>
+                        <IconButton
+                            :label="`Copy code ${promo.code}`"
+                            @click="copyCode(promo.code)"
+                        >
+                            <CheckIcon
+                                v-if="copiedCode === promo.code"
+                                class="size-4 text-sage"
+                                aria-hidden="true"
+                            />
+                            <CopyIcon
+                                v-else
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                        </IconButton>
+                    </div>
+                    <p v-else class="ml-auto shrink-0 text-xs text-sage">
+                        Applied in your bag
+                    </p>
                 </li>
             </ul>
         </div>

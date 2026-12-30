@@ -38,14 +38,14 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const variantClasses: Record<ButtonVariant, string> = {
-    primary: 'bg-rose-900 text-cream-50 hover:bg-rose-800',
-    accent: 'bg-clay-600 text-white hover:bg-clay-700',
-    secondary: 'bg-surface-sunken text-ink hover:bg-cream-200',
+    primary: 'bg-accent text-on-accent hover:bg-accent-hover',
+    accent: 'bg-accent text-on-accent hover:bg-accent-hover',
+    secondary: 'bg-surface-elevated text-ink hover:bg-surface-elevated/70',
     outline:
-        'border border-border-strong bg-transparent text-ink hover:border-ink hover:bg-surface-raised',
-    ghost: 'text-ink hover:bg-surface-sunken',
-    danger: 'bg-danger-600 text-white hover:bg-danger-700',
-    link: 'text-rose-800 underline-offset-4 hover:underline',
+        'border border-border-strong bg-transparent text-ink hover:border-accent hover:bg-accent-tint',
+    ghost: 'text-ink hover:bg-surface-elevated',
+    danger: 'bg-critical text-on-accent hover:bg-critical/90',
+    link: 'text-accent underline-offset-4 hover:underline',
 };
 
 const sizeClasses = computed(() => {
@@ -55,7 +55,7 @@ const sizeClasses = computed(() => {
 
     return {
         sm: 'h-8 gap-2 px-4 text-xs',
-        md: 'h-12 gap-2 px-6 text-xs',
+        md: 'h-12 gap-2 px-6 text-sm',
         lg: 'h-12 gap-2 px-8 text-sm',
     }[props.size];
 });
@@ -72,8 +72,7 @@ const tag = computed(() => {
 
 const classes = computed(() =>
     cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold tracking-wider whitespace-nowrap uppercase transition-colors select-none',
-        props.variant === 'link' && 'tracking-normal normal-case',
+        'inline-flex shrink-0 items-center justify-center rounded-lg font-semibold whitespace-nowrap transition-colors select-none',
         variantClasses[props.variant],
         sizeClasses.value,
         props.block && 'w-full',

@@ -46,10 +46,10 @@ const wrapperClasses = computed(() => {
     const size = props.size === 'sm' ? 'size-8' : 'size-12';
 
     if (props.variant === 'icon') {
-        return `${size} rounded-full hover:bg-surface-sunken`;
+        return `${size} rounded-lg hover:bg-surface-elevated`;
     }
 
-    return `${size} rounded-full bg-surface-raised/90 shadow-sm backdrop-blur hover:bg-surface-raised`;
+    return `${size} rounded-lg bg-surface-raised/90 shadow-sm backdrop-blur hover:bg-surface-raised`;
 });
 </script>
 
@@ -60,7 +60,7 @@ const wrapperClasses = computed(() => {
         :class="[
             wrapperClasses,
             'inline-flex shrink-0 items-center justify-center transition-colors',
-            isFavourited ? 'text-clay-600' : 'text-ink hover:text-clay-600',
+            isFavourited ? 'text-accent' : 'text-ink hover:text-accent',
         ]"
         :aria-pressed="isFavourited"
         :aria-label="`Add ${productName} to favourites`"

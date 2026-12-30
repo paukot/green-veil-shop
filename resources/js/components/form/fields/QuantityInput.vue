@@ -10,7 +10,7 @@ interface Props {
     max?: number;
     disabled?: boolean;
     loading?: boolean;
-    /** sm is a 2rem compact stepper; md matches 3rem buttons and inputs. */
+    /** sm is a 2.5rem compact stepper; md matches 3rem buttons and inputs. */
     size?: 'sm' | 'md';
     class?: string;
 }
@@ -56,8 +56,8 @@ function increment() {
     <div
         :class="
             cn(
-                'inline-flex shrink-0 items-center rounded-full border border-border-strong bg-surface-raised',
-                size === 'sm' ? 'h-8' : 'h-12 px-1',
+                'inline-flex shrink-0 items-center rounded-lg border border-border-strong bg-surface-raised',
+                size === 'sm' ? 'h-10' : 'h-12',
                 disabled || loading ? 'pointer-events-none opacity-50' : '',
                 props.class,
             )
@@ -72,8 +72,8 @@ function increment() {
             :disabled="disabled || loading || model <= min"
             :class="
                 cn(
-                    'flex items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-30',
-                    size === 'sm' ? 'size-8' : 'size-12',
+                    'flex h-full items-center justify-center rounded-l-[7px] text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-30',
+                    size === 'sm' ? 'w-10' : 'w-12',
                 )
             "
             :aria-label="decreaseLabel"
@@ -85,7 +85,7 @@ function increment() {
             :class="
                 cn(
                     'text-center font-semibold text-ink tabular-nums select-none',
-                    size === 'sm' ? 'w-6 text-xs' : 'w-8 text-sm',
+                    size === 'sm' ? 'w-7 text-sm' : 'w-8 text-sm',
                 )
             "
             aria-label="Current quantity"
@@ -100,8 +100,8 @@ function increment() {
             :disabled="disabled || loading || model >= max"
             :class="
                 cn(
-                    'flex items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-30',
-                    size === 'sm' ? 'size-8' : 'size-12',
+                    'flex h-full items-center justify-center rounded-r-[7px] text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-30',
+                    size === 'sm' ? 'w-10' : 'w-12',
                 )
             "
             :aria-label="increaseLabel"

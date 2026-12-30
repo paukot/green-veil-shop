@@ -15,7 +15,7 @@ interface Props {
     type?: string;
     hasError?: boolean;
     size?: 'sm' | 'md' | 'lg';
-    /** `full` gives a pill (search); every other value uses the shared field radius. */
+    /** Every value uses the shared field radius. */
     rounded?: 'md' | 'lg' | 'xl' | 'full';
     prefixText?: string | null;
     suffixText?: string | null;
@@ -39,7 +39,7 @@ const hasSuffix = () => Boolean(props.suffixText || slots.suffix);
     <div :class="cn('relative w-full', $attrs.class as string)">
         <div
             v-if="hasPrefix()"
-            class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-sm text-ink-subtle"
+            class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-sm text-ink-muted"
         >
             <slot name="prefix">{{ prefixText }}</slot>
         </div>
@@ -52,7 +52,6 @@ const hasSuffix = () => Boolean(props.suffixText || slots.suffix);
                 cn(
                     fieldSurfaceClasses,
                     fieldSizeClasses[size],
-                    rounded === 'full' && 'rounded-full',
                     hasPrefix() && 'pl-12',
                     hasSuffix() && 'pr-12',
                     fieldStateClasses(hasError),
@@ -63,7 +62,7 @@ const hasSuffix = () => Boolean(props.suffixText || slots.suffix);
 
         <div
             v-if="hasSuffix()"
-            class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-sm text-ink-subtle"
+            class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4 text-sm text-ink-muted"
         >
             <slot name="suffix">{{ suffixText }}</slot>
         </div>

@@ -21,7 +21,7 @@ const emit = defineEmits<{
     <div class="flex flex-col gap-3" role="group" aria-label="Saved addresses">
         <p class="flex items-baseline justify-between gap-4 text-sm">
             <span class="font-medium text-ink">Saved addresses</span>
-            <span class="text-xs text-ink-subtle">
+            <span class="text-xs text-ink-muted">
                 {{ addresses.length }} of {{ maxAddresses }} saved
             </span>
         </p>
@@ -36,8 +36,8 @@ const emit = defineEmits<{
                     cn(
                         'flex h-full flex-col gap-2 rounded-lg border p-4 text-left transition-colors',
                         selectedId === address.id
-                            ? 'border-rose-700 bg-rose-50 ring-1 ring-rose-700'
-                            : 'border-border-strong bg-surface-raised hover:border-cream-400',
+                            ? 'border-accent bg-accent-tint ring-1 ring-accent'
+                            : 'border-border-strong bg-surface-raised hover:border-ink-muted',
                     )
                 "
                 @click="emit('select', address)"
@@ -56,7 +56,7 @@ const emit = defineEmits<{
                 </span>
                 <span
                     v-if="address.phone"
-                    class="mt-auto flex items-center gap-2 text-xs text-ink-subtle"
+                    class="mt-auto flex items-center gap-2 text-xs text-ink-muted"
                 >
                     <PhoneIcon class="size-3" aria-hidden="true" />
                     {{ address.phone }}
@@ -70,14 +70,14 @@ const emit = defineEmits<{
                     cn(
                         'flex h-full min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors',
                         selectedId === null
-                            ? 'border-rose-700 bg-rose-50'
-                            : 'border-border-strong hover:border-cream-400',
+                            ? 'border-accent bg-accent-tint'
+                            : 'border-border-strong hover:border-ink-muted',
                     )
                 "
                 @click="emit('new')"
             >
                 <span
-                    class="flex size-8 items-center justify-center rounded-full bg-surface-sunken text-ink"
+                    class="flex size-8 items-center justify-center rounded-lg bg-surface-elevated text-ink"
                 >
                     <PlusIcon class="size-4" aria-hidden="true" />
                 </span>

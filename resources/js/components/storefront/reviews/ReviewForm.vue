@@ -60,7 +60,7 @@ function submit() {
             :error="form.errors.body"
         />
 
-        <p class="text-xs text-ink-subtle">
+        <p class="text-xs text-ink-muted">
             Reviews are checked by our team before they appear. We show your
             first name and initial only.
         </p>

@@ -98,20 +98,17 @@ watch(
             v-bind="$attrs"
             :class="
                 cn(
-                    'pointer-events-auto fixed inset-x-4 bottom-4 z-50 flex items-center gap-3 rounded-2xl p-4 shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96',
-                    toastType === 'error'
-                        ? 'bg-danger-700 text-white'
-                        : 'bg-rose-950 text-cream-50',
+                    'pointer-events-auto fixed inset-x-4 bottom-4 z-50 flex items-center gap-3 rounded-2xl border border-border-hover bg-surface-elevated p-4 text-ink shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96',
                 )
             "
         >
             <span
                 :class="
                     cn(
-                        'flex size-8 shrink-0 items-center justify-center rounded-full',
+                        'flex size-8 shrink-0 items-center justify-center rounded-lg',
                         toastType === 'error'
-                            ? 'bg-danger-800 text-danger-100'
-                            : 'bg-rose-800 text-rose-200',
+                            ? 'bg-critical-tint text-critical'
+                            : 'bg-sage-tint text-sage',
                     )
                 "
             >
@@ -133,7 +130,7 @@ watch(
             <button
                 type="button"
                 @click="showToast = false"
-                class="flex size-8 shrink-0 items-center justify-center rounded-full text-cream-200 transition-colors hover:bg-white/10 hover:text-white"
+                class="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-ink/10 hover:text-ink"
                 aria-label="Dismiss notification"
             >
                 <XIcon class="size-4" aria-hidden="true" />

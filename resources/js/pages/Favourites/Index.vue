@@ -71,14 +71,11 @@ const displayedProducts = computed(() => {
         <SeoHead title="Wishlist" noindex />
 
         <section class="flex flex-col gap-6" aria-labelledby="wishlist-heading">
-            <div class="flex flex-col gap-2">
-                <h1 id="wishlist-heading" class="font-serif text-3xl text-ink">
-                    Saved
-                </h1>
-                <p class="text-sm text-ink-muted">
-                    Your favourite formulas, in one place.
-                </p>
-            </div>
+            <PageHeader
+                title="Saved"
+                heading-id="wishlist-heading"
+                description="Your favourite formulas, in one place."
+            />
             <WishlistContent
                 :products="displayedProducts"
                 :loading="isWaiting"
@@ -91,19 +88,25 @@ const displayedProducts = computed(() => {
         <SeoHead title="Your Wishlist" noindex />
 
         <Section
-            spacing="sm"
-            class="border-b border-border"
+            spacing="none"
+            class="border-b border-border py-8 lg:py-12"
             aria-labelledby="wishlist-heading"
         >
-            <PageHeader
-                heading-id="wishlist-heading"
-                eyebrow="Wishlist"
-                title="Saved for later"
-                description="Your favourite formulas, in one place. Sign in to keep them across devices."
-            />
+            <div class="flex flex-col gap-4">
+                <h1
+                    id="wishlist-heading"
+                    class="font-serif text-4xl tracking-tight text-ink lg:text-5xl"
+                >
+                    Saved for later
+                </h1>
+                <p class="max-w-prose text-base text-pretty text-ink-muted">
+                    Your favourite formulas, in one place. Sign in to keep them
+                    across devices.
+                </p>
+            </div>
         </Section>
 
-        <Container class="py-8 lg:py-12">
+        <Container class="py-6 lg:py-8">
             <WishlistContent
                 :products="displayedProducts"
                 :loading="isWaiting"

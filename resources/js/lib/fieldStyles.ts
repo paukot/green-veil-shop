@@ -3,7 +3,7 @@
  * has the same surface, border, focus ring and error state.
  */
 export const fieldSurfaceClasses =
-    'block w-full rounded-lg border bg-surface-raised text-ink placeholder:text-ink-subtle transition-colors focus:outline-hidden disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:opacity-60';
+    'block w-full rounded-lg border bg-surface-elevated text-ink placeholder:text-ink-muted transition-colors focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60';
 
 /** sm is a 2rem compact control; md and lg are 3rem. Mobile uses 1rem text to avoid iOS zoom. */
 export const fieldSizeClasses = {
@@ -14,6 +14,6 @@ export const fieldSizeClasses = {
 
 export function fieldStateClasses(hasError: boolean | undefined): string {
     return hasError
-        ? 'border-danger-500 focus:border-danger-600 focus:ring-2 focus:ring-danger-200'
-        : 'border-border-strong hover:border-cream-400 focus:border-rose-600 focus:ring-2 focus:ring-rose-200';
+        ? 'border-critical focus:border-critical focus:ring-2 focus:ring-critical/30'
+        : 'border-border-strong hover:border-ink-muted focus:border-sage focus:ring-2 focus:ring-sage/30';
 }

@@ -5,7 +5,6 @@ import StorefrontHeader from '@/components/storefront/layout/StorefrontHeader.vu
 import StorefrontFooter from '@/components/storefront/layout/StorefrontFooter.vue';
 import ToastNotification from '@/components/storefront/layout/ToastNotification.vue';
 import MobileNavigationDrawer from '@/components/storefront/MobileNavigationDrawer.vue';
-import MiniCartDrawer from '@/components/storefront/cart/MiniCartDrawer.vue';
 import type { SharedProps } from '@/types/storefront';
 import { useCart } from '@/composables/useCart';
 import { useFavourites } from '@/composables/useFavourites';
@@ -77,12 +76,12 @@ const favouritesCount = computed(() =>
 <template>
     <div
         :data-hydrated="isHydrated"
-        class="flex min-h-screen flex-col bg-surface font-sans text-ink selection:bg-rose-200 selection:text-rose-900"
+        class="flex min-h-screen flex-col bg-surface twilight-glow font-sans text-ink selection:bg-accent/30 selection:text-ink"
     >
         <!-- Skip to Main Content Link for Screen Readers & Keyboard Navigation -->
         <a
             href="#main-content"
-            class="sr-only z-50 rounded-full bg-rose-900 px-6 py-3 text-xs font-semibold tracking-wider text-cream-50 uppercase shadow-lg focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+            class="sr-only z-50 rounded-lg bg-accent px-6 py-3 text-xs font-semibold text-on-accent shadow-lg focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
         >
             Skip to main content
         </a>
@@ -115,9 +114,6 @@ const favouritesCount = computed(() =>
 
         <!-- Flash Toast Notification -->
         <ToastNotification class="print:hidden" />
-
-        <!-- Mini-Cart Slideout Drawer -->
-        <MiniCartDrawer class="print:hidden" />
 
         <!-- Main Content Slot -->
         <main
