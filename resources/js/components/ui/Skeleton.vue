@@ -18,7 +18,7 @@ const radiusClass = {
     lg: 'rounded-lg',
     xl: 'rounded-lg',
     '2xl': 'rounded-2xl',
-    full: 'rounded-full',
+    full: 'rounded-lg',
 }[props.rounded];
 </script>
 
@@ -26,7 +26,7 @@ const radiusClass = {
     <component
         :is="as"
         :class="[
-            'animate-pulse bg-cream-200 motion-reduce:animate-none',
+            'animate-pulse bg-surface-elevated motion-reduce:animate-none',
             radiusClass,
         ]"
         aria-hidden="true"

@@ -7,7 +7,6 @@ import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import { usePromotionCode } from '@/composables/usePromotionCode';
 import { formatDiscount } from '@/lib/formatters';
-import { cn } from '@/lib/utils';
 import type {
     AppliedPromotionData,
     AvailablePromotionData,
@@ -33,6 +32,10 @@ const props = withDefaults(
 const { isApplying, error, success, applyCode, applyOffer, remove } =
     usePromotionCode();
 
+const isListedOffer = computed(() =>
+    props.availablePromotions.some((offer) => offer.is_applied),
+);
+
 const code = ref('');
 const generatedId = useId();
 const inputId = computed(() =>
@@ -52,41 +55,39 @@ function submit() {
     <div class="flex flex-col gap-4">
         <div
             v-if="appliedPromotion"
-            class="flex items-start gap-3 rounded-lg bg-success-50 p-4"
+            class="flex flex-col items-start gap-2"
             role="group"
             aria-label="Applied promotion"
         >
-            <span
-                class="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-900 text-cream-50"
+            <div
+                class="flex min-h-10 max-w-full items-center gap-2 rounded-lg border border-sage/30 bg-sage-tint pl-4 text-sm font-medium text-sage"
             >
-                <CheckIcon class="size-4" aria-hidden="true" />
-            </span>
-            <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <p
-                    class="flex flex-wrap items-center gap-2 text-sm font-medium text-ink"
+                <CheckIcon class="size-4 shrink-0" aria-hidden="true" />
+                <p class="min-w-0 py-1 wrap-anywhere tabular-nums">
+                    {{ appliedPromotion.code ?? appliedPromotion.name }}
+                    <span class="whitespace-nowrap">
+                        <span aria-hidden="true">· </span>−{{
+                            appliedPromotion.discount.formatted
+                        }}
+                    </span>
+                </p>
+                <IconButton
+                    :label="`Remove promotion ${appliedPromotion.code ?? appliedPromotion.name}`"
+                    size="sm"
+                    :disabled="isApplying"
+                    class="size-10 h-auto self-stretch rounded-l-none rounded-r-[7px] text-sage"
+                    @click="remove"
                 >
-                    {{ appliedPromotion.name }}
-                    <Badge
-                        v-if="appliedPromotion.code"
-                        tone="success"
-                        class="font-mono"
-                    >
-                        {{ appliedPromotion.code }}
-                    </Badge>
-                </p>
-                <p class="text-xs text-success-700">
-                    −{{ appliedPromotion.discount.formatted }} applied
-                </p>
+                    <XIcon class="size-4" aria-hidden="true" />
+                </IconButton>
             </div>
-            <IconButton
-                :label="`Remove promotion ${appliedPromotion.code ?? appliedPromotion.name}`"
-                size="sm"
-                :disabled="isApplying"
-                class="-mt-1 -mr-1"
-                @click="remove"
+            <!-- A code that is not a listed store offer would otherwise lose its name. -->
+            <p
+                v-if="appliedPromotion.code && !isListedOffer"
+                class="text-sm text-ink-muted"
             >
-                <XIcon class="size-4" aria-hidden="true" />
-            </IconButton>
+                {{ appliedPromotion.name }}
+            </p>
         </div>
 
         <form
@@ -102,7 +103,7 @@ function submit() {
                     :id="inputId"
                     v-model="code"
                     placeholder="Enter code"
-                    class="font-mono uppercase"
+                    class="uppercase"
                     :disabled="isApplying"
                     autocomplete="off"
                 />
@@ -115,11 +116,11 @@ function submit() {
                     Apply<span class="sr-only"> promo code</span>
                 </Button>
             </div>
-            <p v-if="error" class="text-xs text-danger-600" role="alert">
+            <p v-if="error" class="text-sm text-critical" role="alert">
                 {{ error }}
             </p>
             <p
-                class="text-xs text-success-700"
+                class="text-sm text-sage"
                 role="status"
                 aria-label="Promo code status"
             >
@@ -129,36 +130,26 @@ function submit() {
 
         <div
             v-if="availablePromotions.length > 0"
-            class="flex flex-col gap-3 border-t border-border pt-4"
+            class="flex flex-col gap-1 border-t border-border pt-4"
         >
-            <p
-                :id="offersHeadingId"
-                class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
-            >
+            <p :id="offersHeadingId" class="text-xs text-ink-muted">
                 Store offers
             </p>
-            <ul class="flex flex-col gap-2" :aria-labelledby="offersHeadingId">
+            <ul
+                class="flex flex-col divide-y divide-border"
+                :aria-labelledby="offersHeadingId"
+            >
                 <li
                     v-for="offer in availablePromotions"
                     :key="offer.id"
-                    :class="
-                        cn(
-                            'flex items-center justify-between gap-4 rounded-lg border p-4',
-                            offer.is_applied
-                                ? 'border-rose-300 bg-success-50'
-                                : 'border-border',
-                            !offer.is_eligible &&
-                                !offer.is_applied &&
-                                'border-dashed bg-surface-sunken',
-                        )
-                    "
+                    class="flex items-center justify-between gap-4 py-3 last:pb-0"
                 >
                     <div class="flex min-w-0 flex-col gap-1">
                         <p
                             class="flex flex-wrap items-center gap-2 text-sm font-medium text-ink"
                         >
                             {{ offer.name }}
-                            <Badge v-if="offer.code" class="font-mono">
+                            <Badge v-if="offer.code">
                                 {{ offer.code }}
                             </Badge>
                         </p>
@@ -180,7 +171,7 @@ function submit() {
                                 !offer.is_eligible &&
                                 offer.amount_needed.cents > 0
                             "
-                            class="text-xs font-medium text-warning-700"
+                            class="text-xs font-medium text-accent"
                         >
                             Add {{ offer.amount_needed.formatted }} more to
                             unlock

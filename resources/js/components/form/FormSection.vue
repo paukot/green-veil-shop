@@ -34,7 +34,7 @@ const titleId = useId();
             <div class="flex items-start gap-3">
                 <span
                     v-if="step"
-                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-900 text-xs font-semibold text-cream-50"
+                    class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border-strong text-sm text-ink-muted tabular-nums"
                     aria-hidden="true"
                 >
                     {{ step }}
@@ -42,7 +42,7 @@ const titleId = useId();
                 <div class="flex flex-col gap-1">
                     <h2
                         :id="titleId"
-                        class="font-serif text-2xl leading-8 text-ink"
+                        class="font-serif text-2xl leading-8 tracking-tight text-ink"
                     >
                         {{ title }}
                     </h2>

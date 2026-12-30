@@ -15,7 +15,7 @@ const buttonId = useId();
 </script>
 
 <template>
-    <div class="border-b border-border py-4">
+    <div class="border-b border-border py-3 first:pt-0">
         <button
             :id="buttonId"
             type="button"
@@ -28,7 +28,7 @@ const buttonId = useId();
                 {{ title }}
                 <span
                     v-if="count"
-                    class="flex size-6 items-center justify-center rounded-full bg-rose-100 text-xs font-semibold text-rose-800"
+                    class="flex size-6 items-center justify-center rounded-md bg-accent-tint text-xs font-semibold text-accent"
                     aria-hidden="true"
                 >
                     {{ count }}
@@ -40,7 +40,7 @@ const buttonId = useId();
             <ChevronDownIcon
                 :class="
                     cn(
-                        'size-4 text-ink-subtle transition-transform',
+                        'size-4 text-ink-muted transition-transform',
                         isOpen && 'rotate-180',
                     )
                 "

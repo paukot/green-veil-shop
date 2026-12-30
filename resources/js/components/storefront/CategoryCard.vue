@@ -18,7 +18,7 @@ const imageUrl = computed(() => resolveStorageUrl(props.category.image));
         :href="categoryShow.url(category.slug)"
         :aria-labelledby="`category-card-name-${category.id}`"
         prefetch
-        class="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl bg-rose-900"
+        class="group relative flex aspect-square flex-col justify-end overflow-hidden rounded-2xl bg-surface-elevated"
     >
         <img
             v-if="imageUrl"
@@ -26,35 +26,26 @@ const imageUrl = computed(() => resolveStorageUrl(props.category.image));
             :srcset="category.image_srcset ?? undefined"
             sizes="(min-width: 1024px) 33vw, 50vw"
             alt=""
-            class="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            class="absolute inset-0 size-full object-cover transition-transform group-hover:scale-103"
             loading="lazy"
             @error="showPlaceholderOnError"
         />
         <div
-            class="absolute inset-0 bg-linear-to-t from-charcoal-950/80 via-charcoal-950/20 to-transparent"
+            class="absolute inset-0 bg-linear-to-t from-surface/95 via-surface/30 to-transparent"
         />
-        <div class="relative flex flex-col gap-2 p-4 text-cream-50 sm:p-6">
+        <div
+            class="relative flex items-center justify-between gap-4 p-4 text-ink sm:p-6"
+        >
             <h3
                 :id="`category-card-name-${category.id}`"
-                class="font-serif text-2xl leading-8 sm:text-3xl sm:leading-10"
+                class="font-serif text-xl sm:text-3xl"
             >
                 {{ category.name }}
             </h3>
-            <p
-                v-if="category.description"
-                class="hidden text-sm text-cream-200 sm:line-clamp-2"
-            >
-                {{ category.description }}
-            </p>
-            <span
-                class="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase"
-            >
-                Explore
-                <ArrowRightIcon
-                    class="size-4 transition-transform group-hover:translate-x-1"
-                    aria-hidden="true"
-                />
-            </span>
+            <ArrowRightIcon
+                class="size-5 shrink-0 transition-transform group-hover:translate-x-1"
+                aria-hidden="true"
+            />
         </div>
     </Link>
 </template>

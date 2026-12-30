@@ -39,11 +39,13 @@ const sizeClasses = {
                 cn(
                     'font-semibold tabular-nums',
                     sizeClasses[size],
-                    isDiscounted ? 'text-clay-700' : 'text-ink',
+                    isDiscounted ? 'text-accent' : 'text-ink',
                 )
             "
         >
-            <span v-if="isFrom" class="font-normal text-ink-subtle">from</span>
+            <span v-if="isFrom" class="font-sans font-normal text-ink-muted"
+                >from</span
+            >
             {{ amount.formatted }}
         </span>
         <span v-if="isDiscounted" class="sr-only">was</span>
@@ -51,7 +53,7 @@ const sizeClasses = {
             v-if="isDiscounted && compareAt !== null"
             :class="
                 cn(
-                    'text-ink-subtle tabular-nums',
+                    'text-ink-muted tabular-nums',
                     size === 'lg' ? 'text-base' : 'text-xs',
                 )
             "

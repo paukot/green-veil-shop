@@ -31,11 +31,11 @@ const description = computed(() => {
         case 404:
             return 'The product or page you are looking for may have been moved or is no longer available.';
         case 403:
-            return 'You do not have permission to access this designated area of our store.';
+            return 'You do not have permission to access this page.';
         case 503:
             return 'We are currently updating our store. Please visit us again shortly.';
         default:
-            return 'An unexpected issue occurred while preparing your request. Our team has been notified.';
+            return 'An unexpected issue occurred while preparing your request. Please try again in a moment.';
     }
 });
 </script>
@@ -46,20 +46,26 @@ const description = computed(() => {
     <Container size="narrow" class="py-16 lg:py-24">
         <div class="flex flex-col items-center gap-6 text-center">
             <p
-                class="font-serif text-7xl leading-none tracking-tight text-clay-600 lg:text-display"
+                class="font-serif text-8xl leading-none tracking-tight text-accent tabular-nums lg:text-display"
                 aria-hidden="true"
             >
                 {{ status }}
             </p>
             <div class="flex flex-col gap-3">
-                <h1 class="font-serif text-4xl tracking-tight text-ink">
+                <h1
+                    class="font-serif text-4xl tracking-tight text-balance text-ink lg:text-5xl"
+                >
                     {{ title }}
                 </h1>
-                <p class="max-w-md text-base text-ink-muted">
+                <p
+                    class="mx-auto max-w-md text-base text-pretty text-ink-muted"
+                >
                     {{ description }}
                 </p>
             </div>
-            <div class="flex flex-col gap-3 sm:flex-row">
+            <div
+                class="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row"
+            >
                 <Button :href="home.url()" size="lg"> Back to home </Button>
                 <Button :href="productsIndex.url()" variant="outline" size="lg">
                     Browse products

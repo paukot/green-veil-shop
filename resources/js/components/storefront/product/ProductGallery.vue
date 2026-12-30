@@ -84,76 +84,85 @@ onUnmounted(() => {
 
 <template>
     <div
-        :class="cn('flex flex-col gap-4 lg:flex-row-reverse', props.class)"
+        :class="cn('relative', props.class)"
         role="group"
         aria-label="Product gallery"
     >
-        <!-- Main image -->
+        <!--
+            The whole photo on its linen mat. On short screens the mat gives up height, not the
+            photo: it is contained, so nothing is ever cropped.
+        -->
         <button
             type="button"
-            class="group relative aspect-[4/5] flex-1 cursor-zoom-in overflow-hidden rounded-2xl bg-surface-sunken"
+            class="group relative block aspect-square w-full cursor-zoom-in bg-mat-light focus-visible:-outline-offset-4 lg:max-h-[calc(100svh-var(--sticky-offset)-3rem)]"
             :aria-label="`Enlarge image of ${productName}`"
             @click="openLightbox"
         >
-            <img
-                v-if="activeImage"
-                :src="resolveStorageUrl(activeImage.path)"
-                :srcset="activeImage.srcset ?? undefined"
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                :alt="mainImageAlt"
-                fetchpriority="high"
-                class="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                @error="showPlaceholderOnError"
-            />
+            <span class="block size-full overflow-hidden">
+                <img
+                    v-if="activeImage"
+                    :src="resolveStorageUrl(activeImage.path)"
+                    :srcset="activeImage.srcset ?? undefined"
+                    sizes="(min-width: 1024px) 36rem, 100vw"
+                    :alt="mainImageAlt"
+                    fetchpriority="high"
+                    class="size-full object-contain transition-transform group-hover:scale-103"
+                    @error="showPlaceholderOnError"
+                />
+            </span>
             <Badge
                 v-if="discountPercentage"
                 tone="inverse"
-                class="absolute top-4 left-4 bg-clay-700"
+                class="absolute top-4 left-4"
             >
                 Save {{ discountPercentage }}%
             </Badge>
             <span
                 v-if="activeImage"
-                class="pointer-events-none absolute right-4 bottom-4 flex size-12 items-center justify-center rounded-full bg-surface-raised/90 text-ink opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                class="pointer-events-none absolute top-4 right-4 flex size-10 items-center justify-center rounded-lg bg-surface-raised/90 text-ink shadow-sm"
                 aria-hidden="true"
             >
                 <ZoomInIcon class="size-4" />
             </span>
         </button>
 
-        <!-- Thumbnails: a vertical rail on desktop, a scroller on mobile -->
+        <!-- Thumbnails sit over the photo's lower edge -->
         <div
             v-if="images.length > 1"
-            role="group"
-            aria-label="Product images"
-            class="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:max-h-[80vh] lg:flex-col lg:overflow-y-auto"
+            class="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center"
         >
-            <button
-                v-for="(img, idx) in images"
-                :key="img.id"
-                type="button"
-                :class="
-                    cn(
-                        'size-16 shrink-0 overflow-hidden rounded-lg ring-offset-2 ring-offset-surface transition',
-                        activeIndex === idx
-                            ? 'ring-2 ring-ink'
-                            : 'opacity-60 hover:opacity-100',
-                    )
-                "
-                :aria-label="`Show image ${idx + 1} of ${images.length}`"
-                :aria-pressed="activeIndex === idx"
-                @click="activeIndex = idx"
+            <div
+                role="group"
+                aria-label="Product images"
+                class="pointer-events-auto scrollbar-none flex gap-1 overflow-x-auto rounded-lg bg-surface/75 p-1 backdrop-blur-md"
             >
-                <img
-                    :src="resolveStorageUrl(img.path)"
-                    :srcset="img.srcset ?? undefined"
-                    sizes="4rem"
-                    alt=""
-                    loading="lazy"
-                    class="size-full object-cover"
-                    @error="showPlaceholderOnError"
-                />
-            </button>
+                <button
+                    v-for="(img, idx) in images"
+                    :key="img.id"
+                    type="button"
+                    :class="
+                        cn(
+                            'size-12 shrink-0 overflow-hidden rounded-md border-2 transition lg:size-14',
+                            activeIndex === idx
+                                ? 'border-accent'
+                                : 'border-transparent opacity-70 hover:opacity-100',
+                        )
+                    "
+                    :aria-label="`Show image ${idx + 1} of ${images.length}`"
+                    :aria-pressed="activeIndex === idx"
+                    @click="activeIndex = idx"
+                >
+                    <img
+                        :src="resolveStorageUrl(img.path)"
+                        :srcset="img.srcset ?? undefined"
+                        sizes="4rem"
+                        alt=""
+                        loading="lazy"
+                        class="size-full object-cover"
+                        @error="showPlaceholderOnError"
+                    />
+                </button>
+            </div>
         </div>
 
         <!-- Lightbox -->
@@ -167,7 +176,7 @@ onUnmounted(() => {
                 <div
                     v-if="isLightboxOpen && activeImage"
                     ref="lightboxPanel"
-                    class="fixed inset-0 z-50 flex flex-col gap-4 bg-charcoal-950/95 p-4 text-cream-100 backdrop-blur-md sm:p-6"
+                    class="fixed inset-0 z-50 flex flex-col gap-4 bg-surface/95 p-4 text-ink backdrop-blur-md sm:p-6"
                     role="dialog"
                     aria-modal="true"
                     :aria-label="`Images of ${productName}`"
@@ -182,14 +191,14 @@ onUnmounted(() => {
                             <span class="tabular-nums">
                                 {{ activeIndex + 1 }} / {{ images.length }}
                             </span>
-                            <span class="ml-4 hidden text-cream-300 sm:inline">
+                            <span class="ml-4 hidden text-ink-muted sm:inline">
                                 {{ productName }}
                             </span>
                         </p>
                         <div class="flex items-center gap-2">
                             <IconButton
                                 :label="isZoomed ? 'Fit to screen' : 'Zoom in'"
-                                class="text-cream-100 hover:bg-white/10"
+                                class="text-ink hover:bg-ink/10"
                                 @click="isZoomed = !isZoomed"
                             >
                                 <ZoomOutIcon
@@ -205,7 +214,7 @@ onUnmounted(() => {
                             </IconButton>
                             <IconButton
                                 label="Close"
-                                class="text-cream-100 hover:bg-white/10"
+                                class="text-ink hover:bg-ink/10"
                                 @click="closeLightbox"
                             >
                                 <XIcon class="size-6" aria-hidden="true" />
@@ -219,7 +228,7 @@ onUnmounted(() => {
                         <IconButton
                             v-if="images.length > 1"
                             label="Previous image"
-                            class="absolute left-0 z-10 bg-charcoal-900/60 text-cream-100 hover:bg-charcoal-800"
+                            class="absolute left-0 z-10 bg-surface/60 text-ink hover:bg-surface-elevated"
                             @click="prevImage"
                         >
                             <ChevronLeftIcon
@@ -257,7 +266,7 @@ onUnmounted(() => {
                         <IconButton
                             v-if="images.length > 1"
                             label="Next image"
-                            class="absolute right-0 z-10 bg-charcoal-900/60 text-cream-100 hover:bg-charcoal-800"
+                            class="absolute right-0 z-10 bg-surface/60 text-ink hover:bg-surface-elevated"
                             @click="nextImage"
                         >
                             <ChevronRightIcon

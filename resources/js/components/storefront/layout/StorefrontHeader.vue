@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { formatShort } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import MiniBag from '@/components/storefront/cart/MiniBag.vue';
 import MegaMenuDropdown from '@/components/storefront/layout/MegaMenuDropdown.vue';
 import LiveSearchAutocomplete from '@/components/storefront/layout/LiveSearchAutocomplete.vue';
 import type { SharedProps } from '@/types/storefront';
@@ -12,7 +13,6 @@ import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryCon
 import { index as favouritesIndex } from '@/routes/favourites';
 import { profile } from '@/routes/account';
 import { index as notificationsIndex } from '@/routes/account/notifications';
-
 import { useCart } from '@/composables/useCart';
 import { useDisclosureGroup } from '@/composables/useDisclosureGroup';
 import { useFavourites } from '@/composables/useFavourites';
@@ -23,11 +23,9 @@ import {
     LogOutIcon,
     MenuIcon,
     SearchIcon,
-    ShoppingBagIcon,
     UserIcon,
     XIcon,
 } from '@lucide/vue';
-import Button from '@/components/ui/Button.vue';
 import Container from '@/components/ui/Container.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
@@ -68,9 +66,21 @@ async function closeSearch() {
 const cart = useCart();
 const favourites = useFavourites();
 
+// The bag, the menus and search share the space under the header: one at a time.
+watch(cart.isMiniBagOpen, (isOpen) => {
+    if (isOpen) {
+        menus.close();
+        searchOpen.value = false;
+    }
+});
+watch([searchOpen, menus.openKey], ([isSearchOpen, openMenu]) => {
+    if (isSearchOpen || openMenu) {
+        cart.closeMiniBag();
+    }
+});
+
 const user = computed(() => page.props.auth?.user);
 const navigation = computed(() => page.props.navigation || []);
-const cartCount = computed(() => cart.badgeCount(page.props.cart?.count));
 const unreadNotifications = computed(
     () => page.props.notifications?.unread_count ?? 0,
 );
@@ -79,38 +89,76 @@ const favouritesCount = computed(() =>
 );
 const demo = computed(() => page.props.demo);
 
-const isFavouritesPage = computed(() =>
-    page.url.startsWith(favouritesIndex.url()),
-);
+const currentPath = computed(() => page.url.split(/[?#]/)[0]);
+
+function isCurrentPage(url: string): boolean {
+    return currentPath.value === url;
+}
+
+const departmentLinkClass = (isActive: boolean) =>
+    cn(
+        'flex items-center border-y-2 border-transparent text-ink transition-colors',
+        isActive ? 'border-b-accent' : 'hover:border-b-ink-faint',
+    );
 </script>
 
 <template>
     <aside
         aria-label="Announcement"
-        :class="
-            demo ? 'bg-clay-800 text-clay-50' : 'bg-rose-950 text-cream-100'
-        "
+        class="border-b border-border bg-surface-raised text-ink-muted print:hidden"
     >
-        <Container
-            class="flex min-h-8 items-center justify-center gap-2 py-2 text-center text-xs"
-        >
-            <template v-if="demo">
-                <span
-                    class="inline-flex h-6 shrink-0 items-center rounded-full bg-clay-950/40 px-2 font-semibold tracking-wider uppercase"
+        <!-- One line by default; the full notice opens on request. -->
+        <details v-if="demo" class="group text-xs">
+            <summary
+                class="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            >
+                <Container
+                    class="flex min-h-10 items-center justify-between gap-4 py-2"
                 >
-                    Demo
-                </span>
-                <span class="px-6 lg:px-12">
-                    <span v-html="demo.notice" />
-                    <span class="hidden md:inline">
-                        Test card {{ demo.test_card.number }}.
-                        <template v-if="demo.resets"
-                            >{{ demo.resets }}.</template
-                        >
+                    <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="font-semibold text-accent">Demo shop</span>
+                        <span class="hidden sm:inline">
+                            Please don’t enter real details.
+                        </span>
+                        <span>
+                            Test card
+                            <span
+                                class="whitespace-nowrap text-ink tabular-nums"
+                            >
+                                {{ demo.test_card.number }}
+                            </span>
+                        </span>
                     </span>
-                </span>
-            </template>
-            <span v-else>
+                    <span
+                        class="flex shrink-0 items-center gap-1 font-medium text-ink"
+                    >
+                        <span class="sm:hidden">Details</span>
+                        <span class="hidden sm:inline">
+                            Admin access and details
+                        </span>
+                        <ChevronDownIcon
+                            class="size-4 transition-transform group-open:rotate-180"
+                            aria-hidden="true"
+                        />
+                    </span>
+                </Container>
+            </summary>
+            <Container class="pb-4">
+                <p class="max-w-prose text-sm">
+                    <!-- The notice brings its own link colour, which this theme overrides. -->
+                    <span
+                        class="[&_a]:text-accent! [&_a]:underline [&_a]:underline-offset-4"
+                        v-html="demo.notice"
+                    />.
+                    <template v-if="demo.resets">{{ demo.resets }}.</template>
+                </p>
+            </Container>
+        </details>
+        <Container
+            v-else
+            class="flex min-h-8 items-center justify-center py-2 text-center text-xs"
+        >
+            <span>
                 Skincare, makeup & fragrance<template
                     v-if="freeShippingThreshold"
                 >
@@ -124,16 +172,16 @@ const isFavouritesPage = computed(() =>
     <header
         ref="headerRef"
         v-bind="$attrs"
-        class="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md"
+        class="sticky top-0 z-40 border-b border-border bg-surface/85 backdrop-blur-md"
     >
         <Container
-            class="grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:h-24"
+            class="flex flex-wrap items-stretch justify-between gap-x-2 lg:gap-x-6"
         >
-            <!-- Left: menu and search -->
-            <div class="flex items-center gap-2">
+            <!-- Menu and search (small screens) -->
+            <div class="flex h-16 flex-1 items-center gap-1 lg:hidden">
                 <IconButton
                     label="Menu"
-                    class="-ml-3 lg:hidden"
+                    class="-ml-3"
                     aria-haspopup="dialog"
                     :aria-expanded="mobileMenuOpen"
                     @click="mobileMenuOpen = !mobileMenuOpen"
@@ -147,57 +195,140 @@ const isFavouritesPage = computed(() =>
                 </IconButton>
                 <IconButton
                     label="Search"
-                    class="lg:hidden"
                     :aria-expanded="searchOpen"
                     @click="toggleSearch"
                 >
                     <SearchIcon class="size-6" aria-hidden="true" />
                 </IconButton>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="-ml-4 hidden lg:inline-flex"
-                    :aria-expanded="searchOpen"
-                    @click="toggleSearch"
-                >
-                    <template #icon>
-                        <SearchIcon class="size-4" aria-hidden="true" />
-                    </template>
-                    Search
-                </Button>
             </div>
 
-            <!-- Centre: wordmark -->
             <Link
                 :href="home.url()"
                 prefetch
-                class="flex flex-col items-center gap-1 text-center"
+                class="flex h-16 items-center font-serif text-xl leading-none tracking-tight whitespace-nowrap text-ink sm:text-2xl lg:text-3xl xl:h-18"
                 aria-label="Green Veil home"
             >
-                <span
-                    class="font-serif text-2xl leading-none tracking-tight text-rose-950 lg:text-4xl"
-                >
-                    Green Veil
-                </span>
-                <span
-                    class="hidden text-xs tracking-widest text-ink-subtle uppercase lg:block"
-                >
-                    Beauty & Skincare
-                </span>
+                Green Veil
             </Link>
 
-            <!-- Right: favourites, bag, account -->
-            <div class="flex items-center justify-end gap-2">
+            <!--
+                Departments (desktop): beside the wordmark when there is room, on a second row
+                below that. The menus hang from the sticky header, so nothing here is positioned.
+            -->
+            <nav
+                class="order-last hidden basis-full border-t border-border lg:flex lg:justify-center xl:order-none xl:basis-auto xl:border-t-0"
+                aria-label="Primary"
+            >
+                <ul
+                    class="flex h-12 items-stretch gap-6 text-sm xl:h-auto xl:gap-4"
+                >
+                    <li class="flex">
+                        <Link
+                            :href="productsIndex.url()"
+                            prefetch
+                            :aria-current="
+                                isCurrentPage(productsIndex.url())
+                                    ? 'page'
+                                    : undefined
+                            "
+                            :class="
+                                departmentLinkClass(
+                                    isCurrentPage(productsIndex.url()),
+                                )
+                            "
+                        >
+                            All products
+                        </Link>
+                    </li>
+                    <li
+                        v-for="cat in navigation"
+                        :key="cat.id"
+                        class="group flex"
+                        @pointerenter="menus.allowHover"
+                    >
+                        <Link
+                            :href="categoryShow.url(cat.slug)"
+                            prefetch
+                            :aria-current="
+                                isCurrentPage(categoryShow.url(cat.slug))
+                                    ? 'page'
+                                    : undefined
+                            "
+                            :class="
+                                departmentLinkClass(
+                                    isCurrentPage(categoryShow.url(cat.slug)),
+                                )
+                            "
+                        >
+                            {{ cat.name }}
+                        </Link>
+                        <!--
+                            The department name links to its page; this button opens its menu for
+                            keyboard and touch users (the mouse opens it on hover).
+                        -->
+                        <button
+                            v-if="cat.children && cat.children.length > 0"
+                            type="button"
+                            :aria-label="`${cat.name} menu`"
+                            :aria-expanded="
+                                menus.isOpen(`department-${cat.id}`)
+                            "
+                            :aria-controls="`department-menu-${cat.id}`"
+                            class="flex w-6 items-center justify-center text-ink-muted hover:text-ink"
+                            @click="
+                                menus.toggle(`department-${cat.id}`, $event)
+                            "
+                        >
+                            <ChevronDownIcon
+                                :class="
+                                    cn(
+                                        'size-4 transition-transform duration-200 group-hover:rotate-180',
+                                        menus.isOpen(`department-${cat.id}`) &&
+                                            'rotate-180',
+                                    )
+                                "
+                                aria-hidden="true"
+                            />
+                        </button>
+
+                        <MegaMenuDropdown
+                            v-if="cat.children && cat.children.length > 0"
+                            :id="`department-menu-${cat.id}`"
+                            :category="cat"
+                            :open="menus.isOpen(`department-${cat.id}`)"
+                            :hover-dismissed="menus.isHoverDismissed.value"
+                        />
+                    </li>
+                </ul>
+            </nav>
+
+            <!-- Search, favourites, bag, account -->
+            <div
+                class="flex h-16 flex-1 items-center justify-end gap-1 lg:flex-none xl:h-18"
+            >
+                <IconButton
+                    label="Search"
+                    class="hidden lg:inline-flex"
+                    :aria-expanded="searchOpen"
+                    @click="toggleSearch"
+                >
+                    <SearchIcon class="size-6" aria-hidden="true" />
+                </IconButton>
                 <IconButton
                     label="Wishlist"
                     :href="favouritesIndex.url()"
                     :badge="favouritesCount"
                     :badge-label="`${favouritesCount} saved`"
-                    :aria-current="isFavouritesPage ? 'page' : undefined"
+                    :aria-current="
+                        isCurrentPage(favouritesIndex.url())
+                            ? 'page'
+                            : undefined
+                    "
                     :class="
                         cn(
                             'hidden sm:inline-flex',
-                            isFavouritesPage && 'bg-surface-sunken',
+                            isCurrentPage(favouritesIndex.url()) &&
+                                'bg-surface-elevated',
                         )
                     "
                 >
@@ -219,14 +350,7 @@ const isFavouritesPage = computed(() =>
                     <BellIcon class="size-6" aria-hidden="true" />
                 </IconButton>
 
-                <IconButton
-                    label="Shopping bag"
-                    :badge="cartCount"
-                    :badge-label="`${cartCount} ${cartCount === 1 ? 'item' : 'items'}`"
-                    @click="cart.openDrawer()"
-                >
-                    <ShoppingBagIcon class="size-6" aria-hidden="true" />
-                </IconButton>
+                <MiniBag />
 
                 <div
                     class="group relative -mr-3"
@@ -257,7 +381,7 @@ const isFavouritesPage = computed(() =>
                         aria-label="Account menu"
                         :class="
                             cn(
-                                'absolute top-full right-0 z-50 w-64 pt-2 transition-[opacity,visibility] duration-150',
+                                'absolute top-full right-0 z-50 w-64 pt-2 transition-[opacity,visibility]',
                                 menus.isOpen('account')
                                     ? 'visible opacity-100'
                                     : 'invisible opacity-0',
@@ -278,13 +402,13 @@ const isFavouritesPage = computed(() =>
                                 >
                                     {{ user.name }}
                                 </p>
-                                <p class="truncate text-xs text-ink-subtle">
+                                <p class="truncate text-xs text-ink-muted">
                                     {{ user.email }}
                                 </p>
                             </div>
                             <Link
                                 :href="profile.url()"
-                                class="flex h-8 items-center gap-2 rounded-lg px-3 text-sm text-ink transition-colors hover:bg-surface-sunken"
+                                class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm text-ink transition-colors hover:bg-surface-elevated"
                             >
                                 <UserIcon class="size-4" aria-hidden="true" />
                                 My account
@@ -293,7 +417,7 @@ const isFavouritesPage = computed(() =>
                                 :href="logout.url()"
                                 method="post"
                                 as="button"
-                                class="flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-danger-600 transition-colors hover:bg-danger-50"
+                                class="flex h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-critical transition-colors hover:bg-critical-tint"
                             >
                                 <LogOutIcon class="size-4" aria-hidden="true" />
                                 Sign out
@@ -304,11 +428,11 @@ const isFavouritesPage = computed(() =>
             </div>
         </Container>
 
-        <!-- Search panel: one instance for every screen size -->
+        <!-- Search panel: one instance for every screen size, laid over the page -->
         <div
             v-if="searchOpen"
             id="storefront-search"
-            class="border-t border-border py-4"
+            class="absolute inset-x-0 top-full border-y border-border bg-surface-raised py-4 shadow-lg"
         >
             <Container size="narrow">
                 <LiveSearchAutocomplete
@@ -318,77 +442,5 @@ const isFavouritesPage = computed(() =>
                 />
             </Container>
         </div>
-
-        <!-- Department navigation (desktop) -->
-        <nav
-            class="relative hidden border-t border-border lg:block"
-            aria-label="Primary"
-        >
-            <Container>
-                <ul
-                    class="flex h-12 items-stretch justify-center gap-8 text-sm"
-                >
-                    <li class="flex">
-                        <Link
-                            :href="productsIndex.url()"
-                            prefetch
-                            class="flex items-center border-b-2 border-transparent text-ink transition-colors hover:border-ink"
-                        >
-                            All products
-                        </Link>
-                    </li>
-                    <li
-                        v-for="cat in navigation"
-                        :key="cat.id"
-                        class="group flex"
-                        @pointerenter="menus.allowHover"
-                    >
-                        <Link
-                            :href="categoryShow.url(cat.slug)"
-                            prefetch
-                            class="flex items-center border-b-2 border-transparent text-ink transition-colors group-hover:border-ink"
-                        >
-                            {{ cat.name }}
-                        </Link>
-                        <!--
-                            The department name links to its page; this button opens its menu for
-                            keyboard and touch users (the mouse opens it on hover).
-                        -->
-                        <button
-                            v-if="cat.children && cat.children.length > 0"
-                            type="button"
-                            :aria-label="`${cat.name} menu`"
-                            :aria-expanded="
-                                menus.isOpen(`department-${cat.id}`)
-                            "
-                            :aria-controls="`department-menu-${cat.id}`"
-                            class="flex w-6 items-center justify-center text-ink-subtle hover:text-ink"
-                            @click="
-                                menus.toggle(`department-${cat.id}`, $event)
-                            "
-                        >
-                            <ChevronDownIcon
-                                :class="
-                                    cn(
-                                        'size-4 transition-transform duration-200 group-hover:rotate-180',
-                                        menus.isOpen(`department-${cat.id}`) &&
-                                            'rotate-180',
-                                    )
-                                "
-                                aria-hidden="true"
-                            />
-                        </button>
-
-                        <MegaMenuDropdown
-                            v-if="cat.children && cat.children.length > 0"
-                            :id="`department-menu-${cat.id}`"
-                            :category="cat"
-                            :open="menus.isOpen(`department-${cat.id}`)"
-                            :hover-dismissed="menus.isHoverDismissed.value"
-                        />
-                    </li>
-                </ul>
-            </Container>
-        </nav>
     </header>
 </template>

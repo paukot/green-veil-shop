@@ -45,25 +45,25 @@ onMounted(() => {
 <template>
     <Teleport v-if="isMounted" to="body">
         <Transition
-            enter-active-class="transition-opacity duration-300"
+            enter-active-class="transition-opacity duration-220"
             enter-from-class="opacity-0"
-            leave-active-class="transition-opacity duration-200"
+            leave-active-class="transition-opacity duration-220"
             leave-to-class="opacity-0"
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 bg-charcoal-950/40 backdrop-blur-sm"
+                class="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm"
                 aria-hidden="true"
                 @click="emit('close')"
             />
         </Transition>
 
         <Transition
-            enter-active-class="transition-transform duration-300 ease-out"
+            enter-active-class="transition-transform duration-220"
             :enter-from-class="
                 side === 'right' ? 'translate-x-full' : '-translate-x-full'
             "
-            leave-active-class="transition-transform duration-200 ease-in"
+            leave-active-class="transition-transform duration-220"
             :leave-to-class="
                 side === 'right' ? 'translate-x-full' : '-translate-x-full'
             "
@@ -89,7 +89,8 @@ onMounted(() => {
                 <div
                     :class="
                         cn(
-                            'pointer-events-auto flex h-full flex-col shadow-xl',
+                            'pointer-events-auto flex h-full flex-col border-border shadow-xl',
+                            side === 'right' ? 'border-l' : 'border-r',
                             tone === 'raised'
                                 ? 'bg-surface-raised'
                                 : 'bg-surface',
@@ -102,11 +103,10 @@ onMounted(() => {
                         <div class="flex min-w-0 items-center gap-3">
                             <h2
                                 :id="titleId"
-                                class="truncate font-serif text-xl text-ink"
+                                class="truncate font-serif text-2xl text-ink"
                             >
                                 {{ title }}
                             </h2>
-                            <slot name="title-extra" />
                         </div>
                         <IconButton
                             label="Close"

@@ -48,6 +48,13 @@ function isGap(link: PaginationLink, index: number): boolean {
     return !isEdgeLink(index) && !link.url && !link.active;
 }
 
+/** On a narrow list only the pages around the current one fit. */
+function isNearby(index: number): boolean {
+    const activeIndex = props.links.findIndex((link) => link.active);
+
+    return Math.abs(index - activeIndex) <= 2;
+}
+
 function linkLabel(link: PaginationLink, index: number): string | undefined {
     if (index === 0) {
         return 'Previous page';
@@ -66,49 +73,51 @@ function formatLabel(label: string): string {
 </script>
 
 <template>
-    <nav
-        v-if="links.length > 3"
-        aria-label="Pagination"
-        class="flex items-center justify-center gap-2"
-    >
-        <template v-for="(link, index) in links" :key="index">
-            <component
-                :is="link.url ? Link : 'span'"
-                v-bind="linkBindings(link.url)"
-                :aria-current="link.active ? 'page' : undefined"
-                :role="!link.url && !isGap(link, index) ? 'link' : undefined"
-                :aria-disabled="link.url ? undefined : true"
-                :aria-hidden="isGap(link, index) ? true : undefined"
-                :aria-label="linkLabel(link, index)"
-                :class="
-                    cn(
-                        'inline-flex size-12 items-center justify-center rounded-full text-sm font-medium transition-colors',
-                        index !== 0 &&
-                            index !== links.length - 1 &&
-                            !link.active &&
-                            'hidden sm:inline-flex',
-                        link.active
-                            ? 'bg-rose-900 text-cream-50'
-                            : link.url
-                              ? 'text-ink hover:bg-surface-sunken'
-                              : 'cursor-not-allowed text-ink-subtle opacity-50',
-                        (index === 0 || index === links.length - 1) &&
-                            'border border-border-strong',
-                    )
-                "
-            >
-                <ChevronLeftIcon
-                    v-if="index === 0"
-                    class="size-4"
-                    aria-hidden="true"
-                />
-                <ChevronRightIcon
-                    v-else-if="index === links.length - 1"
-                    class="size-4"
-                    aria-hidden="true"
-                />
-                <template v-else>{{ formatLabel(link.label) }}</template>
-            </component>
-        </template>
+    <nav v-if="links.length > 3" aria-label="Pagination" class="@container">
+        <div class="flex items-center justify-center gap-1">
+            <template v-for="(link, index) in links" :key="index">
+                <component
+                    :is="link.url ? Link : 'span'"
+                    v-bind="linkBindings(link.url)"
+                    :aria-current="link.active ? 'page' : undefined"
+                    :role="
+                        !link.url && !isGap(link, index) ? 'link' : undefined
+                    "
+                    :aria-disabled="link.url ? undefined : true"
+                    :aria-hidden="isGap(link, index) ? true : undefined"
+                    :aria-label="linkLabel(link, index)"
+                    :class="
+                        cn(
+                            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium transition-colors',
+                            index !== 0 &&
+                                index !== links.length - 1 &&
+                                !link.active &&
+                                (isNearby(index) && !isGap(link, index)
+                                    ? 'hidden @xs:inline-flex'
+                                    : 'hidden @2xl:inline-flex'),
+                            link.active
+                                ? 'bg-accent text-on-accent'
+                                : link.url
+                                  ? 'text-ink hover:bg-surface-elevated'
+                                  : 'cursor-not-allowed text-ink-muted opacity-50',
+                            (index === 0 || index === links.length - 1) &&
+                                'border border-border-strong',
+                        )
+                    "
+                >
+                    <ChevronLeftIcon
+                        v-if="index === 0"
+                        class="size-4"
+                        aria-hidden="true"
+                    />
+                    <ChevronRightIcon
+                        v-else-if="index === links.length - 1"
+                        class="size-4"
+                        aria-hidden="true"
+                    />
+                    <template v-else>{{ formatLabel(link.label) }}</template>
+                </component>
+            </template>
+        </div>
     </nav>
 </template>

@@ -29,14 +29,14 @@ const shown = computed(() => hovered.value ?? model.value ?? 0);
     >
         <legend class="mb-2 text-sm font-medium text-ink">
             Your rating
-            <span class="text-danger-700" aria-hidden="true">*</span>
+            <span class="text-critical" aria-hidden="true">*</span>
         </legend>
         <div class="flex items-center gap-3">
             <div class="flex" @mouseleave="hovered = null">
                 <label
                     v-for="(label, index) in LABELS"
                     :key="label"
-                    class="cursor-pointer rounded-md p-1 has-focus-visible:ring-2 has-focus-visible:ring-rose-700"
+                    class="cursor-pointer rounded-md p-1 has-focus-visible:ring-2 has-focus-visible:ring-accent"
                     @mouseenter="hovered = index + 1"
                 >
                     <input
@@ -52,8 +52,8 @@ const shown = computed(() => hovered.value ?? model.value ?? 0);
                             cn(
                                 'size-7 transition-colors',
                                 index < shown
-                                    ? 'text-clay-500'
-                                    : 'text-cream-400',
+                                    ? 'text-accent'
+                                    : 'text-ink-faint',
                             )
                         "
                         fill="currentColor"

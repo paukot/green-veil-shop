@@ -15,11 +15,13 @@ defineProps<{
 <template>
     <Card
         as="section"
-        padding="lg"
         class="flex flex-col gap-4"
         aria-labelledby="cart-promotions-heading"
     >
-        <h2 id="cart-promotions-heading" class="font-serif text-xl text-ink">
+        <h2
+            id="cart-promotions-heading"
+            class="font-serif text-2xl tracking-tight text-ink"
+        >
             Promotions
         </h2>
         <PromotionsPanel

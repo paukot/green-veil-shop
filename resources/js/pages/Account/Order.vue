@@ -88,7 +88,7 @@ function handleReorder() {
     }
     if (addedCount > 0) {
         flashReorderSuccess();
-        cart.openDrawer();
+        cart.openMiniBag();
     }
 }
 
@@ -100,7 +100,7 @@ function handlePrint() {
 <template>
     <SeoHead :title="`Order ${order.number}`" noindex />
 
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4">
         <Button
             :href="ordersIndex.url()"
             variant="link"
@@ -114,7 +114,7 @@ function handlePrint() {
 
         <div
             v-if="reorderSuccessMessage"
-            class="flex items-center gap-3 rounded-2xl bg-success-50 p-4 text-sm text-success-700 print:hidden"
+            class="flex items-center gap-3 rounded-2xl bg-sage-tint p-4 text-sm text-sage print:hidden"
             role="status"
         >
             <CheckIcon class="size-4 shrink-0" aria-hidden="true" />
@@ -124,7 +124,7 @@ function handlePrint() {
             <IconButton
                 label="Dismiss reorder message"
                 size="sm"
-                class="text-success-700 hover:bg-success-100"
+                class="text-sage hover:bg-sage-tint"
                 @click="dismissReorderSuccess"
             >
                 <XIcon class="size-4" aria-hidden="true" />
@@ -137,14 +137,19 @@ function handlePrint() {
         >
             <div class="flex flex-col gap-3">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="font-serif text-3xl text-ink">
-                        Order {{ order.number }}
+                    <h1
+                        class="font-serif text-3xl tracking-tight text-ink lg:text-4xl"
+                    >
+                        Order
+                        <span class="font-sans text-[0.8em] tabular-nums">{{
+                            order.number
+                        }}</span>
                     </h1>
                     <OrderStatusBadge :status="order.status" />
                     <PaymentStatusBadge :status="order.payment_status" />
                 </div>
                 <p
-                    class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted"
+                    class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted tabular-nums"
                 >
                     <span v-if="order.placed_at">
                         Placed
@@ -161,7 +166,21 @@ function handlePrint() {
                 </p>
             </div>
             <div class="flex flex-wrap gap-2 print:hidden">
-                <Button variant="outline" size="sm" @click="handlePrint">
+                <Link
+                    v-if="isUnpaid && isStripe"
+                    :href="checkoutRetry.url(order.public_id)"
+                    method="post"
+                    as="button"
+                    class="inline-flex h-10 items-center rounded-lg bg-accent px-5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                >
+                    Complete payment
+                </Link>
+                <Button
+                    variant="outline"
+                    class="h-10"
+                    size="sm"
+                    @click="handlePrint"
+                >
                     <template #icon>
                         <PrinterIcon class="size-4" aria-hidden="true" />
                     </template>
@@ -172,6 +191,7 @@ function handlePrint() {
                     as="a"
                     :href="invoiceDownload.url(order.public_id)"
                     variant="outline"
+                    class="h-10"
                     size="sm"
                 >
                     <template #icon>
@@ -185,6 +205,7 @@ function handlePrint() {
                 <Button
                     v-if="order.status !== 'cancelled' && items.length > 0"
                     variant="outline"
+                    class="h-10"
                     size="sm"
                     @click="handleReorder"
                 >
@@ -193,42 +214,35 @@ function handlePrint() {
                     </template>
                     Reorder
                 </Button>
-                <Link
-                    v-if="isUnpaid && isStripe"
-                    :href="checkoutRetry.url(order.public_id)"
-                    method="post"
-                    as="button"
-                    class="inline-flex h-8 items-center rounded-full bg-rose-900 px-4 text-xs font-semibold tracking-wider text-cream-50 uppercase transition-colors hover:bg-rose-800"
-                >
-                    Complete payment
-                </Link>
             </div>
         </Card>
 
-        <OrderTrackingStepper
-            :status="order.status"
-            :payment-status="order.payment_status"
-            :timeline="timeline"
-        />
+        <Card padding="lg">
+            <OrderTrackingStepper
+                :status="order.status"
+                :payment-status="order.payment_status"
+                :timeline="timeline"
+            />
+        </Card>
 
         <div
             v-if="isUnpaid && paymentOption?.instructions"
-            class="flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-6"
+            class="flex items-start gap-3 rounded-2xl border border-border-hover bg-accent-tint p-6"
             role="note"
             aria-labelledby="order-payment-instructions-heading"
         >
             <InfoIcon
-                class="mt-1 size-4 shrink-0 text-warning-700"
+                class="mt-1 size-4 shrink-0 text-accent"
                 aria-hidden="true"
             />
-            <div class="flex flex-col gap-1 text-sm">
+            <div class="flex min-w-0 flex-col gap-1 text-sm wrap-anywhere">
                 <h2
                     id="order-payment-instructions-heading"
-                    class="font-medium text-warning-800"
+                    class="font-serif text-xl text-ink"
                 >
                     How to pay: {{ paymentOption.name }}
                 </h2>
-                <p class="whitespace-pre-line text-warning-700">
+                <p class="whitespace-pre-line text-ink-muted">
                     {{ paymentOption.instructions }}
                 </p>
             </div>
@@ -240,9 +254,12 @@ function handlePrint() {
             class="flex flex-col gap-6"
             aria-labelledby="order-items-heading"
         >
-            <h2 id="order-items-heading" class="font-serif text-2xl text-ink">
+            <h2
+                id="order-items-heading"
+                class="flex items-baseline gap-3 font-serif text-2xl tracking-tight text-ink"
+            >
                 Items
-                <span class="font-sans text-sm text-ink-subtle">{{
+                <span class="font-sans text-sm text-ink-muted tabular-nums">{{
                     items.length
                 }}</span>
             </h2>
@@ -278,7 +295,9 @@ function handlePrint() {
                     </Badge>
                 </OrderLineItem>
             </ul>
-            <div class="border-t border-border pt-6 sm:ml-auto sm:w-80">
+            <div
+                class="border-t border-dashed border-border-strong pt-6 sm:ml-auto sm:w-80"
+            >
                 <PriceBreakdown
                     :subtotal="order.subtotal"
                     :discount="order.discount"
@@ -290,15 +309,16 @@ function handlePrint() {
             </div>
         </Card>
 
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card
                 as="section"
+                padding="lg"
                 class="flex flex-col gap-3"
                 aria-labelledby="order-delivery-heading"
             >
                 <h2
                     id="order-delivery-heading"
-                    class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
+                    class="font-serif text-2xl tracking-tight text-ink"
                 >
                     Delivery
                 </h2>
@@ -321,12 +341,13 @@ function handlePrint() {
 
             <Card
                 as="section"
+                padding="lg"
                 class="flex flex-col gap-3"
                 aria-labelledby="order-payment-heading"
             >
                 <h2
                     id="order-payment-heading"
-                    class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
+                    class="font-serif text-2xl tracking-tight text-ink"
                 >
                     Payment
                 </h2>

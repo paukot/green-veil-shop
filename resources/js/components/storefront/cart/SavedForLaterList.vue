@@ -3,8 +3,8 @@ import { Link } from '@inertiajs/vue3';
 import { show as productShow } from '@/actions/App/Http/Controllers/ProductController';
 import type { CartItemData } from '@/types/storefront';
 import { cartLineLabel } from '@/lib/formatters';
-import { resolveStorageUrl, showPlaceholderOnError } from '@/lib/utils';
 import { ShoppingBagIcon, Trash2Icon } from '@lucide/vue';
+import ProductThumbnail from '@/components/storefront/ProductThumbnail.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
@@ -26,10 +26,10 @@ const emit = defineEmits<{
     >
         <h2
             id="saved-for-later-heading"
-            class="flex items-baseline gap-2 font-serif text-2xl text-ink"
+            class="flex items-baseline gap-3 font-serif text-2xl tracking-tight text-ink"
         >
             Saved for later
-            <span class="font-sans text-sm text-ink-subtle">{{
+            <span class="font-sans text-sm text-ink-muted tabular-nums">{{
                 items.length
             }}</span>
         </h2>
@@ -45,65 +45,66 @@ const emit = defineEmits<{
                 :data-variant-id="item.variant_id"
                 class="flex items-center gap-4 py-4"
             >
-                <component
-                    :is="item.slug ? Link : 'div'"
+                <ProductThumbnail
+                    :image="item.image"
                     :href="item.slug ? productShow.url(item.slug) : undefined"
-                    aria-hidden="true"
-                    :tabindex="item.slug ? -1 : undefined"
-                    class="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
+                    class="w-14"
+                />
+
+                <div
+                    class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2"
                 >
-                    <img
-                        v-if="item.image"
-                        :src="resolveStorageUrl(item.image)"
-                        alt=""
-                        class="size-full object-cover"
-                        loading="lazy"
-                        @error="showPlaceholderOnError"
-                    />
-                </component>
+                    <div class="flex min-w-32 flex-1 flex-col gap-1">
+                        <component
+                            :is="item.slug ? Link : 'span'"
+                            :id="`saved-line-${item.variant_id}-name`"
+                            :href="
+                                item.slug
+                                    ? productShow.url(item.slug)
+                                    : undefined
+                            "
+                            class="font-serif text-base leading-5 text-ink transition-colors hover:text-accent"
+                        >
+                            {{ item.name }}
+                        </component>
+                        <p
+                            v-if="item.variant_name"
+                            class="text-sm text-ink-muted"
+                        >
+                            {{ item.variant_name }}
+                        </p>
+                        <p class="text-sm text-ink-muted tabular-nums">
+                            {{ item.price.formatted }}
+                        </p>
+                    </div>
 
-                <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <component
-                        :is="item.slug ? Link : 'span'"
-                        :id="`saved-line-${item.variant_id}-name`"
-                        :href="
-                            item.slug ? productShow.url(item.slug) : undefined
-                        "
-                        class="truncate font-serif text-base text-ink hover:text-rose-800"
-                    >
-                        {{ item.name }}
-                    </component>
-                    <p v-if="item.variant_name" class="text-sm text-ink-muted">
-                        {{ item.variant_name }}
-                    </p>
-                    <p class="text-sm text-ink-muted tabular-nums">
-                        {{ item.price.formatted }}
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        @click="emit('move-to-cart', item.variant_id)"
-                    >
-                        <template #icon>
-                            <ShoppingBagIcon
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                        </template>
-                        Move to bag
-                        <span class="sr-only">{{ cartLineLabel(item) }}</span>
-                    </Button>
-                    <IconButton
-                        :label="`Remove ${cartLineLabel(item)} from saved items`"
-                        size="sm"
-                        class="hover:text-danger-600"
-                        @click="emit('remove-item', item.variant_id)"
-                    >
-                        <Trash2Icon class="size-4" aria-hidden="true" />
-                    </IconButton>
+                    <div class="flex items-center gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="h-10"
+                            @click="emit('move-to-cart', item.variant_id)"
+                        >
+                            <template #icon>
+                                <ShoppingBagIcon
+                                    class="size-4"
+                                    aria-hidden="true"
+                                />
+                            </template>
+                            Move to bag
+                            <span class="sr-only">{{
+                                cartLineLabel(item)
+                            }}</span>
+                        </Button>
+                        <IconButton
+                            :label="`Remove ${cartLineLabel(item)} from saved items`"
+                            size="sm"
+                            class="-mr-2 size-10 text-ink-muted hover:text-critical"
+                            @click="emit('remove-item', item.variant_id)"
+                        >
+                            <Trash2Icon class="size-4" aria-hidden="true" />
+                        </IconButton>
+                    </div>
                 </div>
             </li>
         </ul>

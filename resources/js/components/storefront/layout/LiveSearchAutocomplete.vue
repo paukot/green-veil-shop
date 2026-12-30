@@ -236,7 +236,7 @@ function onEnter() {
 
         <div class="relative">
             <span
-                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-ink-subtle"
+                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-ink-muted"
             >
                 <SearchIcon
                     v-if="!isLoading"
@@ -268,7 +268,7 @@ function onEnter() {
                     cn(
                         fieldSurfaceClasses,
                         fieldStateClasses(false),
-                        'h-12 rounded-full pr-12 pl-12 text-base sm:text-sm',
+                        'h-12 rounded-lg pr-12 pl-12 text-base sm:text-sm',
                     )
                 "
             />
@@ -277,7 +277,7 @@ function onEnter() {
                 v-if="query"
                 type="button"
                 @click="query = ''"
-                class="absolute inset-y-0 right-2 my-auto flex size-8 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-surface-sunken hover:text-ink"
+                class="absolute inset-y-0 right-2 my-auto flex size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-ink/10 hover:text-ink"
                 aria-label="Clear search"
             >
                 <XIcon class="size-4" aria-hidden="true" />
@@ -300,7 +300,7 @@ function onEnter() {
                 >
                     <p
                         :id="`${listboxId}-recent`"
-                        class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
+                        class="text-xs text-ink-muted"
                     >
                         Recent searches
                     </p>
@@ -308,7 +308,7 @@ function onEnter() {
                         type="button"
                         aria-label="Clear recent searches"
                         @click="clearRecentSearches"
-                        class="text-xs font-medium text-rose-700 hover:underline"
+                        class="text-xs font-medium text-accent hover:underline"
                     >
                         Clear
                     </button>
@@ -361,7 +361,7 @@ function onEnter() {
                     >
                         <p
                             :id="`${listboxId}-collections`"
-                            class="text-xs font-semibold tracking-wider text-ink-subtle uppercase"
+                            class="text-xs text-ink-muted"
                         >
                             Collections
                         </p>
@@ -394,7 +394,7 @@ function onEnter() {
                     >
                         <p
                             :id="`${listboxId}-products`"
-                            class="px-4 pt-4 pb-2 text-xs font-semibold tracking-wider text-ink-subtle uppercase"
+                            class="px-4 pt-4 pb-2 text-xs text-ink-muted"
                         >
                             Products
                         </p>
@@ -410,15 +410,15 @@ function onEnter() {
                                     cn(
                                         'flex h-16 w-full cursor-pointer items-center gap-4 px-4 text-left transition-colors',
                                         option.index === activeIndex
-                                            ? 'bg-surface-sunken'
-                                            : 'hover:bg-surface-sunken',
+                                            ? 'bg-surface-elevated'
+                                            : 'hover:bg-surface-elevated',
                                     )
                                 "
                                 @click="choose(option)"
                                 @mouseenter="activeIndex = option.index"
                             >
                                 <div
-                                    class="size-12 shrink-0 overflow-hidden rounded-lg bg-surface-sunken"
+                                    class="size-12 shrink-0 overflow-hidden rounded-lg bg-surface-elevated"
                                 >
                                     <img
                                         v-if="option.product.main_image"
@@ -440,7 +440,7 @@ function onEnter() {
                                         {{ option.product.name }}
                                     </p>
                                     <div
-                                        class="flex items-center gap-2 text-xs text-ink-subtle"
+                                        class="flex items-center gap-2 text-xs text-ink-muted"
                                     >
                                         <Price
                                             v-if="option.product.price"
@@ -458,7 +458,7 @@ function onEnter() {
                                         </span>
                                         <span
                                             v-if="!option.product.is_in_stock"
-                                            class="text-warning-700"
+                                            class="text-critical"
                                         >
                                             Out of stock
                                         </span>
@@ -481,7 +481,7 @@ function onEnter() {
                     <p class="text-sm font-medium text-ink">
                         No results for “{{ query }}”
                     </p>
-                    <p class="text-xs text-ink-subtle">
+                    <p class="text-xs text-ink-muted">
                         Try <em>cleanser</em>, <em>serum</em> or
                         <em>lipstick</em>.
                     </p>
@@ -494,7 +494,7 @@ function onEnter() {
                     <button
                         type="button"
                         @click="submitFullSearch()"
-                        class="flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-rose-800 transition-colors hover:bg-surface-sunken"
+                        class="flex h-12 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium text-accent transition-colors hover:bg-surface-elevated"
                     >
                         View all {{ suggestions.total_matches }} results
                         <ArrowRightIcon class="size-4" aria-hidden="true" />

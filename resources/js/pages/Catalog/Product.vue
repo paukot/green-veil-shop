@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useTimedFlag } from '@/composables/useTimedFlag';
-import { Link, usePage, WhenVisible } from '@inertiajs/vue3';
-import { show as categoryShow } from '@/actions/App/Http/Controllers/CategoryController';
+import { usePage, WhenVisible } from '@inertiajs/vue3';
 import Breadcrumbs from '@/components/storefront/Breadcrumbs.vue';
 import SeoHead from '@/components/storefront/SeoHead';
 import MobileBuyBar from '@/components/storefront/product/MobileBuyBar.vue';
-import ProductBenefitsBadges from '@/components/storefront/product/ProductBenefitsBadges.vue';
+import ProductAttributes from '@/components/storefront/product/ProductAttributes.vue';
+import ProductAvailability from '@/components/storefront/product/ProductAvailability.vue';
 import ProductDisclosureTabs from '@/components/storefront/product/ProductDisclosureTabs.vue';
 import ProductGallery from '@/components/storefront/product/ProductGallery.vue';
+import ProductKeyFacts from '@/components/storefront/product/ProductKeyFacts.vue';
 import ProductPurchasePanel from '@/components/storefront/product/ProductPurchasePanel.vue';
 import ProductVariantSelector from '@/components/storefront/product/ProductVariantSelector.vue';
 import ProductReviews from '@/components/storefront/reviews/ProductReviews.vue';
@@ -17,36 +18,18 @@ import ProductGridSkeleton from '@/components/storefront/skeletons/ProductGridSk
 import { toCartLine, useCart } from '@/composables/useCart';
 import { useProductVariant } from '@/composables/useProductVariant';
 import { formatDiscount } from '@/lib/formatters';
-import { formatShort } from '@/lib/money';
 import { breadcrumbJsonLd, productJsonLd } from '@/lib/seo';
-import { index as productsIndex } from '@/routes/products';
 import type { ProductDetailPageProps, SharedProps } from '@/types/storefront';
-import { SparklesIcon, RabbitIcon, RecycleIcon, TruckIcon } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 import Container from '@/components/ui/Container.vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
 import Price from '@/components/ui/Price.vue';
 import Section from '@/components/ui/Section.vue';
+import SectionHeading from '@/components/ui/SectionHeading.vue';
 import StarRating from '@/components/ui/StarRating.vue';
 
 const props = defineProps<ProductDetailPageProps>();
 
 const page = usePage<SharedProps>();
-const freeShippingThreshold = computed(
-    () => page.props.cart?.free_shipping_threshold ?? null,
-);
-
-const promises = computed(() => [
-    { icon: SparklesIcon, label: 'Skin-first formulas' },
-    { icon: RabbitIcon, label: 'Cruelty-free & vegan' },
-    { icon: RecycleIcon, label: 'Recyclable packaging' },
-    {
-        icon: TruckIcon,
-        label: freeShippingThreshold.value
-            ? `Free delivery over ${formatShort(freeShippingThreshold.value)}`
-            : 'Tracked delivery',
-    },
-]);
 
 const {
     selectedVariant,
@@ -117,105 +100,78 @@ const priceMeta = computed(() =>
 
     <Breadcrumbs :items="breadcrumbs" />
 
-    <Container class="py-8 pb-24 lg:py-12 lg:pb-16">
+    <Container class="py-4 pb-24 lg:py-6 lg:pb-20">
+        <!-- One panel. It clips instead of hiding its overflow, which would stop the photo sticking. -->
         <div
-            class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-16"
+            class="overflow-clip rounded-2xl border border-border bg-surface-raised shadow-satin"
         >
-            <ProductGallery
-                class="min-w-0 lg:col-span-7"
-                :images="images"
-                v-model:active-index="activeImageIndex"
-                :product-name="product.name"
-                :discount-percentage="product.discount_percentage"
-            />
+            <div class="grid grid-cols-1 items-start lg:grid-cols-2">
+                <ProductGallery
+                    class="min-w-0 lg:sticky lg:top-sticky"
+                    :images="images"
+                    v-model:active-index="activeImageIndex"
+                    :product-name="product.name"
+                    :discount-percentage="product.discount_percentage"
+                />
 
-            <section
-                class="flex min-w-0 flex-col gap-8 lg:sticky lg:top-sticky lg:col-span-5"
-                aria-labelledby="product-title"
-            >
-                <!-- Brand, title and price -->
-                <div class="flex flex-col gap-4">
-                    <div
-                        class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold tracking-wider uppercase"
-                    >
-                        <Link
-                            v-if="product.brand"
-                            :href="
-                                productsIndex.url({
-                                    query: { brands: product.brand.slug },
-                                })
+                <section
+                    class="flex min-w-0 flex-col gap-6 p-5 sm:p-8 lg:p-10"
+                    aria-labelledby="product-title"
+                >
+                    <div class="flex flex-col gap-3">
+                        <h1
+                            id="product-title"
+                            class="font-serif text-3xl tracking-tight text-balance text-ink xl:text-4xl"
+                        >
+                            {{ product.name }}
+                        </h1>
+
+                        <a
+                            v-if="
+                                product.rating_count > 0 && product.rating_avg
                             "
-                            class="text-clay-600 hover:underline"
+                            href="#reviews"
+                            :aria-label="`Rated ${product.rating_avg.toFixed(1)} out of 5 from ${product.rating_count} ${product.rating_count === 1 ? 'review' : 'reviews'}`"
+                            class="flex items-center gap-2 self-start text-sm text-ink-muted hover:text-ink"
                         >
-                            {{ product.brand.name }}
-                        </Link>
-                        <Link
-                            v-if="product.category"
-                            :href="categoryShow.url(product.category.slug)"
-                            class="text-ink-subtle hover:text-ink"
-                        >
-                            {{ product.category.name }}
-                        </Link>
+                            <StarRating :value="product.rating_avg" size="md" />
+                            <span class="tabular-nums">
+                                {{ product.rating_avg.toFixed(1) }}
+                            </span>
+                            <span class="underline-offset-4 hover:underline">
+                                {{ product.rating_count }}
+                                {{
+                                    product.rating_count === 1
+                                        ? 'review'
+                                        : 'reviews'
+                                }}
+                            </span>
+                        </a>
                     </div>
 
-                    <h1
-                        id="product-title"
-                        class="font-serif text-4xl tracking-tight text-balance text-ink lg:text-5xl"
-                    >
-                        {{ product.name }}
-                    </h1>
-
-                    <p v-if="product.series" class="text-sm text-ink-muted">
-                        {{ product.series }} collection
-                    </p>
-
-                    <a
-                        v-if="product.rating_count > 0 && product.rating_avg"
-                        href="#reviews"
-                        :aria-label="`Rated ${product.rating_avg.toFixed(1)} out of 5 from ${product.rating_count} ${product.rating_count === 1 ? 'review' : 'reviews'}`"
-                        class="flex items-center gap-2 self-start text-sm text-ink-muted hover:text-ink"
-                    >
-                        <StarRating :value="product.rating_avg" size="md" />
-                        <span class="tabular-nums">
-                            {{ product.rating_avg.toFixed(1) }}
-                        </span>
-                        <span class="underline-offset-4 hover:underline">
-                            {{ product.rating_count }}
-                            {{
-                                product.rating_count === 1
-                                    ? 'review'
-                                    : 'reviews'
-                            }}
-                        </span>
-                    </a>
-
-                    <div class="flex flex-col gap-1">
-                        <Price
-                            v-if="currentPrice"
-                            :amount="currentPrice"
-                            :compare-at="currentComparePrice"
-                            size="lg"
-                        />
-                        <p
-                            v-if="unitPriceLabel || product.volume"
-                            class="text-xs text-ink-subtle"
+                    <div class="flex flex-col gap-2">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2"
                         >
-                            <span v-if="product.volume">
-                                {{ product.volume }} {{ product.unit || 'ml' }}
-                            </span>
-                            <span
-                                v-if="product.volume && unitPriceLabel"
-                                aria-hidden="true"
-                            >
-                                ·
-                            </span>
-                            <span v-if="unitPriceLabel">
-                                {{ unitPriceLabel }}
-                            </span>
-                            <span v-if="selectedVariant">
-                                <span aria-hidden="true">·</span> SKU
-                                {{ selectedVariant.sku }}
-                            </span>
+                            <Price
+                                v-if="currentPrice"
+                                :amount="currentPrice"
+                                :compare-at="currentComparePrice"
+                                size="lg"
+                            />
+                            <ProductAvailability
+                                :is-in-stock="isInStock"
+                                :available-quantity="availableQuantity"
+                            />
+                        </div>
+                        <p
+                            v-if="product.volume"
+                            class="text-xs text-ink-muted tabular-nums"
+                        >
+                            {{ product.volume }} {{ product.unit || 'ml' }}
+                            <template v-if="unitPriceLabel">
+                                · {{ unitPriceLabel }}
+                            </template>
                         </p>
                     </div>
 
@@ -225,87 +181,62 @@ const priceMeta = computed(() =>
                     >
                         {{ product.short_description }}
                     </p>
-                </div>
 
-                <!-- Offers -->
-                <ul
-                    v-if="product.promotions && product.promotions.length > 0"
-                    class="flex flex-col gap-2 rounded-2xl bg-clay-50 p-4"
-                    aria-label="Product promotions"
-                >
-                    <li
-                        v-for="promo in product.promotions"
-                        :key="promo.id"
-                        class="flex flex-wrap items-center gap-2 text-sm text-ink"
-                    >
-                        <Badge
-                            v-if="promo.code"
-                            tone="accent"
-                            class="font-mono"
-                        >
-                            {{ promo.code }}
-                        </Badge>
-                        <span class="font-medium">{{ promo.name }}</span>
-                        <span class="text-ink-muted">
-                            {{
-                                formatDiscount(
-                                    promo.discount_type,
-                                    promo.discount_value,
-                                )
-                            }}
-                            off
-                        </span>
-                    </li>
-                </ul>
-
-                <ProductVariantSelector
-                    :variants="product.variants"
-                    :selected-variant="selectedVariant"
-                    :is-in-stock="isInStock"
-                    :available-quantity="availableQuantity"
-                    @select="selectVariant"
-                />
-
-                <div ref="purchaseControls">
-                    <ProductPurchasePanel
-                        v-model:quantity="quantity"
-                        :product="product"
-                        :is-in-stock="isInStock"
-                        :available-quantity="availableQuantity"
-                        :just-added="justAdded"
-                        @add="addToBag"
+                    <ProductVariantSelector
+                        v-if="product.variants && product.variants.length > 1"
+                        :variants="product.variants"
+                        :selected-variant="selectedVariant"
+                        @select="selectVariant"
                     />
-                </div>
 
-                <ProductBenefitsBadges
-                    :skin-types="product.skin_types"
-                    :effects="product.effects"
-                    :ingredients="product.ingredients"
-                    :claims="product.claims"
-                />
+                    <div ref="purchaseControls">
+                        <ProductPurchasePanel
+                            v-model:quantity="quantity"
+                            :product="product"
+                            :is-in-stock="isInStock"
+                            :available-quantity="availableQuantity"
+                            :just-added="justAdded"
+                            @add="addToBag"
+                        />
+                    </div>
 
-                <ul
-                    class="grid grid-cols-2 gap-4 border-t border-border pt-8"
-                    aria-label="Product guarantees"
-                >
-                    <li
-                        v-for="promise in promises"
-                        :key="promise.label"
-                        class="flex items-center gap-3 text-sm text-ink-muted"
+                    <!-- Offers -->
+                    <ul
+                        v-if="
+                            product.promotions && product.promotions.length > 0
+                        "
+                        class="flex flex-col gap-2 rounded-lg bg-accent-tint p-4"
+                        aria-label="Product promotions"
                     >
-                        <span
-                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-800"
+                        <li
+                            v-for="promo in product.promotions"
+                            :key="promo.id"
+                            class="flex flex-wrap items-center gap-2 text-sm text-ink"
                         >
-                            <component
-                                :is="promise.icon"
-                                class="size-4"
-                                aria-hidden="true"
-                            />
-                        </span>
-                        {{ promise.label }}
-                    </li>
-                </ul>
-            </section>
+                            <Badge
+                                v-if="promo.code"
+                                tone="accent"
+                                class="tabular-nums"
+                            >
+                                {{ promo.code }}
+                            </Badge>
+                            <span class="font-medium">{{ promo.name }}</span>
+                            <span class="text-ink-muted">
+                                {{
+                                    formatDiscount(
+                                        promo.discount_type,
+                                        promo.discount_value,
+                                    )
+                                }}
+                                off
+                            </span>
+                        </li>
+                    </ul>
+
+                    <ProductKeyFacts :product="product" />
+                </section>
+            </div>
+            <ProductAttributes :product="product" />
         </div>
 
         <ProductDisclosureTabs
@@ -314,7 +245,7 @@ const priceMeta = computed(() =>
         />
 
         <ProductReviews
-            class="mt-12 lg:mt-16"
+            class="mt-16 lg:mt-24"
             :product-slug="product.slug"
             :product-name="product.name"
             :reviews="reviews"
@@ -325,15 +256,14 @@ const priceMeta = computed(() =>
 
     <Section
         v-if="!relatedProducts || relatedProducts.length > 0"
-        tone="sunken"
+        spacing="sm"
+        class="border-t border-border"
         aria-labelledby="related-products-heading"
     >
-        <div class="flex flex-col gap-8 lg:gap-12">
-            <PageHeader
-                level="section"
+        <div class="flex flex-col gap-8">
+            <SectionHeading
                 heading-id="related-products-heading"
-                eyebrow="Pairs well with"
-                title="Complete your ritual"
+                title="Related products"
             />
             <WhenVisible data="relatedProducts">
                 <template #fallback>

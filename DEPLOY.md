@@ -112,12 +112,12 @@ To deploy a commit CI never built (another branch, say), check it out on the ser
 
 The `scheduler` container runs [`routes/console.php`](routes/console.php):
 
-| When                     | What                                                                                               |
-| ------------------------ | -------------------------------------------------------------------------------------------------- |
-| Every 15 minutes         | `orders:sweep-stale`: expire unpaid orders and put their stock back                                |
-| Every minute (Pulse on)  | `pulse:check --once`: server CPU, memory and disk for Pulse                                        |
-| Daily                    | Prune handled Stripe events, failed jobs older than 14 days, read notifications older than 90 days |
-| Daily at `DEMO_RESET_AT` | `app:demo-reset` (demo mode, unless `DEMO_RESET_ENABLED=false`): empty the tables and seed again   |
+| When                     | What                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Every 15 minutes         | `orders:sweep-stale`: expire unpaid orders and put their stock back                                                      |
+| Every minute (Pulse on)  | `pulse:check --once`: server CPU, memory and disk for Pulse                                                              |
+| Daily                    | Prune handled Stripe events, failed jobs older than 14 days, read notifications older than 90 days                       |
+| Daily at `DEMO_RESET_AT` | `app:demo-reset` (demo mode, unless `DEMO_RESET_ENABLED=false`): clear visitor accounts, orders and reviews, and restock |
 
 ## Backups
 

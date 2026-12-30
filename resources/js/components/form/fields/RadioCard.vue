@@ -43,8 +43,8 @@ const trailingId = useId();
                 'flex cursor-pointer justify-between gap-4 rounded-lg border p-4 transition-colors',
                 align === 'center' ? 'items-center' : 'items-start',
                 isSelected
-                    ? 'border-rose-700 bg-rose-50 ring-1 ring-rose-700'
-                    : 'border-border-strong bg-surface-raised hover:border-cream-400',
+                    ? 'border-accent bg-accent-tint ring-1 ring-accent'
+                    : 'border-border-strong bg-surface-raised hover:border-ink-muted',
                 disabled && 'cursor-not-allowed opacity-50',
                 props.class,
             )
@@ -93,7 +93,7 @@ const trailingId = useId();
                     <slot name="description">
                         <span
                             v-if="description"
-                            class="mt-1 block text-xs text-ink-subtle"
+                            class="mt-1 block text-xs text-ink-muted"
                         >
                             {{ description }}
                         </span>

@@ -45,7 +45,7 @@ const errorId = computed(() => `${inputId.value}-error`);
                 <span class="block text-sm leading-6 font-medium text-ink">
                     <slot>{{ label }}</slot>
                 </span>
-                <p v-if="description" class="text-xs text-ink-subtle">
+                <p v-if="description" class="text-xs text-ink-muted">
                     {{ description }}
                 </p>
             </div>

@@ -49,34 +49,33 @@ const rows = computed<HistoryRow[]>(() =>
 <template>
     <section
         v-if="rows.length > 0"
-        class="flex flex-col gap-4 rounded-2xl border border-border p-6"
+        class="flex flex-col gap-4 rounded-2xl border border-border bg-surface-raised p-6 shadow-satin sm:p-8"
         aria-labelledby="order-history-heading"
     >
-        <h3 id="order-history-heading" class="font-serif text-xl text-ink">
+        <h3
+            id="order-history-heading"
+            class="font-serif text-2xl tracking-tight text-ink"
+        >
             History
         </h3>
-        <ol class="flex flex-col gap-3 border-l border-border pl-5">
+        <ol class="flex flex-col gap-4">
             <li
                 v-for="row in rows"
                 :key="row.key"
-                class="relative flex flex-col gap-0.5"
+                class="flex flex-col gap-0.5"
             >
-                <span
-                    class="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full bg-rose-700"
-                    aria-hidden="true"
-                />
                 <span class="text-sm font-medium text-ink">{{
                     row.title
                 }}</span>
                 <time
                     :datetime="row.at"
-                    class="text-xs text-ink-subtle tabular-nums"
+                    class="text-xs text-ink-muted tabular-nums"
                     >{{ formatDateTime(row.at) }}</time
                 >
                 <a
                     v-if="row.document"
                     :href="row.document.url"
-                    class="text-xs font-medium text-rose-800 underline-offset-4 hover:underline"
+                    class="text-xs font-medium text-accent underline-offset-4 hover:underline"
                 >
                     {{ row.document.label }} (PDF)
                 </a>

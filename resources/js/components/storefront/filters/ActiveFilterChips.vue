@@ -188,7 +188,7 @@ function clearAllFilters() {
         <button
             type="button"
             aria-label="Clear all active filters"
-            class="ml-2 text-sm font-medium text-rose-800 underline-offset-4 hover:underline"
+            class="ml-2 text-sm font-medium text-accent underline-offset-4 hover:underline"
             @click="clearAllFilters"
         >
             Clear all

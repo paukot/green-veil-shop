@@ -12,14 +12,14 @@ const props = defineProps<{
     <div
         :class="
             cn(
-                'flex flex-col items-center gap-6 rounded-2xl border border-dashed border-border-strong px-6 py-16 text-center',
+                'flex flex-col items-center gap-6 rounded-2xl border border-border bg-surface-raised px-6 py-16 text-center',
                 props.class,
             )
         "
     >
         <div
             v-if="$slots.icon"
-            class="flex size-16 items-center justify-center rounded-full bg-surface-sunken text-rose-700 [&_svg]:size-6"
+            class="flex size-16 items-center justify-center rounded-lg bg-surface-elevated text-accent [&_svg]:size-6"
         >
             <slot name="icon" />
         </div>

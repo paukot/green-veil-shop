@@ -3,15 +3,18 @@ import Skeleton from '@/components/ui/Skeleton.vue';
 </script>
 
 <template>
-    <div class="flex flex-col gap-4" aria-hidden="true">
-        <Skeleton rounded="2xl" class="aspect-[4/5] w-full" />
-        <div class="flex flex-col gap-2">
-            <Skeleton class="h-3 w-24" />
-            <Skeleton class="h-6 w-full" />
-            <Skeleton class="h-6 w-2/3" />
-            <div class="flex items-end justify-between gap-2 pt-2">
-                <Skeleton class="h-4 w-16" />
-                <Skeleton rounded="full" class="size-12" />
+    <div
+        class="@container flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-raised"
+        aria-hidden="true"
+    >
+        <Skeleton rounded="none" class="aspect-3/4 w-full" />
+        <div class="flex flex-col gap-2 p-3 @2xs:p-5">
+            <Skeleton class="h-12 w-full @2xs:h-14" />
+            <div
+                class="flex flex-col gap-3 pt-2 @2xs:flex-row @2xs:items-end @2xs:justify-between"
+            >
+                <Skeleton class="h-15 w-24" />
+                <Skeleton rounded="full" class="h-12 w-full @2xs:w-24" />
             </div>
         </div>
     </div>

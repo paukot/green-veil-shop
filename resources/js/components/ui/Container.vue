@@ -15,7 +15,7 @@ const props = withDefaults(
 );
 
 const sizeClasses = {
-    default: 'max-w-7xl',
+    default: 'max-w-324',
     narrow: 'max-w-3xl',
     compact: 'max-w-md',
 } as const;
@@ -26,7 +26,7 @@ const sizeClasses = {
         :is="as"
         :class="
             cn(
-                'mx-auto w-full px-4 sm:px-6 lg:px-8',
+                'mx-auto w-full px-5 sm:px-8 lg:px-12',
                 sizeClasses[size],
                 props.class,
             )

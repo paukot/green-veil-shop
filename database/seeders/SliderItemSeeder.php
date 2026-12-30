@@ -17,7 +17,7 @@ class SliderItemSeeder extends Seeder
         $slides = [
             [
                 'title' => 'Skincare that works, simply made',
-                'subtitle' => 'Effective formulas for your daily ritual.',
+                'subtitle' => 'Cleansers, serums and creams for morning and night.',
                 'image' => $seedImages->slideImage('skincare'),
                 'url' => '/products',
                 'sort_order' => 0,
@@ -27,7 +27,7 @@ class SliderItemSeeder extends Seeder
             ],
             [
                 'title' => 'A slower approach to beauty',
-                'subtitle' => 'Small rituals, proven ingredients, visible results.',
+                'subtitle' => 'Take your time. Start with one product and see how your skin responds.',
                 'image' => $seedImages->slideImage('favourites'),
                 'url' => '/products',
                 'sort_order' => 1,
@@ -37,17 +37,17 @@ class SliderItemSeeder extends Seeder
             ],
             [
                 'title' => 'Signature Fragrances & Scents',
-                'subtitle' => 'Timeless perfumes, from fresh and floral to warm and deep.',
+                'subtitle' => 'Perfumes from fresh and floral to warm and deep.',
                 'image' => $seedImages->slideImage('perfumes'),
                 'url' => '/categories/perfumes',
                 'sort_order' => 2,
                 'is_active' => true,
                 'alt_text' => 'Green Veil luxury fragrances',
-                'button_label' => 'Discover scents',
+                'button_label' => 'Shop perfumes',
             ],
             [
                 'title' => 'Luminous Clean Makeup',
-                'subtitle' => 'Lightweight formulas that enhance your natural glow.',
+                'subtitle' => 'Lightweight colour for face, eyes and lips.',
                 'image' => $seedImages->slideImage('makeup'),
                 'url' => '/categories/makeup',
                 'sort_order' => 3,

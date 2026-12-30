@@ -24,7 +24,7 @@ const isOpen = ref(false);
         >
             <span class="flex items-center gap-3 text-sm font-medium text-ink">
                 <ShoppingBagIcon
-                    class="size-4 text-rose-700"
+                    class="size-4 text-accent"
                     aria-hidden="true"
                 />
                 <span class="sr-only">Order summary</span>
@@ -34,7 +34,7 @@ const isOpen = ref(false);
                 <ChevronDownIcon
                     :class="
                         cn(
-                            'size-4 text-ink-subtle transition-transform',
+                            'size-4 text-ink-muted transition-transform',
                             isOpen && 'rotate-180',
                         )
                     "

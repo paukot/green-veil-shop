@@ -37,14 +37,14 @@ const subtextId = computed(() =>
     >
         <label :for="forId">
             <slot>{{ label }}</slot>
-            <span v-if="required" class="ml-1 text-clay-600" aria-hidden="true"
+            <span v-if="required" class="ml-1 text-accent" aria-hidden="true"
                 >*</span
             >
         </label>
         <span
             v-if="subtext"
             :id="subtextId"
-            class="text-xs font-normal text-ink-subtle"
+            class="text-xs font-normal text-ink-muted"
         >
             {{ subtext.startsWith('(') ? subtext : `(${subtext})` }}
         </span>

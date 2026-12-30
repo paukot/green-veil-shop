@@ -6,6 +6,7 @@ import { BellIcon } from '@lucide/vue';
 import Pagination from '@/components/storefront/Pagination.vue';
 import Button from '@/components/ui/Button.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
 import { cn, formatDateTime } from '@/lib/utils';
 import type { AccountNotificationsPageProps } from '@/types/storefront';
 import { read, readAll } from '@/routes/account/notifications';
@@ -25,21 +26,19 @@ const hasUnread = computed(() =>
         class="flex flex-col gap-6"
         aria-labelledby="notifications-heading"
     >
-        <div class="flex flex-wrap items-baseline justify-between gap-4">
-            <h1 id="notifications-heading" class="font-serif text-3xl text-ink">
-                Notifications
-            </h1>
-            <Link
-                v-if="hasUnread"
-                :href="readAll.url()"
-                method="post"
-                as="button"
-                preserve-scroll
-                class="text-sm font-medium text-rose-800 underline-offset-4 hover:underline"
-            >
-                Mark all as read
-            </Link>
-        </div>
+        <PageHeader title="Notifications" heading-id="notifications-heading">
+            <template v-if="hasUnread" #actions>
+                <Link
+                    :href="readAll.url()"
+                    method="post"
+                    as="button"
+                    preserve-scroll
+                    class="text-sm font-medium text-accent underline-offset-4 hover:underline"
+                >
+                    Mark all as read
+                </Link>
+            </template>
+        </PageHeader>
 
         <EmptyState
             v-if="inbox.data.length === 0"
@@ -58,7 +57,7 @@ const hasUnread = computed(() =>
 
         <ul
             v-else
-            class="flex flex-col divide-y divide-border rounded-2xl border border-border"
+            class="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-raised shadow-satin"
             aria-label="Notifications"
         >
             <li
@@ -72,8 +71,8 @@ const hasUnread = computed(() =>
                     as="button"
                     :class="
                         cn(
-                            'flex w-full items-start gap-4 p-5 text-left transition-colors hover:bg-surface-sunken',
-                            !notification.read && 'bg-rose-50/60',
+                            'flex w-full items-start gap-4 p-5 text-left transition-colors hover:bg-surface-elevated',
+                            !notification.read && 'bg-accent-tint',
                         )
                     "
                 >
@@ -83,7 +82,7 @@ const hasUnread = computed(() =>
                                 'mt-1.5 size-2.5 shrink-0 rounded-full',
                                 notification.read
                                     ? 'bg-transparent'
-                                    : 'bg-rose-700',
+                                    : 'bg-accent',
                             )
                         "
                         aria-hidden="true"
@@ -98,7 +97,7 @@ const hasUnread = computed(() =>
                             </span>
                             <span
                                 v-if="notification.order_number"
-                                class="text-xs text-ink-subtle"
+                                class="text-xs text-ink-muted tabular-nums"
                             >
                                 {{ notification.order_number }}
                             </span>
@@ -109,7 +108,7 @@ const hasUnread = computed(() =>
                         <time
                             v-if="notification.created_at"
                             :datetime="notification.created_at"
-                            class="text-xs text-ink-subtle tabular-nums"
+                            class="text-xs text-ink-muted tabular-nums"
                         >
                             {{ formatDateTime(notification.created_at) }}
                         </time>

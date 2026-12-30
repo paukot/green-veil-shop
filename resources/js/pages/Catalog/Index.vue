@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import SeoHead from '@/components/storefront/SeoHead';
 import { computed } from 'vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
 import Section from '@/components/ui/Section.vue';
 import CatalogListingLayout from '@/components/storefront/CatalogListingLayout.vue';
+import DepartmentHeading from '@/components/storefront/DepartmentHeading.vue';
 import { index as productsIndex } from '@/routes/products';
 import type { CatalogIndexProps } from '@/types/storefront';
 
@@ -25,19 +25,20 @@ const pageTitle = computed(() => {
     />
 
     <Section
-        spacing="sm"
-        class="border-b border-border"
+        spacing="none"
+        class="border-b border-border py-8 lg:py-12"
         aria-labelledby="catalog-heading"
     >
-        <PageHeader
+        <DepartmentHeading
             heading-id="catalog-heading"
-            :eyebrow="filters.q ? 'Search results' : 'The collection'"
             :title="filters.q ? `&quot;${filters.q}&quot;` : 'All products'"
             :description="
                 filters.q
                     ? 'Products matching your search.'
-                    : 'Skincare, makeup, hair, body and fragrance from the brands you love.'
+                    : 'Skincare, makeup, hair, body and fragrance.'
             "
+            :current-url="productsIndex.url()"
+            :standalone="Boolean(filters.q)"
         />
     </Section>
 

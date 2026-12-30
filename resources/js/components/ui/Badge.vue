@@ -21,13 +21,13 @@ const props = withDefaults(
 );
 
 const toneClasses: Record<BadgeTone, string> = {
-    neutral: 'border-border bg-surface-sunken text-ink-muted',
-    brand: 'border-rose-200 bg-rose-50 text-rose-800',
-    accent: 'border-clay-200 bg-clay-50 text-clay-700',
-    success: 'border-success-200 bg-success-50 text-success-700',
-    warning: 'border-warning-200 bg-warning-50 text-warning-700',
-    danger: 'border-danger-200 bg-danger-50 text-danger-700',
-    inverse: 'border-transparent bg-ink text-cream-50',
+    neutral: 'border-border bg-surface-elevated text-ink-muted',
+    brand: 'border-border-hover bg-accent-tint text-accent',
+    accent: 'border-border-hover bg-accent-tint text-accent',
+    success: 'border-sage/30 bg-sage-tint text-sage',
+    warning: 'border-border-hover bg-accent-tint text-accent',
+    danger: 'border-critical/30 bg-critical-tint text-critical',
+    inverse: 'border-transparent bg-accent text-on-accent',
 };
 </script>
 
@@ -35,7 +35,7 @@ const toneClasses: Record<BadgeTone, string> = {
     <span
         :class="
             cn(
-                'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium whitespace-nowrap select-none',
+                'inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap select-none',
                 toneClasses[tone],
                 props.class,
             )

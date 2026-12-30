@@ -41,13 +41,13 @@ const testCard = computed(() => usePage<SharedProps>().props.demo?.test_card);
                 <template #description>
                     <span
                         v-if="option.description"
-                        class="mt-1 block text-xs text-ink-subtle"
+                        class="mt-1 block text-xs text-ink-muted"
                     >
                         {{ option.description }}
                     </span>
                     <span
                         v-if="testCard && option.driver === 'stripe'"
-                        class="mt-2 block rounded-md bg-clay-50 px-2 py-1.5 text-xs text-clay-900"
+                        class="mt-2 block rounded-md bg-accent-tint px-2 py-1.5 text-xs text-accent"
                     >
                         Demo: Stripe test mode. Pay with card
                         <span class="font-semibold whitespace-nowrap">{{
