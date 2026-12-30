@@ -26,7 +26,7 @@ Schedule::command('pulse:check --once')
     ->when(fn (): bool => (bool) config('pulse.enabled'))
     ->onOneServer();
 
-// Portfolio demo: back to the seed data every night (config/demo.php).
+// Portfolio demo: clear what visitors did and restock, every night (config/demo.php).
 Schedule::command('app:demo-reset')
     ->dailyAt((string) config('demo.reset_at'))
     ->when(fn (): bool => config('demo.enabled') && config('demo.reset_enabled'))

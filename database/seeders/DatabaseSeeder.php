@@ -25,7 +25,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             AdminRoleSeeder::class,
-            UserSeeder::class,
             CategorySeeder::class,
             BrandSeeder::class,
             CosmeticLookupSeeder::class,
@@ -36,9 +35,7 @@ class DatabaseSeeder extends Seeder
             PaymentOptionSeeder::class,
             PromotionSeeder::class,
             SliderItemSeeder::class,
-            OrderSeeder::class,
-            OrderItemSeeder::class,
-            ReviewSeeder::class,
+            DemoActivitySeeder::class,
         ]);
 
         // Seeders insert rows in bulk (no model events), so build the web image variants once here.

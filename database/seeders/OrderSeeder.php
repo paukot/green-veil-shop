@@ -287,6 +287,8 @@ class OrderSeeder extends Seeder
                 'notes' => $isDemo ? 'Demo order with complete payment and audit logs.' : null,
                 'placed_at' => $placedAt->format('Y-m-d H:i:s'),
                 'paid_at' => $paidAt?->format('Y-m-d H:i:s'),
+                // Sample orders never took any stock, so there is none to give back.
+                'reservations_released_at' => $placedAt->format('Y-m-d H:i:s'),
                 'invoice_number' => $invoiceNumber,
                 'invoiced_at' => $paidAt?->format('Y-m-d H:i:s'),
                 'created_at' => $placedAt->format('Y-m-d H:i:s'),
