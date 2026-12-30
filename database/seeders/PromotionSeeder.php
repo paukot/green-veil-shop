@@ -17,7 +17,7 @@ class PromotionSeeder extends Seeder
             [
                 'code' => 'WELCOME10',
                 'name' => 'Welcome Offer',
-                'description' => 'Save 10% on your first clean beauty order.',
+                'description' => 'One use per customer.',
                 'discount_type' => DiscountType::Percentage,
                 'discount_value' => 1000,
                 'minimum_order_cents' => 2500,
@@ -30,7 +30,7 @@ class PromotionSeeder extends Seeder
             [
                 'code' => 'GLOW20',
                 'name' => 'Glow Discount',
-                'description' => '20% off orders over €60 for radiant skin.',
+                'description' => 'Two uses per customer.',
                 'discount_type' => DiscountType::Percentage,
                 'discount_value' => 2000,
                 'minimum_order_cents' => 6000,
@@ -43,7 +43,7 @@ class PromotionSeeder extends Seeder
             [
                 'code' => 'SUMMER15',
                 'name' => 'Summer Glow Weekend',
-                'description' => '15% off across all catalog items.',
+                'description' => 'Works on everything in the shop.',
                 'discount_type' => DiscountType::Percentage,
                 'discount_value' => 1500,
                 'minimum_order_cents' => 4000,
@@ -56,7 +56,7 @@ class PromotionSeeder extends Seeder
             [
                 'code' => 'FIXED5',
                 'name' => 'Direct €5 Voucher',
-                'description' => 'Save €5 on any order over €30.',
+                'description' => 'Works on everything in the shop.',
                 'discount_type' => DiscountType::FixedAmount,
                 'discount_value' => 500,
                 'minimum_order_cents' => 3000,
@@ -69,7 +69,7 @@ class PromotionSeeder extends Seeder
             [
                 'code' => 'BEAUTYVIP',
                 'name' => 'VIP Member Privilege',
-                'description' => '25% off luxury fragrances and featured skincare.',
+                'description' => 'For selected featured products.',
                 'discount_type' => DiscountType::Percentage,
                 'discount_value' => 2500,
                 'minimum_order_cents' => 8000,

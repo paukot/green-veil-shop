@@ -4,51 +4,43 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Models\Product;
-use App\Models\ProductImage;
+use Database\Seeders\Support\ProductCatalogue;
 use Database\Seeders\Support\SeedImages;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use stdClass;
 
 class ProductImageSeeder extends Seeder
 {
     /**
-     * Give the first catalogue products a two-photo gallery when they have fewer than two images.
+     * Give every product without a gallery two to four photos beside its main image, plus one
+     * of each ingredient in its name.
      */
     public function run(): void
     {
         $seedImages = SeedImages::make();
+        $timestamps = ['created_at' => now(), 'updated_at' => now()];
 
-        $products = Product::query()
-            ->with(['category.parent', 'images'])
-            ->take(300)
-            ->get();
-
-        foreach ($products as $product) {
-            if ($product->images->count() >= 2 || $product->category === null) {
-                continue;
-            }
-
-            $domain = ProductSeeder::resolveDomainKey($product->category);
-
-            $gallery = [
-                2 => [$seedImages->productImage($domain, $product->id, 1), 'formula & texture detail'],
-                3 => [$seedImages->productImage($domain, $product->id, 2), 'packaging detail'],
-            ];
-
-            foreach ($gallery as $sortOrder => [$path, $caption]) {
-                if ($path === null) {
-                    continue;
-                }
-
-                ProductImage::firstOrCreate(
-                    ['product_id' => $product->id, 'path' => $path],
-                    [
-                        'alt_text' => "{$product->name} {$caption}",
-                        'sort_order' => $sortOrder,
+        DB::table('products')
+            ->join('categories', 'categories.id', '=', 'products.category_id')
+            ->whereNotExists(fn ($query) => $query->from('product_images')->whereColumn('product_images.product_id', 'products.id'))
+            ->select(['products.id', 'products.name', 'products.main_image', 'categories.slug as category_slug'])
+            ->chunkById(1_000, function (Collection $products) use ($seedImages, $timestamps): void {
+                $rows = $products->flatMap(fn (stdClass $product): array => array_map(
+                    fn (string $path, int $index): array => [
+                        'product_id' => $product->id,
+                        'path' => $path,
+                        'alt_text' => "{$product->name}, photo ".($index + 2),
+                        'sort_order' => $index + 1,
                         'is_primary' => false,
+                        ...$timestamps,
                     ],
-                );
-            }
-        }
+                    $photos = $seedImages->gallery(ProductCatalogue::photoGroup($product->category_slug), $product->name, $product->main_image, $product->id, 2 + $product->id % 3),
+                    array_keys($photos),
+                ));
+
+                DB::table('product_images')->insert($rows->all());
+            }, 'products.id', 'id');
     }
 }

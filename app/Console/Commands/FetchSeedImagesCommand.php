@@ -6,10 +6,14 @@ namespace App\Console\Commands;
 
 use Database\Seeders\Support\SeedImageCatalog;
 use Illuminate\Console\Command;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Format;
+use Intervention\Image\ImageManager;
+use Throwable;
 
 class FetchSeedImagesCommand extends Command
 {
@@ -28,44 +32,41 @@ class FetchSeedImagesCommand extends Command
      */
     protected $description = 'Download the curated seed photography to the public disk';
 
+    /** Downloads running at the same time; low, because most photos come from two hosts. */
+    private const int CONCURRENCY = 8;
+
     public function handle(): int
     {
         $disk = Storage::disk('public');
-        $force = (bool) $this->option('force');
+        $images = new ImageManager(new Driver);
         $downloaded = 0;
-        $skipped = 0;
 
         /** @var list<array{string, string}> $failures */
         $failures = [];
 
         $downloads = SeedImageCatalog::downloads();
-        $progress = $this->output->createProgressBar(count($downloads));
+        $missing = $this->option('force')
+            ? $downloads
+            : array_values(array_filter($downloads, fn (array $download): bool => ! $disk->exists($download['path'])));
+        $skipped = count($downloads) - count($missing);
+        $progress = $this->output->createProgressBar(count($missing));
 
-        foreach ($downloads as ['path' => $path, 'url' => $url]) {
-            $progress->advance();
+        foreach (array_chunk($missing, self::CONCURRENCY) as $batch) {
+            $responses = Http::pool(fn (Pool $pool): array => array_map(
+                fn (array $download) => $pool->connectTimeout(5)->timeout(20)->retry(2, 500, throw: false)->get($download['url']),
+                $batch,
+            ));
 
-            if (! $force && $disk->exists($path)) {
-                $skipped++;
+            foreach ($batch as $index => $download) {
+                $progress->advance();
 
-                continue;
+                try {
+                    $disk->put($download['path'], $this->crop($images, $responses[$index], $download['width'], $download['height']));
+                    $downloaded++;
+                } catch (Throwable $exception) {
+                    $failures[] = [$download['path'], $exception->getMessage()];
+                }
             }
-
-            try {
-                $response = Http::timeout(20)->retry(2, 500)->get($url);
-            } catch (ConnectionException|RequestException $exception) {
-                $failures[] = [$path, $exception->getMessage()];
-
-                continue;
-            }
-
-            if (! str_starts_with((string) $response->header('Content-Type'), 'image/')) {
-                $failures[] = [$path, 'Response was not an image ('.($response->header('Content-Type') ?: 'no content type').').'];
-
-                continue;
-            }
-
-            $disk->put($path, $response->body());
-            $downloaded++;
         }
 
         $progress->finish();
@@ -75,11 +76,30 @@ class FetchSeedImagesCommand extends Command
 
         if ($failures !== []) {
             $this->table(['File', 'Reason'], $failures);
-            $this->error('Some seed images could not be downloaded. Replace their photo IDs in '.SeedImageCatalog::class.'.');
+            $this->error('Some seed images could not be downloaded. Replace them in database/seeders/Support/seed-photos.json.');
 
             return self::FAILURE;
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The downloaded photo, cropped around its centre so every product card has the same shape.
+     * Smaller photos keep their own size.
+     *
+     * @throws Throwable when the download failed or is not an image
+     */
+    private function crop(ImageManager $images, Response|Throwable $response, int $width, int $height): string
+    {
+        if ($response instanceof Throwable) {
+            throw $response;
+        }
+
+        $response->throw();
+
+        return (string) $images->decodeBinary($response->body())
+            ->coverDown($width, $height)
+            ->encodeUsingFormat(Format::JPEG, quality: 82);
     }
 }
