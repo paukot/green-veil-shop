@@ -55,7 +55,8 @@ final class StorefrontCache
 
     /**
      * The cached value for the key, or the callback's result, stored for the TTL. Runs the
-     * callback every time while caching is disabled.
+     * callback every time while caching is disabled. Objects are stored as the plain data
+     * they turn into as JSON, so build arrays or strings here, not models to call later.
      *
      * @template T
      *
@@ -73,7 +74,22 @@ final class StorefrontCache
         return Cache::remember(
             'storefront:'.self::version().':'.$name,
             $ttlSeconds ?? (int) config('cache.storefront_ttl', self::DEFAULT_TTL_SECONDS),
-            $callback,
+            static fn (): mixed => self::toPlainData($callback()),
+        );
+    }
+
+    /**
+     * The value as the browser would receive it: only arrays, strings, numbers and booleans.
+     *
+     * The cache refuses to restore PHP objects (`cache.serializable_classes`), so a Money or a
+     * nested API resource would be stored fine and come back broken on the next visit.
+     */
+    private static function toPlainData(mixed $value): mixed
+    {
+        return json_decode(
+            json_encode($value, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
+            true,
+            flags: JSON_THROW_ON_ERROR,
         );
     }
 

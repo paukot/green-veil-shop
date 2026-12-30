@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Reviews\ModerateReview;
 use App\Enums\CacheKey;
 use App\Enums\ReviewStatus;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Country;
@@ -17,6 +18,7 @@ use App\Models\Review;
 use App\Models\SkinType;
 use App\Models\SliderItem;
 use App\Services\Cache\StorefrontCache;
+use Illuminate\Support\Facades\Cache;
 
 /** Whether the entry warmed with 'warm' is still served, rather than rebuilt. */
 function storefrontEntryIsWarm(CacheKey $key): bool
@@ -136,6 +138,32 @@ describe('StorefrontCache', function () {
         $delivery->update(['price_cents' => 1250]);
 
         expect(DeliveryOption::getActiveOptions()->firstWhere('id', $delivery->id)?->price->cents)->toBe(1250);
+    });
+
+    it('shows the same homepage prices from the cache as from the database', function () {
+        // The array store skips serialization by default, which hid this from the tests.
+        config(['cache.stores.array.serialize' => true]);
+        Cache::forgetDriver('array');
+
+        Promotion::factory()->create(['is_active' => true, 'minimum_order_cents' => 2500]);
+        // One variant, so the card also carries the nested quick-add variant.
+        Product::factory()->featured()->price(19.99)->create();
+
+        $homeProps = fn (): array => $this->get(route('home'), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Partial-Component' => 'Home',
+            'X-Inertia-Partial-Data' => 'promotions,featuredProducts',
+        ])->assertOk()->json('props');
+
+        $fresh = $homeProps();
+        $cached = $homeProps();
+
+        expect($fresh['promotions'][0]['minimum_order']['formatted'])->toBe('€25.00')
+            ->and($fresh['featuredProducts'][0]['price']['formatted'])->toBe('€19.99')
+            ->and($fresh['featuredProducts'][0]['quick_add_variant'])->not->toBeNull()
+            ->and($cached['promotions'])->toBe($fresh['promotions'])
+            ->and($cached['featuredProducts'])->toBe($fresh['featuredProducts']);
     });
 
     it('flushes everything with artisan app:cache-flush', function () {
